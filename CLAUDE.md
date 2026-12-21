@@ -1,0 +1,114 @@
+# OpsPilot
+
+AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis (facts, hypotheses, next steps). OpsPilot never changes the systems it observes. Self-hosted with Docker Compose; a public demo runs on AWS with synthetic telemetry only.
+
+**Current state:** specifications only (`docs/`). No solution, code, tests or deployment files exist yet. The layout below is planned (ARCHITECTURE §5), not created. Next step: Phase 0 of `docs/IMPLEMENTATION_PLAN.md`.
+
+## Stack
+
+- Backend: C# / .NET 11 (D-02), ASP.NET Core API + separate Worker process, EF Core, PostgreSQL.
+- Background jobs: PostgreSQL-backed queue (atomic claim, leases, bounded retries, idempotent handlers).
+- Frontend: React, TypeScript (strict), Vite, React Router, TanStack Query (FRONTEND_DESIGN §3).
+- Integrations: Prometheus and Loki through provider-neutral abstractions.
+- Tests: xUnit, Testcontainers (real PostgreSQL), WebApplicationFactory; Vitest, React Testing Library, Playwright.
+- Deploy: Docker Compose (self-hosted); AWS ECS Fargate + RDS + Terraform (hosted demo); GitHub Actions with OIDC.
+
+## Planned layout (ARCHITECTURE §5)
+
+```
+src/OpsPilot.{Domain,Application,Infrastructure,Api,Worker}
+src/OpsPilot.Integrations.{Abstractions,Prometheus,Loki}   (Phase 3)
+src/OpsPilot.AI.{Abstractions,Provider}                    (Phase 5)
+frontend/opspilot-web/
+tests/OpsPilot.*.Tests/
+deploy/{docker,compose,terraform}/
+docs/   (specifications, OPEN_DECISIONS.md, adr/)
+```
+
+Dependency direction: ARCHITECTURE §6 (D-01 decided). Domain depends on nothing; provider contracts live in the Integrations/AI abstraction projects; adapters never reference Application; Api and Worker are composition roots; provider SDKs never reach Domain or Application.
+
+## Documentation authority
+
+Read only the documents a task needs. Detailed rules live in the documents; do not copy them here.
+
+| Area | Authority |
+|---|---|
+| Product scope and requirements | `docs/PROJECT_SPEC.md` |
+| Architecture and boundaries | `docs/ARCHITECTURE.md` |
+| Phase order and acceptance criteria | `docs/IMPLEMENTATION_PLAN.md` |
+| Domain and persistence | `docs/DATA_MODEL.md` |
+| HTTP API contracts | `docs/API_SPECIFICATION.md` |
+| Security (mandatory) | `docs/SECURITY.md` |
+| Authentication and authorization design | `docs/AUTHENTICATION_DESIGN.md` |
+| AI processing and output | `docs/AI_DESIGN.md` |
+| Observability integrations (customer telemetry) | `docs/INTEGRATIONS_DESIGN.md` |
+| OpsPilot's own logs, metrics, health | `docs/OBSERVABILITY_DESIGN.md` |
+| Deployment | `docs/DEPLOYMENT.md` |
+| CI/CD pipelines | `docs/CI_CD.md` |
+| Configuration | `docs/CONFIGURATION.md` |
+| Synthetic demo | `docs/DEMO_ENVIRONMENT.md` |
+| Testing | `docs/TESTING.md` |
+| Coding conventions | `docs/DEVELOPMENT_GUIDE.md` |
+| Frontend structure and behaviour | `docs/FRONTEND_DESIGN.md` |
+| Agent workflow and behaviour | `docs/AI_AGENT_GUIDE.md` |
+| Known conflicts and open decisions | `docs/OPEN_DECISIONS.md` |
+
+All documents above are authoritative for their area (D-14). Where two areas overlap: SECURITY wins over AUTHENTICATION_DESIGN, CI_CD and every other document; API_SPECIFICATION wins over FRONTEND_DESIGN on request/response contracts; INTEGRATIONS_DESIGN owns customer telemetry, OBSERVABILITY_DESIGN owns OpsPilot's own; AI_AGENT_GUIDE governs how agents work, never what the product does.
+
+Conflicts: follow `AI_AGENT_GUIDE.md` §2.2. Check `docs/OPEN_DECISIONS.md` first; if the item is listed and Open, report its ID and do not pick an answer. Examples, JSON samples, SQL and numeric limits in the docs are illustrative unless a document says they are a contract.
+
+## Fixed decisions (do not change without the owner's explicit approval and an ADR)
+
+- Modular monolith; API and Worker are separate processes from one codebase. No microservices, Kubernetes, Helm, service mesh or event streaming.
+- PostgreSQL job queue. No RabbitMQ or SQS unless explicitly approved (D-15).
+- Prometheus and Loki first; integrations are read-only, always (D-17).
+- AI assists and never remediates (D-16). No AI tool calling or MCP in the MVP.
+- Customer telemetry and credentials stay under the customer's control; self-hosted never depends on OpsPilot Cloud.
+- Public demo uses synthetic telemetry only.
+- Docker Compose for self-hosting; AWS for the hosted demo.
+
+## Security non-negotiables
+
+Full requirements: `docs/SECURITY.md`. Never weaken a control to make code or a test easier.
+
+- Workspace authorization is enforced server-side on every operation, including in Worker jobs. A known ID is never authorization.
+- Credentials never appear in logs, prompts, API responses, job payloads, evidence or frontend code. Stored credentials are encrypted; keys live outside the database.
+- User-configured endpoints pass SSRF validation, including resolved addresses and redirects.
+- Telemetry and AI output are untrusted input. AI output is schema-validated, and every evidence reference must resolve to application-provided evidence for the same investigation and workspace.
+- Every external call has limits, timeouts, cancellation and payload caps.
+- Nothing executes shell commands or destructive operations based on AI output.
+- A security control ships in the phase that introduces the risk, not later (D-18 decided; see IMPLEMENTATION_PLAN §1.4, §3.4, Phase 8 entry gate).
+
+## Workflow
+
+- Implement phases with `/implement-phase <n>`; never start the next phase automatically.
+- Review with `/review-implementation` and `/verify-architecture`.
+- Steps, task boundaries and definition of done: `AI_AGENT_GUIDE.md` §5, §6, §17. Report format: §18.
+
+## Agent delegation
+
+The main session orchestrates and owns every architectural decision.
+
+| Agent | Use for | Writes |
+|---|---|---|
+| `architect` | Design and boundary review | No |
+| `security-reviewer` | Security review of changes | No |
+| `backend-developer` | C# / EF Core / API / Worker work | Yes |
+| `frontend-developer` | React / TypeScript work | Yes |
+| `test-engineer` | Tests and acceptance checks | Tests only |
+
+- Run agents in parallel only when they touch different files. Never let two agents edit the same file.
+- Implementation agents must report changed files and test results; review their diff before accepting it.
+- `architect` and `security-reviewer` have no shell: give them the changed file list and the relevant diff hunks.
+- After combining work, run the integrated build and tests yourself.
+
+## Testing
+
+- Run focused tests first, then broader suites (`TESTING.md`). No paid AI calls in default tests; use the fake provider.
+- Report tests as passed, failed, not run or skipped, with the command used. Never claim a result you did not observe.
+
+## Git and operational safety
+
+- Inspect `git status` before changing files; uncommitted work belongs to the user.
+- Never commit, push, reset, rebase, force, delete branches, drop databases or volumes, run destructive migrations, rotate secrets or deploy without explicit approval in the current conversation.
+- Never print secret values. Do not create paid cloud resources to test a change.

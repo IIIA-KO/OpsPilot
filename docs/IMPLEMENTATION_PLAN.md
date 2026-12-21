@@ -1,0 +1,1479 @@
+
+# OpsPilot — Implementation Plan
+
+> **Document status:** Draft  
+> **Version:** 1.0  
+> **Depends on:**
+> - `PROJECT_SPEC.md`
+> - `ARCHITECTURE.md`
+>
+> **Target:** A working, publicly accessible AI-powered observability investigation platform with a self-hosted deployment option.
+
+---
+
+## 1. Implementation Strategy
+
+### 1.1. Development Approach
+
+OpsPilot must be developed incrementally.
+
+Each phase must produce a working and testable result. Avoid implementing multiple infrastructure components, integrations, or architectural abstractions before they are required by a working use case.
+
+The primary development strategy is:
+
+1. Build the smallest working backend.
+2. Establish the investigation lifecycle.
+3. Add telemetry integrations.
+4. Implement evidence collection and normalization.
+5. Introduce AI analysis.
+6. Build the user interface.
+7. Create a realistic demonstration environment.
+8. Deploy the application to AWS.
+9. Harden the self-hosted deployment.
+10. Improve documentation and engineering quality.
+
+### 1.2. Development Constraints
+
+- One primary developer.
+- AI coding agents may assist with implementation.
+- C# and ASP.NET Core are the primary backend technologies.
+- React and TypeScript are used for the frontend.
+- Docker Compose is the primary local deployment mechanism.
+- AWS is used for the hosted demonstration environment.
+- External AI services are used initially.
+- The MVP must remain achievable without a paid enterprise infrastructure stack.
+
+### 1.3. Definition of an Implementation Phase
+
+Every phase must contain:
+
+- Objective.
+- Prerequisites.
+- Implementation tasks.
+- Expected deliverables.
+- Acceptance criteria.
+- Required tests.
+- Explicit exclusions.
+
+A phase is complete only when its acceptance criteria are satisfied.
+
+Do not mark a phase complete merely because the code compiles.
+
+---
+
+# 2. Phase Overview
+
+| Phase | Name | Priority | Expected Result |
+|---|---|---|---|
+| 0 | Project Foundation | Must | Repository and development environment |
+| 1 | Core Backend | Must | Working investigation API |
+| 2 | Persistence and Background Processing | Must | Durable asynchronous execution |
+| 3 | Observability Integrations | Must | Prometheus and Loki connectivity |
+| 4 | Evidence Collection | Must | Normalized investigation evidence |
+| 5 | AI Investigation | Must | Structured evidence-based analysis |
+| 6 | Frontend | Must | Complete investigation workflow |
+| 7 | Synthetic Demo Environment | Must | Reproducible incident scenarios |
+| 8 | AWS Deployment | Must | Public hosted demo |
+| 9 | Security and Reliability Hardening | Must | Secure and reliable MVP |
+| 10 | Self-Hosted Release | Must | Reproducible customer-controlled deployment |
+| 11 | Advanced Integrations | Later | Elasticsearch, OpenTelemetry, MCP |
+| 12 | Portfolio Polish | Should | Production-quality public presentation |
+
+Phases should generally be implemented in order.
+
+Some tasks may overlap when their dependencies are satisfied.
+
+---
+
+# 3. Phase 0 — Project Foundation
+
+## Objective
+
+Establish the repository, development tooling, solution structure, coding conventions, and local development environment.
+
+The result must be a clean project foundation that can be built and tested locally.
+
+## Tasks
+
+### 0.1. Repository Setup
+
+- [ ] Create the Git repository.
+- [ ] Add `.gitignore`.
+- [ ] Add `.editorconfig`.
+- [ ] Add `README.md`.
+- [ ] Add `LICENSE` (AGPL-3.0; `OPEN_DECISIONS.md` D-10).
+- [ ] Configure the default branch.
+- [ ] Define a basic branching strategy.
+- [ ] Add pull request templates if useful.
+
+### 0.2. .NET Solution
+
+- [ ] Install and configure the selected .NET SDK.
+- [ ] Create `OpsPilot.slnx` (the .NET 11 SDK default solution format; adopted in Phase 0).
+- [ ] Create `OpsPilot.Domain`.
+- [ ] Create `OpsPilot.Application`.
+- [ ] Create `OpsPilot.Infrastructure`.
+- [ ] Create `OpsPilot.Api`.
+- [ ] Create `OpsPilot.Worker`.
+- [ ] Configure project references.
+- [ ] Add `Directory.Build.props`.
+- [ ] Add `Directory.Packages.props`.
+- [ ] Add `global.json`.
+- [ ] Add `OpsPilot.Architecture.Tests` enforcing the `ARCHITECTURE.md` §6 dependency rules (D-08).
+- [ ] Write ADRs 0001, 0002, 0011 and 0012 in `docs/adr/` (`ARCHITECTURE.md` §18, D-12).
+
+Use .NET 11 (decided 2026-12-20, `OPEN_DECISIONS.md` D-02). Record the exact SDK version in `global.json`.
+
+Create only projects that contain real code, and test projects only when they contain real tests (`ARCHITECTURE.md` §5.2). `OpsPilot.Integrations.*` projects are created in Phase 3 and `OpsPilot.AI.*` projects in Phase 5 (decided 2026-12-20, `OPEN_DECISIONS.md` D-03).
+
+Do not upgrade the target framework casually after development begins.
+
+### 0.3. Development Standards
+
+- [ ] Enable nullable reference types.
+- [ ] Configure implicit usings consistently.
+- [ ] Enable appropriate compiler warnings.
+- [ ] Configure formatting rules.
+- [ ] Establish naming conventions.
+- [ ] Define dependency injection conventions.
+- [ ] Define exception handling conventions.
+
+### 0.4. Frontend Foundation
+
+- [ ] Initialize React application using Vite.
+- [ ] Configure TypeScript.
+- [ ] Configure linting and formatting.
+- [ ] Configure development proxy to the API.
+- [ ] Establish a basic application layout.
+
+### 0.5. Docker Foundation
+
+- [ ] Create API Dockerfile.
+- [ ] Create Worker Dockerfile.
+- [ ] Create frontend development container configuration if needed.
+- [ ] Create initial Docker Compose file.
+- [ ] Configure environment variables.
+- [ ] Add health checks.
+
+## Expected Deliverables
+
+- Compilable .NET solution.
+- React application.
+- Docker Compose development environment.
+- Basic repository documentation.
+- Consistent development tooling.
+
+## Acceptance Criteria
+
+- [ ] `dotnet build` succeeds.
+- [ ] `dotnet test` succeeds.
+- [ ] Frontend builds successfully.
+- [ ] API starts in a local container.
+- [ ] Worker starts in a local container.
+- [ ] Docker Compose starts the development environment.
+- [ ] No secrets are committed.
+- [ ] Project dependencies follow `ARCHITECTURE.md`.
+
+## Tests
+
+- Build validation.
+- Container startup validation.
+- Basic API health endpoint test.
+- Frontend build validation.
+
+## Out of Scope
+
+- Business functionality.
+- Authentication.
+- Database schema.
+- External integrations.
+- AI functionality.
+
+---
+
+# 4. Phase 1 — Core Backend
+
+## Objective
+
+Implement the initial domain model and API for managing investigations.
+
+At the end of this phase, a user should be able to create, retrieve, and list investigation records.
+
+## Tasks
+
+### 1.1. Domain Model
+
+- [ ] Implement `Investigation`.
+- [ ] Implement `InvestigationStatus`.
+- [ ] Implement investigation time range value object.
+- [ ] Implement investigation state transitions.
+- [ ] Implement domain validation.
+- [ ] Define domain error types.
+
+### 1.2. Application Layer
+
+- [ ] Implement `CreateInvestigation`.
+- [ ] Implement `GetInvestigation`.
+- [ ] Implement `ListInvestigations`.
+- [ ] Implement request validation.
+- [ ] Define application interfaces.
+- [ ] Implement application-level error handling.
+
+### 1.3. API
+
+- [ ] Implement investigation creation endpoint.
+- [ ] Implement investigation details endpoint.
+- [ ] Implement investigation listing endpoint.
+- [ ] Implement consistent HTTP error responses.
+- [ ] Add OpenAPI documentation.
+- [ ] Add the shared `SensitiveDataRedactor` (tokens, auth headers, passwords, connection strings, keys) and apply it to all Serilog output (D-20).
+
+### 1.4. Initial Authentication Boundary
+
+- [ ] Define the authentication integration boundary.
+- [ ] Define the current user abstraction.
+- [ ] Define workspace ownership checks.
+- [ ] Enforce the workspace ownership check on every endpoint added from this phase on, with a cross-workspace access test per endpoint (D-18).
+- [ ] Prevent unauthenticated access to private investigation endpoints.
+
+For the initial local development environment, a clearly isolated development authentication mechanism may be used.
+
+It must not be enabled in the public deployment.
+
+## Expected Deliverables
+
+- Investigation domain model.
+- Working REST API.
+- Application use cases.
+- Initial API tests.
+- Documented API contracts.
+
+## Acceptance Criteria
+
+- [ ] An investigation can be created through the API.
+- [ ] An investigation can be retrieved by ID.
+- [ ] Investigations can be listed.
+- [ ] Invalid time ranges are rejected.
+- [ ] Invalid state transitions are rejected.
+- [ ] API responses do not expose internal domain objects.
+- [ ] Authorization boundaries are defined and tested.
+- [ ] API errors follow a consistent format.
+
+## Tests
+
+- Domain unit tests.
+- Application unit tests.
+- API integration tests.
+- Validation tests.
+- Authorization tests.
+
+## Out of Scope
+
+- Background execution.
+- Telemetry queries.
+- AI analysis.
+- Advanced user management.
+
+---
+
+# 5. Phase 2 — Persistence and Background Processing
+
+## Objective
+
+Introduce PostgreSQL persistence and reliable asynchronous investigation execution.
+
+Long-running investigations must never depend on an HTTP request remaining open.
+
+## Tasks
+
+### 2.1. PostgreSQL
+
+- [ ] Add the PostgreSQL service to Docker Compose (not part of the Phase 0 stack; `OPEN_DECISIONS.md` D-04).
+- [ ] Configure Entity Framework Core.
+- [ ] Implement database context.
+- [ ] Implement investigation persistence.
+- [ ] Add database migrations.
+- [ ] Configure database transactions.
+- [ ] Configure UTC timestamp handling.
+- [ ] Add database indexes where justified.
+
+### 2.2. Background Job Queue
+
+Implement a PostgreSQL-backed job queue.
+
+- [ ] Define the background job model.
+- [ ] Implement job creation.
+- [ ] Implement atomic job claiming.
+- [ ] Implement worker leases.
+- [ ] Implement lease expiration.
+- [ ] Implement retry metadata.
+- [ ] Implement cancellation checks.
+- [ ] Implement job completion.
+- [ ] Implement job failure handling.
+
+Use PostgreSQL transactions and row-level locking to prevent multiple workers from claiming the same active job.
+
+Do not use an in-memory queue for production investigation execution.
+
+### 2.3. Worker
+
+- [ ] Implement Worker hosted service.
+- [ ] Implement job polling.
+- [ ] Implement investigation job handler.
+- [ ] Implement cancellation handling.
+- [ ] Implement bounded concurrency.
+- [ ] Implement retry classification.
+- [ ] Implement graceful shutdown.
+- [ ] Persist execution status.
+
+### 2.4. Investigation Lifecycle
+
+Implement the following state transitions:
+
+```text
+Pending
+   |
+   v
+Running
+   |
+   +----> Completed
+   |
+   +----> PartiallyCompleted
+   |
+   +----> Failed
+   |
+   +----> Cancelled
+```
+
+The application must enforce valid transitions.
+
+### 2.5. API Integration
+
+- [ ] Creating an investigation schedules a job.
+- [ ] API returns immediately after scheduling.
+- [ ] Investigation status reflects Worker progress.
+- [ ] Add cancellation endpoint.
+- [ ] Add retry endpoint only after retry semantics are implemented.
+
+## Expected Deliverables
+
+- PostgreSQL persistence.
+- Durable background job queue.
+- Independent API and Worker processes.
+- Asynchronous investigation lifecycle.
+
+## Acceptance Criteria
+
+- [ ] API and Worker can run independently.
+- [ ] Jobs survive API and Worker restarts.
+- [ ] Multiple workers cannot process the same active job simultaneously.
+- [ ] Expired leases allow safe job recovery.
+- [ ] Cancellation is persisted.
+- [ ] Retries are bounded.
+- [ ] Failed jobs expose useful diagnostic information.
+- [ ] Investigation status is persisted correctly.
+
+## Tests
+
+- Database integration tests.
+- Job claiming concurrency tests.
+- Worker restart tests.
+- Lease expiration tests.
+- Cancellation tests.
+- Retry policy tests.
+- Investigation state transition tests.
+
+Use Testcontainers for PostgreSQL integration tests where practical.
+
+---
+
+# 6. Phase 3 — Observability Integrations
+
+## Objective
+
+Connect OpsPilot to Prometheus and Grafana Loki.
+
+The application must retrieve telemetry through provider-specific adapters without introducing provider-specific dependencies into the core investigation domain.
+
+## Tasks
+
+### 3.1. Integration Contracts
+
+- [ ] Define metrics query contracts.
+- [ ] Define logs query contracts.
+- [ ] Define normalized query results.
+- [ ] Define provider capability metadata.
+- [ ] Define provider error categories.
+- [ ] Define timeout and cancellation behavior.
+
+Avoid building an overly generic query language.
+
+Each provider should expose only capabilities it actually supports.
+
+### 3.2. Prometheus Adapter
+
+- [ ] Implement Prometheus HTTP client.
+- [ ] Implement instant query support.
+- [ ] Implement range query support.
+- [ ] Parse Prometheus responses.
+- [ ] Handle HTTP errors.
+- [ ] Handle malformed responses.
+- [ ] Apply timeouts.
+- [ ] Apply response limits.
+- [ ] Implement connection testing.
+
+### 3.3. Loki Adapter
+
+- [ ] Implement Loki HTTP client.
+- [ ] Implement log range queries.
+- [ ] Parse Loki stream responses.
+- [ ] Preserve timestamps and labels.
+- [ ] Handle provider errors.
+- [ ] Apply timeouts.
+- [ ] Apply result limits.
+- [ ] Implement connection testing.
+
+### 3.4. Integration Configuration
+
+- [ ] Define integration configuration model.
+- [ ] Implement create and update operations.
+- [ ] Store credential references securely.
+- [ ] Encrypt stored integration credentials with authenticated encryption; keys live outside the database (moved from §9.2, D-18).
+- [ ] Validate configured endpoints against SSRF: scheme, port, resolved addresses (IPv4 and IPv6), metadata ranges, redirects (moved from §9.3, D-18).
+- [ ] Redact credentials and auth headers from logs and errors (moved from §9.2, D-18).
+- [ ] Implement connection testing.
+- [ ] Implement enable/disable functionality.
+- [ ] Ensure secrets are never returned by API endpoints.
+
+### 3.5. Development Environment
+
+- [ ] Add Prometheus to Docker Compose.
+- [ ] Add Loki to Docker Compose.
+- [ ] Configure synthetic metrics.
+- [ ] Configure synthetic log generation.
+- [ ] Document local integration setup.
+
+## Expected Deliverables
+
+- Working Prometheus adapter.
+- Working Loki adapter.
+- Integration configuration API.
+- Local observability environment.
+- Provider integration tests.
+
+## Acceptance Criteria
+
+- [ ] Prometheus can be queried from OpsPilot.
+- [ ] Loki can be queried from OpsPilot.
+- [ ] Query results are mapped to internal models.
+- [ ] Provider failures are represented consistently.
+- [ ] Queries support cancellation.
+- [ ] Query limits are enforced.
+- [ ] Invalid credentials produce useful errors.
+- [ ] Secrets never appear in API responses or logs.
+
+## Tests
+
+- Prometheus adapter tests.
+- Loki adapter tests.
+- Provider contract tests.
+- HTTP failure tests.
+- Timeout tests.
+- Cancellation tests.
+- Integration configuration tests.
+
+Use real provider containers for integration tests when practical.
+
+---
+
+# 7. Phase 4 — Evidence Collection
+
+## Objective
+
+Implement the pipeline that collects, limits, normalizes, and stores telemetry for an investigation.
+
+This phase creates the foundation for meaningful AI analysis.
+
+## Tasks
+
+### 4.1. Evidence Model
+
+- [ ] Define evidence identifiers.
+- [ ] Define evidence source types.
+- [ ] Define evidence timestamps.
+- [ ] Define evidence categories.
+- [ ] Define evidence metadata.
+- [ ] Define provenance information.
+- [ ] Define evidence size constraints.
+
+### 4.2. Collection Pipeline
+
+- [ ] Retrieve metrics for the investigation time range.
+- [ ] Retrieve logs for the investigation time range.
+- [ ] Associate evidence with the investigation.
+- [ ] Normalize timestamps.
+- [ ] Redact every evidence item with the shared `SensitiveDataRedactor` before it is persisted or added to AI context; always on (D-20).
+- [ ] Preserve source metadata.
+- [ ] Handle partial provider failures.
+- [ ] Track collection errors.
+
+### 4.3. Data Limits
+
+Implement configurable limits for:
+
+- Maximum investigation time range.
+- Maximum logs per query.
+- Maximum metric result count.
+- Maximum evidence payload size.
+- Maximum total evidence size.
+- Maximum concurrent provider requests.
+
+### 4.4. Evidence Storage
+
+- [ ] Persist evidence metadata.
+- [ ] Persist bounded evidence content.
+- [ ] Preserve provider references where available.
+- [ ] Implement retention rules.
+- [ ] Avoid storing complete telemetry streams.
+
+### 4.5. Investigation Context
+
+- [ ] Build an internal investigation context.
+- [ ] Include relevant evidence.
+- [ ] Include source information.
+- [ ] Include collection errors.
+- [ ] Include known limitations.
+- [ ] Ensure context size is bounded.
+
+## Expected Deliverables
+
+- Evidence collection pipeline.
+- Normalized evidence model.
+- Evidence persistence.
+- Investigation context builder.
+
+## Acceptance Criteria
+
+- [ ] An investigation can collect logs and metrics.
+- [ ] Evidence retains source provenance.
+- [ ] Partial results are supported.
+- [ ] Evidence limits are enforced.
+- [ ] Collection errors are persisted.
+- [ ] Context generation is deterministic for the same input.
+- [ ] No unlimited telemetry data is stored.
+
+## Tests
+
+- Evidence normalization tests.
+- Evidence persistence tests.
+- Size limit tests.
+- Partial failure tests.
+- Context generation tests.
+- Retention tests.
+
+---
+
+# 8. Phase 5 — AI Investigation
+
+## Objective
+
+Introduce AI analysis that produces structured, evidence-based investigation results.
+
+The AI must assist with reasoning, not act as an unrestricted operator.
+
+## Tasks
+
+### 5.1. AI Provider Abstraction
+
+- [ ] Define investigation analyzer contract.
+- [ ] Define AI request model.
+- [ ] Define AI response model.
+- [ ] Define provider error categories.
+- [ ] Define provider configuration.
+- [ ] Implement the first AI provider against the OpenAI-compatible API with a configurable `BaseUrl` (D-19).
+- [ ] Require per-workspace opt-in before any evidence is sent to the AI endpoint, and record exactly what was sent (D-19).
+- [ ] Run one end-to-end test against a local model server through `BaseUrl` (D-19).
+
+### 5.2. Prompt and Context Design
+
+- [ ] Define system instructions.
+- [ ] Define evidence serialization format.
+- [ ] Clearly separate trusted instructions from untrusted telemetry.
+- [ ] Include source identifiers.
+- [ ] Include investigation metadata.
+- [ ] Include data limitations.
+- [ ] Define maximum context size.
+- [ ] Define token budget.
+
+### 5.3. Structured Output
+
+- [ ] Define versioned analysis schema.
+- [ ] Require structured AI responses.
+- [ ] Validate required fields.
+- [ ] Validate enum values.
+- [ ] Validate evidence references.
+- [ ] Reject malformed responses.
+- [ ] Handle incomplete responses.
+
+### 5.4. Evidence Validation
+
+- [ ] Assign stable evidence identifiers.
+- [ ] Validate every referenced evidence identifier.
+- [ ] Reject unknown references.
+- [ ] Distinguish supporting and contradicting evidence.
+- [ ] Prevent unsupported conclusions from being presented as facts.
+
+### 5.5. Failure Handling
+
+- [ ] Handle provider timeouts.
+- [ ] Handle rate limits.
+- [ ] Handle token limits.
+- [ ] Handle invalid structured output.
+- [ ] Implement bounded retries.
+- [ ] Persist AI processing metadata.
+- [ ] Track token consumption where supported.
+
+### 5.6. AI Evaluation
+
+Create a deterministic evaluation dataset.
+
+Initial scenarios:
+
+| Scenario | Expected Analytical Behavior |
+|---|---|
+| Latency Spike | Identify increased latency and inspect related evidence |
+| HTTP 5xx Spike | Identify elevated error rate |
+| Database Timeout | Correlate database errors and application failures |
+| Dependency Failure | Identify downstream dependency symptoms |
+| Queue Backlog | Identify growing processing delay |
+| Insufficient Evidence | Explicitly report uncertainty |
+
+Evaluation must test more than whether the model returns valid JSON.
+
+It must also assess:
+
+- Evidence reference validity.
+- Unsupported claim frequency.
+- Correct identification of known symptoms.
+- Appropriate uncertainty.
+- Compliance with safety constraints.
+
+AI evaluation results must be recorded with the model and prompt version.
+
+## Expected Deliverables
+
+- Working AI analysis provider.
+- Structured analysis schema.
+- Evidence validation.
+- AI failure handling.
+- Initial evaluation suite.
+
+## Acceptance Criteria
+
+- [ ] A completed evidence collection can be analyzed.
+- [ ] AI returns structured results.
+- [ ] Invalid evidence references are rejected.
+- [ ] Missing evidence is reported.
+- [ ] AI failures do not corrupt investigation state.
+- [ ] Credentials are never sent to the AI provider.
+- [ ] Evaluation scenarios produce reproducible test inputs.
+- [ ] AI output quality is assessed using explicit criteria.
+
+## Tests
+
+- AI request serialization tests.
+- Response schema tests.
+- Evidence validation tests.
+- Provider failure tests.
+- Prompt injection regression tests.
+- AI evaluation tests.
+
+Use mocked AI providers for normal automated tests.
+
+Do not make paid external AI calls during every unit test run.
+
+---
+
+# 9. Phase 6 — Frontend
+
+## Objective
+
+Build the interface required to configure integrations, create investigations, monitor execution, and review AI results.
+
+The UI must demonstrate the product without requiring users to understand its internal architecture.
+
+## Tasks
+
+### 6.1. Application Layout
+
+- [ ] Implement navigation.
+- [ ] Implement application shell.
+- [ ] Implement loading states.
+- [ ] Implement error states.
+- [ ] Implement empty states.
+- [ ] Implement responsive layout.
+
+### 6.2. Dashboard
+
+- [ ] Display recent investigations.
+- [ ] Display investigation statuses.
+- [ ] Display basic investigation statistics.
+- [ ] Provide shortcuts to create investigations.
+
+### 6.3. Investigation Workflow
+
+- [ ] Implement investigation creation form.
+- [ ] Implement service selection.
+- [ ] Implement time range selection.
+- [ ] Implement investigation list.
+- [ ] Implement investigation details.
+- [ ] Implement status polling.
+- [ ] Implement cancellation where supported.
+
+### 6.4. Evidence Viewer
+
+- [ ] Display collected metrics.
+- [ ] Display relevant logs.
+- [ ] Display source information.
+- [ ] Display timestamps.
+- [ ] Display collection failures.
+- [ ] Display evidence referenced by AI hypotheses.
+
+### 6.5. AI Analysis Viewer
+
+- [ ] Display summary.
+- [ ] Display affected components.
+- [ ] Display hypotheses.
+- [ ] Display supporting evidence.
+- [ ] Display contradictory evidence.
+- [ ] Display recommended next steps.
+- [ ] Display data limitations.
+
+### 6.6. Integration Management
+
+- [ ] Implement integration list.
+- [ ] Implement integration creation.
+- [ ] Implement integration editing.
+- [ ] Implement connection testing.
+- [ ] Implement enable/disable controls.
+- [ ] Never display stored credentials.
+
+## Expected Deliverables
+
+- Functional React application.
+- Complete investigation workflow.
+- Integration configuration interface.
+- Evidence and AI result visualization.
+
+## Acceptance Criteria
+
+- [ ] User can create an investigation.
+- [ ] User can monitor its status.
+- [ ] User can inspect completed results.
+- [ ] User can navigate from hypotheses to evidence.
+- [ ] User can configure Prometheus and Loki.
+- [ ] API failures are presented clearly.
+- [ ] UI handles empty and partial results.
+- [ ] No secrets are exposed in browser storage or responses.
+
+## Tests
+
+- Component tests.
+- API client tests.
+- Form validation tests.
+- Investigation workflow tests.
+- Evidence rendering tests.
+- End-to-end tests for the main workflow.
+
+---
+
+# 10. Phase 7 — Synthetic Demo Environment
+
+## Objective
+
+Create a reproducible environment that generates realistic telemetry and demonstrates the complete OpsPilot investigation workflow.
+
+The demo must not depend on real customer infrastructure.
+
+## Tasks
+
+### 7.1. Synthetic Application
+
+Implement a small distributed-style sample application.
+
+Suggested components:
+
+- Orders API.
+- Payment API.
+- Database dependency.
+- Background processing service.
+
+The sample application does not need to be a production-grade business application.
+
+Its purpose is to generate realistic operational behavior.
+
+### 7.2. Telemetry Generation
+
+- [ ] Generate application metrics.
+- [ ] Generate structured logs.
+- [ ] Include service identifiers.
+- [ ] Include correlation identifiers where applicable.
+- [ ] Include timestamps.
+- [ ] Generate normal baseline traffic.
+- [ ] Generate incident-related telemetry.
+
+### 7.3. Incident Scenarios
+
+Implement reproducible scenarios:
+
+1. Latency Spike.
+2. HTTP 5xx Spike.
+3. Database Timeout.
+4. Dependency Failure.
+5. Queue Backlog.
+6. Resource Saturation.
+
+Each scenario must define:
+
+- Initial system state.
+- Trigger conditions.
+- Expected metrics.
+- Expected log patterns.
+- Expected affected components.
+- Expected analytical observations.
+- Recovery behavior.
+
+### 7.4. Demo Isolation
+
+- [ ] Use a dedicated demo configuration.
+- [ ] Use synthetic telemetry only.
+- [ ] Disable the integration create and update endpoints in the demo configuration; visitors use pre-seeded integrations only (D-24).
+- [ ] Allowlist only the demo's own internal Prometheus and Loki hostnames in the deployment allowlist (`SECURITY.md` §9.0, D-24). No code-level SSRF bypass.
+- [ ] Apply execution limits.
+- [ ] Apply AI request limits.
+- [ ] Prevent access to private integrations.
+- [ ] Reset demo data periodically or through a controlled mechanism.
+
+### 7.5. Demo UX
+
+- [ ] Add scenario selection.
+- [ ] Explain the selected scenario.
+- [ ] Allow the visitor to launch an investigation.
+- [ ] Show the generated telemetry.
+- [ ] Show AI investigation results.
+- [ ] Provide a short explanation of the architecture.
+
+## Expected Deliverables
+
+- Synthetic sample application.
+- Reproducible incident scenarios.
+- Public demo workflow.
+- Isolated demo configuration.
+
+## Acceptance Criteria
+
+- [ ] Every scenario produces expected telemetry.
+- [ ] Scenarios are reproducible.
+- [ ] The same scenario can be used in automated tests.
+- [ ] Demo users cannot access arbitrary network endpoints.
+- [ ] No customer credentials are accepted.
+- [ ] Demo resources are bounded.
+- [ ] An external visitor can complete the main investigation workflow.
+
+## Tests
+
+- Synthetic telemetry tests.
+- Scenario behavior tests.
+- Demo isolation tests.
+- End-to-end demo tests.
+- Resource limit tests.
+
+---
+
+# 11. Phase 8 — AWS Deployment
+
+## Objective
+
+Deploy the hosted demonstration environment to AWS using Infrastructure as Code.
+
+The deployment must be repeatable and reasonably inexpensive.
+
+## Entry Gate
+
+Phase 8 must not deploy anything publicly until authentication is final, the development authentication mechanism is disabled, workspace isolation is tested on every endpoint, and the SSRF and credential controls from Phase 3 are in place (D-18).
+
+## Tasks
+
+### 8.1. AWS Foundation
+
+- [ ] Select an AWS region.
+- [ ] Define environment configuration.
+- [ ] Configure IAM roles.
+- [ ] Configure network infrastructure.
+- [ ] Define security groups.
+- [ ] Configure secrets management.
+- [ ] Configure logging.
+
+### 8.2. Terraform
+
+- [ ] Create Terraform project.
+- [ ] Define networking.
+- [ ] Define ECS cluster.
+- [ ] Define ECS task definitions.
+- [ ] Define ECS services.
+- [ ] Define Application Load Balancer.
+- [ ] Define RDS PostgreSQL.
+- [ ] Define CloudWatch log groups.
+- [ ] Define Secrets Manager secrets.
+- [ ] Define required IAM policies.
+- [ ] Configure Terraform state management.
+
+Terraform state must not be committed to source control.
+
+### 8.3. Application Deployment
+
+- [ ] Build API container image.
+- [ ] Build Worker container image.
+- [ ] Push images to Amazon ECR.
+- [ ] Deploy API service.
+- [ ] Deploy Worker service.
+- [ ] Configure database connectivity.
+- [ ] Configure AI provider credentials.
+- [ ] Configure health checks.
+- [ ] Configure deployment rollback behavior.
+
+### 8.4. Public Access
+
+- [ ] Configure HTTPS.
+- [ ] Configure DNS.
+- [ ] Configure frontend hosting.
+- [ ] Configure API routing.
+- [ ] Configure CORS.
+- [ ] Configure demo access restrictions.
+
+### 8.5. CI/CD
+
+Implement GitHub Actions workflows:
+
+- Pull request build.
+- Unit tests.
+- Integration tests.
+- Frontend build.
+- Docker image build.
+- Container image publishing.
+- Deployment workflow.
+
+Production deployment must require the appropriate approval mechanism.
+
+### 8.6. Cost Controls
+
+- [ ] Set AWS budget alerts.
+- [ ] Configure resource limits.
+- [ ] Review RDS sizing.
+- [ ] Review ECS task sizing.
+- [ ] Avoid unnecessary NAT gateways where possible.
+- [ ] Configure log retention.
+- [ ] Review idle resource costs.
+
+## Expected Deliverables
+
+- Terraform infrastructure.
+- Public HTTPS endpoint.
+- Hosted demo.
+- CI/CD pipeline.
+- Documented deployment procedure.
+
+## Acceptance Criteria
+
+- [ ] Infrastructure can be provisioned through Terraform.
+- [ ] API and Worker run in ECS.
+- [ ] Database is not publicly accessible.
+- [ ] Secrets are supplied securely.
+- [ ] Application health checks work.
+- [ ] Deployment can be repeated.
+- [ ] CI/CD validates changes before deployment.
+- [ ] Hosted demo uses synthetic telemetry.
+- [ ] Budget monitoring is configured.
+
+## Tests
+
+- Terraform validation.
+- Terraform formatting.
+- Container build tests.
+- Deployment smoke tests.
+- Health check tests.
+- Public endpoint tests.
+- Database access restriction tests.
+
+---
+
+# 12. Phase 9 — Security and Reliability Hardening
+
+## Objective
+
+Review the complete system and address security, reliability, and operational weaknesses before presenting the MVP as a finished product.
+
+Controls are built in the phase that introduces each risk (D-18): workspace checks from Phase 1, SSRF validation and credential encryption in Phase 3, final authentication before the Phase 8 deploy. In this phase the tasks below that name those controls mean verify, test and harden what already exists, not build it for the first time.
+
+## Tasks
+
+### 9.1. Authentication and Authorization
+
+- [ ] Finalize authentication mechanism.
+- [ ] Implement workspace isolation.
+- [ ] Verify resource ownership on every relevant endpoint.
+- [ ] Test cross-workspace access prevention.
+- [ ] Protect administrative functionality.
+
+### 9.2. Secret Management
+
+- [ ] Implement secure credential storage.
+- [ ] Encrypt integration secrets at rest.
+- [ ] Define encryption key management.
+- [ ] Prevent secrets from entering logs.
+- [ ] Prevent secrets from entering AI context.
+- [ ] Document secret rotation.
+
+### 9.3. Network Security
+
+- [ ] Validate integration endpoints.
+- [ ] Prevent SSRF.
+- [ ] Restrict internal network access.
+- [ ] Apply outbound network restrictions where practical.
+- [ ] Configure TLS for external connections.
+- [ ] Review container permissions.
+
+### 9.4. AI Security
+
+- [ ] Review prompt injection protections.
+- [ ] Review untrusted telemetry handling.
+- [ ] Validate AI-generated output.
+- [ ] Verify evidence references.
+- [ ] Verify that AI cannot execute arbitrary actions.
+- [ ] Verify that credentials are excluded from AI requests.
+
+### 9.5. Reliability
+
+- [ ] Review retry policies.
+- [ ] Review job recovery.
+- [ ] Test worker crashes.
+- [ ] Test provider outages.
+- [ ] Test AI provider outages.
+- [ ] Review database connection limits.
+- [ ] Review application shutdown behavior.
+
+### 9.6. Operational Observability
+
+- [ ] Add structured application logs.
+- [ ] Add useful application metrics.
+- [ ] Add distributed tracing where appropriate.
+- [ ] Track investigation execution duration.
+- [ ] Track provider failure rates.
+- [ ] Track AI request latency.
+- [ ] Track background queue depth.
+
+## Expected Deliverables
+
+- Security review.
+- Reliability review.
+- Documented operational metrics.
+- Resolved critical and high-severity issues.
+
+## Acceptance Criteria
+
+- [ ] No known critical security issues remain.
+- [ ] No known high-severity issue remains without documented mitigation.
+- [ ] Cross-workspace access tests pass.
+- [ ] SSRF protections are tested.
+- [ ] Secret handling is verified.
+- [ ] Worker recovery is verified.
+- [ ] Provider failure scenarios are tested.
+- [ ] AI safety constraints are tested.
+
+---
+
+# 13. Phase 10 — Self-Hosted Release
+
+## Objective
+
+Provide a reproducible deployment that customers can run in their own infrastructure.
+
+The self-hosted version must not require access to OpsPilot's AWS environment.
+
+## Tasks
+
+### 10.1. Docker Compose
+
+- [ ] Finalize production Dockerfiles.
+- [ ] Create production Compose configuration.
+- [ ] Define persistent database volumes.
+- [ ] Define environment configuration.
+- [ ] Define secret configuration.
+- [ ] Define health checks.
+- [ ] Define restart policies.
+- [ ] Document upgrade procedure.
+- [ ] Document backup and restore.
+
+### 10.2. Configuration
+
+- [ ] Document required settings.
+- [ ] Document AI provider configuration.
+- [ ] Document Prometheus configuration.
+- [ ] Document Loki configuration.
+- [ ] Define secure default settings.
+- [ ] Provide example environment file without real secrets.
+
+### 10.3. Operational Documentation
+
+- [ ] Installation guide.
+- [ ] Configuration guide.
+- [ ] Troubleshooting guide.
+- [ ] Backup and restore guide.
+- [ ] Upgrade guide.
+- [ ] Security guide.
+
+### 10.4. Independence Validation
+
+- [ ] Run without AWS credentials.
+- [ ] Run without OpsPilot Cloud connectivity.
+- [ ] Run with customer-controlled PostgreSQL.
+- [ ] Run with customer-configured AI provider.
+- [ ] Verify evidence leaves the environment only to the configured AI endpoint, only after workspace opt-in, and that the recorded sent data matches the request (D-19).
+
+## Expected Deliverables
+
+- Production Docker Compose deployment.
+- Self-hosted installation guide.
+- Configuration documentation.
+- Backup and upgrade documentation.
+
+## Acceptance Criteria
+
+- [ ] A clean installation works using documented instructions.
+- [ ] No AWS services are mandatory.
+- [ ] No OpsPilot-hosted services are mandatory.
+- [ ] Database persistence works.
+- [ ] Credentials are securely configured.
+- [ ] The application works with customer-controlled telemetry providers.
+- [ ] Backup and restore procedures are tested.
+
+---
+
+# 14. Phase 11 — Advanced Integrations
+
+## Objective
+
+Expand the integration ecosystem after the core product has been validated.
+
+These features are not required for the initial MVP.
+
+## 14.1. Elasticsearch
+
+- [ ] Implement Elasticsearch adapter.
+- [ ] Support relevant search operations.
+- [ ] Normalize search results.
+- [ ] Apply query limits.
+- [ ] Add provider contract tests.
+- [ ] Document supported Elasticsearch versions.
+
+## 14.2. OpenTelemetry
+
+Evaluate the integration model before implementation.
+
+Potential approaches:
+
+- Query existing OpenTelemetry-compatible backends.
+- Consume selected telemetry through OpenTelemetry Collector.
+- Integrate with trace backends.
+
+Do not automatically ingest every telemetry stream.
+
+Implement only the capabilities required by concrete investigation scenarios.
+
+## 14.3. MCP
+
+MCP should expose explicitly approved investigation tools to AI workflows.
+
+Requirements:
+
+- Read-only.
+- Explicit tool allowlist.
+- Argument validation.
+- Execution timeouts.
+- Audit logging.
+- Tool-level authorization.
+- No arbitrary shell execution.
+- No write operations. Any write capability needs a separate security design and an approved ADR (`OPEN_DECISIONS.md` D-17).
+
+MCP must not be used as the primary transport for bulk telemetry ingestion.
+
+---
+
+# 15. Phase 12 — Portfolio Polish
+
+## Objective
+
+Present OpsPilot as a serious engineering project.
+
+The public repository and demo should demonstrate architecture, backend engineering, cloud infrastructure, AI integration, security, and practical problem-solving.
+
+## Tasks
+
+### 15.1. Documentation
+
+- [ ] Complete project README.
+- [ ] Add architecture diagrams.
+- [ ] Add deployment diagrams.
+- [ ] Add local setup instructions.
+- [ ] Add self-hosted setup instructions.
+- [ ] Add API documentation.
+- [ ] Add integration documentation.
+- [ ] Add security documentation.
+- [ ] Add architectural decision records.
+
+### 15.2. Demonstration
+
+- [ ] Ensure public demo is available.
+- [ ] Add example incident scenarios.
+- [ ] Add a guided demo workflow.
+- [ ] Explain how AI analysis works.
+- [ ] Explain how evidence is validated.
+- [ ] Explain data ownership and privacy.
+
+### 15.3. Engineering Quality
+
+- [ ] Review code quality.
+- [ ] Review dependency usage.
+- [ ] Review test coverage.
+- [ ] Review Terraform.
+- [ ] Review CI/CD.
+- [ ] Review application observability.
+- [ ] Review failure handling.
+
+### 15.4. Portfolio Presentation
+
+The README should explain:
+
+- What problem OpsPilot solves.
+- Why it exists.
+- How it works.
+- Which technologies are used.
+- How it is deployed.
+- How AI is integrated.
+- How customer data is protected.
+- What engineering challenges were addressed.
+
+Avoid presenting unverified performance or business-impact claims.
+
+---
+
+# 16. Milestone Strategy
+
+The implementation should be organized around working milestones.
+
+## Milestone 1 — Backend Foundation
+
+Includes:
+
+- Phase 0.
+- Phase 1.
+- Initial part of Phase 2.
+
+Result:
+
+A running backend that can persist investigations and schedule background jobs.
+
+## Milestone 2 — Telemetry Integration
+
+Includes:
+
+- Remaining Phase 2.
+- Phase 3.
+- Phase 4.
+
+Result:
+
+OpsPilot can retrieve and persist bounded telemetry evidence.
+
+## Milestone 3 — AI Investigation
+
+Includes:
+
+- Phase 5.
+
+Result:
+
+OpsPilot can analyze collected evidence and produce validated structured results.
+
+## Milestone 4 — Complete User Workflow
+
+Includes:
+
+- Phase 6.
+- Phase 7.
+
+Result:
+
+A user can interact with the complete product locally using synthetic incidents.
+
+## Milestone 5 — Public Deployment
+
+Includes:
+
+- Phase 8.
+- Phase 9.
+
+Result:
+
+A publicly accessible AWS demonstration environment with basic security and operational safeguards.
+
+## Milestone 6 — Self-Hosted Release
+
+Includes:
+
+- Phase 10.
+
+Result:
+
+A documented and independently deployable application.
+
+---
+
+# 17. Recommended Development Order for a Single Developer
+
+The phase structure defines dependencies, but implementation should prioritize complete vertical slices.
+
+Recommended order:
+
+1. Create a minimal solution and run it locally.
+2. Create an investigation through the API.
+3. Persist the investigation in PostgreSQL.
+4. Execute a background job.
+5. Connect to a local Prometheus instance.
+6. Retrieve metrics for an investigation.
+7. Connect to a local Loki instance.
+8. Retrieve relevant logs.
+9. Build a normalized evidence context.
+10. Send the context to an AI provider.
+11. Validate and persist the AI response.
+12. Display the result in a minimal frontend.
+13. Generate a reproducible synthetic incident.
+14. Deploy the working workflow to AWS.
+15. Harden and document the self-hosted deployment.
+
+At every stage, maintain a working application.
+
+---
+
+# 18. Rules for AI Coding Agents
+
+AI coding agents must execute implementation tasks incrementally.
+
+## 18.1. Task Execution
+
+For every assigned task:
+
+1. Read the relevant specification.
+2. Inspect the existing repository.
+3. Identify affected projects and dependencies.
+4. Describe the intended implementation briefly.
+5. Implement only the requested scope.
+6. Add or update tests.
+7. Run relevant tests.
+8. Review the resulting changes.
+9. Update documentation if necessary.
+10. Report completed work and remaining issues.
+
+## 18.2. Implementation Restrictions
+
+Agents must not:
+
+- Implement multiple unrelated phases in one task.
+- Introduce unrequested infrastructure.
+- Create speculative abstractions.
+- Add dependencies without justification.
+- Modify unrelated files.
+- Remove failing tests to make a build pass.
+- Replace real implementations with placeholders.
+- Claim that an integration works without testing it.
+- Hardcode credentials or environment-specific values.
+- Change architectural decisions without documenting the change.
+
+## 18.3. Task Sizing
+
+A task should normally represent one independently reviewable unit of work.
+
+Good examples:
+
+- Implement Investigation status transitions.
+- Add PostgreSQL persistence for Investigation.
+- Implement Prometheus instant query support.
+- Add Loki connection validation.
+- Implement evidence reference validation.
+
+Bad examples:
+
+- Build the entire backend.
+- Implement all integrations.
+- Finish the AI system.
+- Make the application production-ready.
+
+## 18.4. Progress Tracking
+
+Maintain a development checklist.
+
+Each task should have:
+
+- Task identifier.
+- Description.
+- Dependencies.
+- Acceptance criteria.
+- Test requirements.
+- Completion status.
+
+Do not mark a task complete until its acceptance criteria are verified.
+
+---
+
+# 19. Global Definition of Done
+
+A feature is complete only when:
+
+- [ ] The implementation satisfies its acceptance criteria.
+- [ ] Relevant tests exist and pass.
+- [ ] Error handling is implemented.
+- [ ] Security implications have been considered.
+- [ ] No secrets are exposed.
+- [ ] Logging is sufficient for troubleshooting.
+- [ ] Public contracts are documented.
+- [ ] No unnecessary dependencies were introduced.
+- [ ] The application builds successfully.
+- [ ] Existing tests continue to pass.
+- [ ] Documentation is updated where necessary.
+
+A successful compilation alone is not sufficient.
+
+---
+
+# 20. Final MVP Completion Criteria
+
+OpsPilot MVP is complete when the following end-to-end scenario works:
+
+1. The application is started locally or accessed through the hosted demo.
+2. A user selects or configures an observability environment.
+3. A user creates an investigation for a specific service and time range.
+4. The API persists the investigation.
+5. A Worker processes the investigation asynchronously.
+6. Prometheus provides metrics.
+7. Loki provides logs.
+8. OpsPilot normalizes and limits the collected evidence.
+9. The AI provider analyzes the evidence.
+10. OpsPilot validates the structured response and evidence references.
+11. The result is persisted.
+12. The frontend displays the summary, hypotheses, evidence, and recommendations.
+13. Provider and AI failures are handled without corrupting the investigation.
+14. The complete workflow is covered by automated tests.
+15. The hosted demo runs on AWS using synthetic telemetry.
+16. The self-hosted version works independently of OpsPilot-hosted infrastructure.
+
+**End of Implementation Plan**

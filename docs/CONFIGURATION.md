@@ -1,0 +1,1545 @@
+
+# CONFIGURATION.md
+
+## 1. Purpose
+
+This document defines the configuration model for OpsPilot.
+
+It describes:
+
+- Application configuration.
+- API and Worker configuration.
+- Database settings.
+- Authentication and authorization settings.
+- AI provider settings.
+- Observability integration settings.
+- Background processing settings.
+- Security and encryption settings.
+- Logging and monitoring settings.
+- Frontend configuration.
+- Docker Compose configuration.
+- AWS deployment configuration.
+- Configuration validation and troubleshooting.
+
+The goal is to provide one consistent reference for configuring OpsPilot across local development, self-hosted installations, CI, and the hosted AWS demo.
+
+This document complements:
+
+- `PROJECT_SPEC.md`
+- `ARCHITECTURE.md`
+- `DATA_MODEL.md`
+- `AI_DESIGN.md`
+- `INTEGRATIONS_DESIGN.md`
+- `SECURITY.md`
+- `API_SPECIFICATION.md`
+- `DEPLOYMENT.md`
+- `DEVELOPMENT_GUIDE.md`
+
+Configuration names and examples in this document represent the proposed configuration contract. Exact implementation names may be adjusted during development, but changes must be reflected here.
+
+---
+
+## 2. Configuration Principles
+
+### 2.1 Centralized configuration
+
+All application settings should follow a consistent naming convention.
+
+Avoid defining the same setting differently across API, Worker, Docker Compose, and AWS.
+
+### 2.2 Environment-based configuration
+
+The same application image should work across environments.
+
+Environment-specific behavior should be controlled through configuration rather than separate builds.
+
+### 2.3 Secure secret handling
+
+Secrets must never be committed to source control or embedded in container images.
+
+Sensitive configuration must be supplied through secure runtime mechanisms.
+
+### 2.4 Strongly typed configuration
+
+Backend configuration should use strongly typed options classes.
+
+Configuration should be validated during application startup.
+
+Invalid configuration should produce clear startup errors.
+
+### 2.5 Explicit defaults
+
+Non-sensitive settings should have documented defaults where practical.
+
+Security-sensitive settings should fail closed rather than silently selecting insecure defaults.
+
+### 2.6 No unnecessary configuration
+
+Do not expose every internal implementation detail as a user-configurable option.
+
+A setting should be configurable only when there is a meaningful operational or product requirement.
+
+---
+
+## 3. Configuration Sources
+
+OpsPilot uses the standard ASP.NET Core configuration system.
+
+Recommended configuration precedence, from lowest to highest:
+
+1. Application defaults.
+2. `appsettings.json`.
+3. Environment-specific application settings.
+4. Environment variables.
+5. Command-line arguments, where explicitly supported.
+6. Secure runtime configuration providers.
+
+Sensitive configuration should be provided through environment variables, mounted secret files, or secret management services.
+
+### 3.1 Local Development
+
+Recommended sources:
+
+- `appsettings.json`
+- `appsettings.Development.json`
+- User Secrets.
+- `.env` files for Docker Compose.
+- Local environment variables.
+
+### 3.2 Self-hosted Deployment
+
+Recommended sources:
+
+- Environment variables.
+- Docker secrets where supported.
+- Mounted secret files.
+- External secret managers.
+
+The customer controls the configuration and secret storage.
+
+### 3.3 AWS Hosted Demo
+
+Recommended sources:
+
+- ECS task environment variables for non-sensitive values.
+- AWS Secrets Manager for sensitive values.
+- AWS Systems Manager Parameter Store for suitable non-secret deployment parameters.
+- Terraform variables for infrastructure configuration.
+
+Do not store plaintext secrets in Terraform source files or committed variable files.
+
+---
+
+## 4. Naming Conventions
+
+### 4.1 .NET Environment Variables
+
+Use standard ASP.NET Core hierarchical configuration names.
+
+The double underscore `__` represents a configuration hierarchy separator.
+
+Example:
+
+```text
+ConnectionStrings__DefaultConnection
+AiProvider__Provider
+AiProvider__Model
+AiProvider__ApiKey
+Authentication__SigningKey
+```
+
+### 4.2 Naming Rules
+
+- Use PascalCase for .NET configuration property names.
+- Use double underscores for environment variable hierarchy.
+- Use descriptive names.
+- Avoid abbreviations unless they are established technical terms.
+- Keep API and Worker configuration consistent where they share the same responsibility.
+
+### 4.3 Configuration Ownership
+
+Each setting should have one logical owner.
+
+Examples:
+
+| Configuration area | Owner |
+|---|---|
+| HTTP server | API |
+| Database | API and Worker |
+| Authentication | API |
+| AI provider | Worker |
+| Integration execution | Worker |
+| Background job processing | Worker |
+| Logging | API and Worker |
+| Frontend API URL | Frontend build/runtime configuration |
+| AWS infrastructure | Terraform |
+
+A process should not load secrets it does not need.
+
+---
+
+## 5. Configuration Overview
+
+The following sections define the proposed configuration structure.
+
+```text
+ConnectionStrings
+Authentication
+Application
+AiProvider
+Investigations
+Evidence
+Integrations
+BackgroundJobs
+Security
+Logging
+Telemetry
+Cors
+RateLimiting
+```
+
+Not every section must be used by every process.
+
+The API and Worker should share common configuration conventions while loading only the settings relevant to their responsibilities.
+
+---
+
+## 6. Database Configuration
+
+### 6.1 Connection String
+
+Configuration key:
+
+```text
+ConnectionStrings:DefaultConnection
+```
+
+Environment variable:
+
+```text
+ConnectionStrings__DefaultConnection
+```
+
+Example:
+
+```text
+Host=localhost;Port=5432;Database=opspilot;
+Username=opspilot;Password=CHANGE_ME;
+Pooling=true;Maximum Pool Size=50;
+```
+
+The example is illustrative. Actual connection parameters must match the selected Npgsql version and deployment environment.
+
+### 6.2 Recommended Settings
+
+| Setting | Purpose |
+|---|---|
+| Host | PostgreSQL hostname |
+| Port | PostgreSQL port |
+| Database | Database name |
+| Username | Database account |
+| Password | Database password |
+| Pooling | Connection pooling |
+| Maximum Pool Size | Maximum pooled connections |
+| Timeout | Connection timeout |
+| Command Timeout | Command execution timeout |
+| SSL Mode | Database TLS configuration |
+
+### 6.3 Environment Considerations
+
+**Local**
+
+Use the PostgreSQL service hostname when connecting from containers.
+
+Use `localhost` only when connecting from the host machine.
+
+**Self-hosted**
+
+Support both bundled PostgreSQL and an externally managed PostgreSQL instance.
+
+**AWS**
+
+Use the private RDS endpoint.
+
+Require TLS for database connections.
+
+### 6.4 Connection Pooling
+
+Configure connection pool limits based on:
+
+- API concurrency.
+- Worker concurrency.
+- Database connection limits.
+- Number of application replicas.
+
+The combined maximum connection usage must not exceed the database's available connection capacity.
+
+### 6.5 Startup Validation
+
+The application should validate:
+
+- Connection string presence.
+- Required connection parameters.
+- Database connectivity during readiness checks.
+- Migration availability during deployment.
+
+Do not perform destructive database operations automatically during ordinary application startup.
+
+---
+
+## 7. Authentication Configuration
+
+OpsPilot uses ASP.NET Core Identity with cookie authentication (`AUTHENTICATION_DESIGN.md`, D-40). The token settings below (`SigningKey`, `Issuer`, `Audience`, `AccessTokenLifetimeMinutes`) belong to a token-based design that is not used; replace them with the cookie and Data Protection settings from `AUTHENTICATION_DESIGN.md` when authentication is implemented.
+
+### 7.1 Configuration Section
+
+```text
+Authentication
+```
+
+Proposed structure:
+
+```json
+{
+  "Authentication": {
+    "SigningKey": "",
+    "Issuer": "OpsPilot",
+    "Audience": "OpsPilot",
+    "AccessTokenLifetimeMinutes": 30
+  }
+}
+```
+
+### 7.2 Settings
+
+| Setting | Type | Description |
+|---|---|---|
+| SigningKey | Secret string | Cryptographic signing key |
+| Issuer | String | Token issuer |
+| Audience | String | Token audience |
+| AccessTokenLifetimeMinutes | Integer | Access token lifetime |
+
+The example describes a possible token-based authentication configuration. The actual authentication mechanism must follow the authentication decision recorded in the architecture and API design.
+
+### 7.3 Security Requirements
+
+- Signing keys must be generated securely.
+- Signing keys must not be committed.
+- Keys must meet the requirements of the selected cryptographic algorithm.
+- Token lifetimes must be bounded.
+- Issuer and audience must be validated.
+- Tokens must not be logged.
+- Signing key rotation must be planned.
+
+Do not use a fixed development key in hosted or self-hosted production environments.
+
+### 7.4 Local Development
+
+Use .NET User Secrets or a local secret provider.
+
+Development defaults must not be reused in production.
+
+---
+
+## 8. Application Configuration
+
+### 8.1 Configuration Section
+
+```text
+Application
+```
+
+Proposed structure:
+
+```json
+{
+  "Application": {
+    "Name": "OpsPilot",
+    "PublicBaseUrl": "http://localhost:8080",
+    "Environment": "Development"
+  }
+}
+```
+
+### 8.2 Settings
+
+| Setting | Type | Description |
+|---|---|---|
+| Name | String | Application name |
+| PublicBaseUrl | URI | Externally visible application URL |
+| Environment | String | Deployment environment |
+
+The actual runtime environment should primarily use the standard ASP.NET Core environment variables.
+
+Do not duplicate `ASPNETCORE_ENVIRONMENT` unless a specific application-level requirement exists.
+
+`PublicBaseUrl` must be validated as an absolute URI.
+
+---
+
+## 9. AI Provider Configuration
+
+### 9.1 Configuration Section
+
+```text
+AiProvider
+```
+
+Proposed structure:
+
+```json
+{
+  "AiProvider": {
+    "Provider": "OpenAI",
+    "Model": "CONFIGURED_MODEL",
+    "ApiKey": "",
+    "BaseUrl": "",
+    "TimeoutSeconds": 90,
+    "MaxRetries": 2,
+    "MaxOutputTokens": 4000
+  }
+}
+```
+
+The model identifier is deployment-specific and should be selected from models supported by the configured provider.
+
+### 9.2 Settings
+
+| Setting | Type | Required | Description |
+|---|---|---|---|
+| Provider | String | Yes | Provider implementation identifier |
+| Model | String | Yes | Selected model |
+| ApiKey | Secret string | Provider-dependent | API credential |
+| BaseUrl | URI | No | Optional provider endpoint |
+| TimeoutSeconds | Integer | Yes | Maximum request duration |
+| MaxRetries | Integer | Yes | Maximum retry attempts |
+| MaxOutputTokens | Integer | Yes | Output token budget |
+
+### 9.3 Provider Selection
+
+The provider abstraction should support different implementations without changing application workflows.
+
+The initial hosted demo may use one external provider.
+
+Self-hosted deployments should be able to configure a supported provider independently.
+
+Unsupported provider identifiers must cause a clear configuration error.
+
+### 9.4 Security Requirements
+
+- API keys must be stored as secrets.
+- API keys must never be logged.
+- API keys must never be returned through the API.
+- Provider endpoints must be validated.
+- Custom endpoints must be protected against SSRF.
+- TLS certificate validation must remain enabled.
+- Provider requests must use bounded timeouts.
+- Provider retries must be bounded.
+
+### 9.5 AI Usage Limits
+
+AI usage limits should be configurable.
+
+Possible settings:
+
+```json
+{
+  "Investigations": {
+    "MaxAiInputTokens": 12000,
+    "MaxAiOutputTokens": 4000,
+    "MaxAiRequestsPerInvestigation": 3
+  }
+}
+```
+
+The values are initial design examples, not final production limits.
+
+The application should enforce limits before submitting requests.
+
+The hosted demo may use stricter limits than self-hosted deployments.
+
+### 9.6 Missing Provider Configuration
+
+If AI functionality requires a configured provider, the Worker should report an explicit configuration error.
+
+Do not silently substitute another provider.
+
+An investigation must not be reported as successfully analyzed if the AI stage was skipped because of missing configuration.
+
+---
+
+## 10. Investigation Configuration
+
+### 10.1 Configuration Section
+
+```text
+Investigations
+```
+
+Proposed structure:
+
+```json
+{
+  "Investigations": {
+    "DefaultTimeRangeMinutes": 30,
+    "MaximumTimeRangeHours": 24,
+    "MaximumConcurrentInvestigationsPerWorkspace": 3,
+    "MaximumInvestigationDurationMinutes": 10,
+    "MaxAiInputTokens": 12000,
+    "MaxAiOutputTokens": 4000,
+    "MaxAiRequestsPerInvestigation": 3
+  }
+}
+```
+
+### 10.2 Settings
+
+| Setting | Type | Purpose |
+|---|---|---|
+| DefaultTimeRangeMinutes | Integer | Default investigation time range |
+| MaximumTimeRangeHours | Integer | Maximum allowed time range |
+| MaximumConcurrentInvestigationsPerWorkspace | Integer | Workspace concurrency limit |
+| MaximumInvestigationDurationMinutes | Integer | Investigation execution limit |
+| MaxAiInputTokens | Integer | AI context budget |
+| MaxAiOutputTokens | Integer | AI output budget |
+| MaxAiRequestsPerInvestigation | Integer | AI request limit |
+
+### 10.3 Validation
+
+Validate:
+
+- Positive time ranges.
+- Maximum range not smaller than default range.
+- Positive concurrency limits.
+- Positive execution duration.
+- Positive token budgets.
+- Bounded AI request counts.
+
+The exact limits may vary by deployment profile.
+
+### 10.4 Deployment Profiles
+
+Recommended conceptual profiles:
+
+| Profile | Purpose |
+|---|---|
+| Development | Flexible local testing |
+| Demo | Strict resource and usage limits |
+| Self-hosted | Customer-configured limits |
+
+Profiles should be implemented through configuration values rather than separate code paths.
+
+---
+
+## 11. Evidence Collection Configuration
+
+### 11.1 Configuration Section
+
+```text
+Evidence
+```
+
+Proposed structure:
+
+```json
+{
+  "Evidence": {
+    "MaximumEvidenceItems": 200,
+    "MaximumLogEntries": 100,
+    "MaximumEvidencePayloadBytes": 1048576,
+    "MaximumSingleEvidenceItemBytes": 32768,
+    "MaximumContextCharacters": 50000
+  }
+}
+```
+
+### 11.2 Settings
+
+| Setting | Type | Description |
+|---|---|---|
+| MaximumEvidenceItems | Integer | Maximum evidence items per investigation |
+| MaximumLogEntries | Integer | Maximum log entries collected |
+| MaximumEvidencePayloadBytes | Integer | Maximum total evidence payload size |
+| MaximumSingleEvidenceItemBytes | Integer | Maximum size of one evidence item |
+| MaximumContextCharacters | Integer | Maximum text context before AI preparation |
+
+These are initial configuration examples.
+
+Actual limits should be validated through integration and performance testing.
+
+### 11.3 Enforcement
+
+Limits must be enforced during collection and normalization.
+
+Do not collect unlimited provider responses and only truncate them before sending data to the AI provider.
+
+The application should:
+
+1. Validate query limits.
+2. Request bounded provider responses.
+3. Enforce response size limits.
+4. Normalize data.
+5. Apply redaction.
+6. Enforce final context budgets.
+
+---
+
+## 12. Integration Configuration
+
+### 12.1 Configuration Section
+
+```text
+Integrations
+```
+
+The configuration section contains global integration execution limits.
+
+Individual integration endpoint and credential configurations belong to workspace-scoped persisted records.
+
+Example:
+
+```json
+{
+  "Integrations": {
+    "DefaultTimeoutSeconds": 30,
+    "MaximumTimeoutSeconds": 120,
+    "MaximumConcurrentRequests": 10,
+    "MaximumResponseBytes": 5242880,
+    "MaximumRedirects": 0
+  }
+}
+```
+
+### 12.2 Global Settings
+
+| Setting | Type | Description |
+|---|---|---|
+| DefaultTimeoutSeconds | Integer | Default provider request timeout |
+| MaximumTimeoutSeconds | Integer | Maximum allowed provider timeout |
+| MaximumConcurrentRequests | Integer | Global request concurrency limit |
+| MaximumResponseBytes | Integer | Maximum provider response size |
+| MaximumRedirects | Integer | Allowed HTTP redirects |
+
+### 12.3 Provider-Specific Settings
+
+Prometheus and Loki may require provider-specific query behavior.
+
+Examples:
+
+**Prometheus**
+
+- Query timeout.
+- Maximum query range.
+- Maximum returned series.
+- Maximum response size.
+
+**Loki**
+
+- Query timeout.
+- Maximum query range.
+- Maximum returned log entries.
+- Maximum response size.
+
+Provider-specific settings should be introduced only when necessary.
+
+Do not create a large generic integration configuration schema before implementing the actual adapters.
+
+### 12.4 Workspace Integration Records
+
+Each integration record should contain:
+
+- Provider type.
+- Display name.
+- Endpoint.
+- Authentication method.
+- Encrypted credential material.
+- Enabled state.
+- Created and updated timestamps.
+
+Credentials must be encrypted at rest according to `SECURITY.md` and `DATA_MODEL.md`.
+
+The database must not contain plaintext integration credentials.
+
+### 12.5 Endpoint Validation
+
+All integration endpoints must be validated before network requests.
+
+Configuration must not disable:
+
+- SSRF protection.
+- Private network restrictions.
+- TLS validation.
+- Response size limits.
+- Request timeouts.
+
+Any exceptions to endpoint restrictions must be explicit, documented, and restricted to trusted deployment administrators.
+
+---
+
+## 13. Background Job Configuration
+
+### 13.1 Configuration Section
+
+```text
+BackgroundJobs
+```
+
+Proposed structure:
+
+```json
+{
+  "BackgroundJobs": {
+    "PollingIntervalMilliseconds": 1000,
+    "MaximumConcurrentJobs": 3,
+    "LeaseDurationSeconds": 120,
+    "HeartbeatIntervalSeconds": 30,
+    "MaximumAttempts": 3,
+    "InitialRetryDelaySeconds": 5,
+    "MaximumRetryDelaySeconds": 300
+  }
+}
+```
+
+### 13.2 Settings
+
+| Setting | Type | Description |
+|---|---|---|
+| PollingIntervalMilliseconds | Integer | Delay between job polling attempts |
+| MaximumConcurrentJobs | Integer | Maximum active jobs per Worker |
+| LeaseDurationSeconds | Integer | Job ownership lease duration |
+| HeartbeatIntervalSeconds | Integer | Lease renewal interval |
+| MaximumAttempts | Integer | Maximum job execution attempts |
+| InitialRetryDelaySeconds | Integer | Initial retry delay |
+| MaximumRetryDelaySeconds | Integer | Maximum retry delay |
+
+### 13.3 Validation
+
+Validate:
+
+- Positive polling interval.
+- Positive concurrency.
+- Lease duration greater than heartbeat interval.
+- Positive attempt count.
+- Non-negative retry delays.
+- Maximum retry delay not smaller than initial delay.
+
+### 13.4 Operational Considerations
+
+The Worker must not claim more jobs than it can process.
+
+Lease renewal must happen before lease expiration.
+
+Job processing must support cancellation and graceful shutdown.
+
+The database-backed queue must remain the source of truth for job state.
+
+---
+
+## 14. Security Configuration
+
+### 14.1 Configuration Section
+
+```text
+Security
+```
+
+Proposed structure:
+
+```json
+{
+  "Security": {
+    "CredentialEncryptionKey": "",
+    "EnableSensitiveDataRedaction": true,
+    "AllowPrivateIntegrationEndpoints": false
+  }
+}
+```
+
+### 14.2 Settings
+
+| Setting | Type | Description |
+|---|---|---|
+| CredentialEncryptionKey | Secret | Key material used by the credential encryption mechanism |
+| EnableSensitiveDataRedaction | Boolean | Controls telemetry redaction |
+| AllowPrivateIntegrationEndpoints | Boolean | Controls access to private network endpoints |
+
+### 14.3 Credential Encryption
+
+Credential encryption must use a supported authenticated encryption mechanism.
+
+Key material must:
+
+- Be securely generated.
+- Be provided outside the database.
+- Be stable across restarts.
+- Be accessible only to authorized application processes.
+- Support controlled rotation.
+- Never appear in logs or API responses.
+
+The exact key representation and encryption algorithm must be defined by the security implementation.
+
+### 14.4 Private Endpoint Access
+
+Private integration endpoint access should be denied by default.
+
+Enabling private endpoints can expose the application to SSRF and internal network access risks.
+
+If private endpoints are supported in a self-hosted deployment, the configuration must not bypass other endpoint validation controls.
+
+Private ranges are allowed only through one global, operator-controlled allowlist of CIDR ranges or hostnames in deployment configuration (`SECURITY.md` §9.0, D-23). The hosted demo uses the same mechanism, listing only its own internal telemetry hostnames (D-24). There is no mode switch that skips validation.
+
+### 14.5 Fail-Closed Behavior
+
+Security-sensitive settings must use safe defaults.
+
+Examples:
+
+- TLS validation enabled.
+- Sensitive data redaction enabled.
+- Redirects disabled unless explicitly required.
+- Authentication enabled for non-demo deployments.
+- Secrets required where cryptographic operations depend on them.
+
+---
+
+## 15. Logging Configuration
+
+### 15.1 Configuration Section
+
+```text
+Logging
+```
+
+Example:
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning",
+      "Microsoft.EntityFrameworkCore": "Warning"
+    }
+  }
+}
+```
+
+### 15.2 Logging Requirements
+
+- Use structured logging.
+- Include correlation identifiers.
+- Avoid logging credentials.
+- Avoid logging raw AI requests containing sensitive data.
+- Avoid excessive debug logging in hosted environments.
+- Keep log retention bounded.
+
+### 15.3 Environment Defaults
+
+| Environment | Default level |
+|---|---|
+| Development | Debug or Information |
+| CI | Information |
+| Hosted Demo | Information |
+| Self-hosted | Information |
+
+Debug logging should not be enabled by default in production-like environments.
+
+---
+
+## 16. Telemetry Configuration
+
+### 16.1 Configuration Section
+
+```text
+Telemetry
+```
+
+This section describes OpsPilot's own application telemetry, not customer telemetry collected during investigations.
+
+Example:
+
+```json
+{
+  "Telemetry": {
+    "EnableOpenTelemetry": false,
+    "ServiceName": "OpsPilot",
+    "OtlpEndpoint": ""
+  }
+}
+```
+
+### 16.2 Settings
+
+| Setting | Type | Description |
+|---|---|---|
+| EnableOpenTelemetry | Boolean | Enables application instrumentation export |
+| ServiceName | String | Application telemetry service name |
+| OtlpEndpoint | URI | Optional OTLP collector endpoint |
+
+This configuration is optional for the MVP.
+
+Do not confuse application observability with the customer observability integrations used by investigation workflows.
+
+### 16.3 Data Protection
+
+Application telemetry must not expose:
+
+- Customer credentials.
+- Raw authorization headers.
+- Sensitive log contents.
+- AI provider API keys.
+- Encryption keys.
+
+---
+
+## 17. CORS Configuration
+
+### 17.1 Configuration Section
+
+```text
+Cors
+```
+
+Example:
+
+```json
+{
+  "Cors": {
+    "AllowedOrigins": [
+      "http://localhost:5173"
+    ]
+  }
+}
+```
+
+### 17.2 Requirements
+
+- Use explicit origin allowlists.
+- Avoid wildcard origins in authenticated deployments.
+- Do not combine wildcard origins with credentials.
+- Configure hosted frontend origins explicitly.
+- Keep development origins out of production configuration.
+
+CORS is not an authorization mechanism.
+
+The API must independently enforce authentication and workspace authorization.
+
+---
+
+## 18. Rate Limiting Configuration
+
+### 18.1 Configuration Section
+
+```text
+RateLimiting
+```
+
+Example:
+
+```json
+{
+  "RateLimiting": {
+    "PermitLimit": 100,
+    "WindowSeconds": 60,
+    "QueueLimit": 0
+  }
+}
+```
+
+### 18.2 Requirements
+
+Rate limits should be applied to public API operations.
+
+Different policies may be needed for:
+
+- Authentication.
+- Investigation creation.
+- Investigation execution.
+- Integration connection tests.
+- General API reads.
+
+The hosted demo should use stricter limits than unrestricted self-hosted installations.
+
+Rate limiting must not rely exclusively on IP addresses when a more appropriate authenticated user or workspace identity is available.
+
+---
+
+## 19. Frontend Configuration
+
+### 19.1 Build-Time Configuration
+
+The React application requires a backend API base URL.
+
+Example:
+
+```text
+VITE_API_BASE_URL=/api/v1
+```
+
+Only public configuration may use the `VITE_` prefix.
+
+Vite exposes prefixed variables to browser code.
+
+Never place secrets in frontend environment variables.
+
+### 19.2 Runtime Configuration
+
+For self-hosted deployments, consider serving a small public runtime configuration object.
+
+This allows the same frontend image to be reused across environments without rebuilding it for every API URL.
+
+Example:
+
+```json
+{
+  "apiBaseUrl": "/api/v1"
+}
+```
+
+The runtime configuration must contain only public values.
+
+### 19.3 Frontend Configuration Rules
+
+- Never include AI provider credentials.
+- Never include integration credentials.
+- Never include encryption keys.
+- Never include database credentials.
+- Never expose internal service URLs unnecessarily.
+
+---
+
+## 20. Docker Compose Configuration
+
+### 20.1 Environment File
+
+A local `.env.example` should document the required variables.
+
+Example:
+
+```dotenv
+POSTGRES_PASSWORD=CHANGE_ME
+AUTHENTICATION_SIGNING_KEY=CHANGE_ME
+CREDENTIAL_ENCRYPTION_KEY=CHANGE_ME
+AI_PROVIDER_API_KEY=CHANGE_ME
+```
+
+The actual `.env` file must be excluded from source control.
+
+### 20.2 Configuration Mapping
+
+Docker Compose environment variables should map directly to the ASP.NET Core configuration hierarchy.
+
+Example:
+
+```yaml
+environment:
+  ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING}
+  Authentication__SigningKey: ${AUTHENTICATION_SIGNING_KEY}
+  Security__CredentialEncryptionKey: ${CREDENTIAL_ENCRYPTION_KEY}
+  AiProvider__ApiKey: ${AI_PROVIDER_API_KEY}
+```
+
+Avoid maintaining duplicate configuration values when one environment variable can be reused.
+
+### 20.3 Required Configuration
+
+The deployment must provide all settings required for secure startup.
+
+A missing encryption key must not cause the application to silently use an insecure fallback.
+
+Development-only defaults must be clearly separated from production configuration.
+
+---
+
+## 21. AWS Configuration
+
+### 21.1 Non-sensitive Configuration
+
+Use ECS task environment variables for non-sensitive values.
+
+Examples:
+
+```text
+ASPNETCORE_ENVIRONMENT
+Application__PublicBaseUrl
+AiProvider__Provider
+AiProvider__Model
+BackgroundJobs__MaximumConcurrentJobs
+Evidence__MaximumEvidenceItems
+```
+
+### 21.2 Sensitive Configuration
+
+Use AWS Secrets Manager for:
+
+- Database credentials.
+- AI provider API keys.
+- Authentication signing keys.
+- Credential encryption keys.
+
+### 21.3 IAM Permissions
+
+API and Worker tasks should receive only the permissions they need.
+
+For example:
+
+**API**
+
+- Read required application secrets.
+- Connect to PostgreSQL.
+- Write application logs.
+
+**Worker**
+
+- Read AI and integration-related secrets.
+- Connect to PostgreSQL.
+- Write application logs.
+
+The exact permissions depend on which secrets and operations each process requires.
+
+### 21.4 Terraform Variables
+
+Terraform should manage infrastructure configuration.
+
+Examples:
+
+```text
+aws_region
+environment_name
+application_name
+vpc_cidr
+database_instance_class
+ecs_api_cpu
+ecs_api_memory
+ecs_worker_cpu
+ecs_worker_memory
+```
+
+Sensitive Terraform values must be handled carefully.
+
+Prefer creating or referencing secrets through secure mechanisms rather than passing plaintext secret values through Terraform state.
+
+---
+
+## 22. Configuration Validation
+
+### 22.1 Startup Validation
+
+Use strongly typed options and startup validation.
+
+Example:
+
+```csharp
+services
+    .AddOptions<AiProviderOptions>()
+    .Bind(configuration.GetSection(AiProviderOptions.SectionName))
+    .Validate(
+        options => !string.IsNullOrWhiteSpace(options.Provider),
+        "AI provider must be configured.")
+    .Validate(
+        options => options.TimeoutSeconds > 0,
+        "AI provider timeout must be positive.")
+    .ValidateOnStart();
+```
+
+Use dedicated validators when validation rules become more complex.
+
+### 22.2 Validation Categories
+
+**Required settings**
+
+Missing values must prevent the relevant process from starting when the setting is essential.
+
+**Optional settings**
+
+Missing values should use documented defaults or disable the associated optional capability.
+
+**Conditional settings**
+
+Required only when a specific provider or feature is enabled.
+
+Example:
+
+An AI API key is required when the selected provider uses API key authentication.
+
+### 22.3 Process-Specific Validation
+
+API and Worker should validate only the configuration they require.
+
+For example:
+
+- API requires authentication and database settings.
+- Worker requires database, AI, integration, and job processing settings.
+- Frontend requires a public API URL.
+
+Shared configuration sections may be reused, but each process should avoid loading unnecessary secrets.
+
+### 22.4 Validation Errors
+
+Configuration errors should identify:
+
+- The missing or invalid setting.
+- The expected format or constraint.
+- The affected capability.
+
+Never include actual secret values in validation errors.
+
+---
+
+## 23. Configuration Profiles
+
+The following profiles provide a practical starting point.
+
+### 23.1 Development
+
+Characteristics:
+
+- Local PostgreSQL.
+- Local Prometheus and Loki.
+- Synthetic telemetry.
+- Debug logging.
+- Local AI provider credentials.
+- Relaxed resource limits for development.
+- Explicit development authentication configuration.
+
+Development must still enforce basic security protections.
+
+### 23.2 Hosted Demo
+
+Characteristics:
+
+- AWS RDS.
+- AWS Secrets Manager.
+- Restricted AI usage.
+- Strict investigation limits.
+- Synthetic telemetry only.
+- Public API behind an ALB.
+- Structured logging.
+- Bounded resource usage.
+- No customer integration credentials.
+
+### 23.3 Self-hosted
+
+Characteristics:
+
+- Customer-managed PostgreSQL.
+- Customer-managed secrets.
+- Customer-selected AI provider.
+- Customer-managed integrations.
+- Configurable resource limits.
+- Customer-controlled network access.
+- No dependency on OpsPilot Cloud.
+
+The same application code should support all three profiles.
+
+---
+
+## 24. Example Configuration File
+
+The following example illustrates the overall structure.
+
+It is not intended to contain production secrets.
+
+```json
+{
+  "Application": {
+    "Name": "OpsPilot",
+    "PublicBaseUrl": "http://localhost:8080"
+  },
+  "Authentication": {
+    "Issuer": "OpsPilot",
+    "Audience": "OpsPilot",
+    "AccessTokenLifetimeMinutes": 30
+  },
+  "AiProvider": {
+    "Provider": "OpenAI",
+    "Model": "CONFIGURED_MODEL",
+    "TimeoutSeconds": 90,
+    "MaxRetries": 2,
+    "MaxOutputTokens": 4000
+  },
+  "Investigations": {
+    "DefaultTimeRangeMinutes": 30,
+    "MaximumTimeRangeHours": 24,
+    "MaximumConcurrentInvestigationsPerWorkspace": 3,
+    "MaximumInvestigationDurationMinutes": 10,
+    "MaxAiInputTokens": 12000,
+    "MaxAiOutputTokens": 4000,
+    "MaxAiRequestsPerInvestigation": 3
+  },
+  "Evidence": {
+    "MaximumEvidenceItems": 200,
+    "MaximumLogEntries": 100,
+    "MaximumEvidencePayloadBytes": 1048576,
+    "MaximumSingleEvidenceItemBytes": 32768,
+    "MaximumContextCharacters": 50000
+  },
+  "Integrations": {
+    "DefaultTimeoutSeconds": 30,
+    "MaximumTimeoutSeconds": 120,
+    "MaximumConcurrentRequests": 10,
+    "MaximumResponseBytes": 5242880,
+    "MaximumRedirects": 0
+  },
+  "BackgroundJobs": {
+    "PollingIntervalMilliseconds": 1000,
+    "MaximumConcurrentJobs": 3,
+    "LeaseDurationSeconds": 120,
+    "HeartbeatIntervalSeconds": 30,
+    "MaximumAttempts": 3,
+    "InitialRetryDelaySeconds": 5,
+    "MaximumRetryDelaySeconds": 300
+  },
+  "Security": {
+    "EnableSensitiveDataRedaction": true,
+    "AllowPrivateIntegrationEndpoints": false
+  },
+  "Telemetry": {
+    "EnableOpenTelemetry": false,
+    "ServiceName": "OpsPilot"
+  },
+  "Cors": {
+    "AllowedOrigins": [
+      "http://localhost:5173"
+    ]
+  },
+  "RateLimiting": {
+    "PermitLimit": 100,
+    "WindowSeconds": 60,
+    "QueueLimit": 0
+  }
+}
+```
+
+Connection strings and secrets are intentionally excluded.
+
+---
+
+## 25. Configuration Reference Checklist
+
+Before releasing a deployment, verify:
+
+### Database
+
+- [ ] Connection string is configured.
+- [ ] Credentials are secure.
+- [ ] TLS is configured where required.
+- [ ] Connection pool limits are appropriate.
+- [ ] Database availability is monitored.
+
+### Authentication
+
+- [ ] Signing key is configured.
+- [ ] Token issuer is configured.
+- [ ] Token audience is configured.
+- [ ] Token lifetime is bounded.
+- [ ] Key material is not exposed.
+
+### AI
+
+- [ ] Provider is configured.
+- [ ] Model is configured.
+- [ ] API key is securely provided.
+- [ ] Request timeout is bounded.
+- [ ] Token limits are configured.
+- [ ] Retry policy is bounded.
+
+### Integrations
+
+- [ ] Provider endpoints are validated.
+- [ ] Credentials are encrypted.
+- [ ] Request timeouts are configured.
+- [ ] Response limits are configured.
+- [ ] SSRF protections are enabled.
+
+### Background Jobs
+
+- [ ] Polling interval is configured.
+- [ ] Concurrency is bounded.
+- [ ] Lease duration is valid.
+- [ ] Heartbeat interval is valid.
+- [ ] Retry limits are configured.
+
+### Deployment
+
+- [ ] Environment is correctly identified.
+- [ ] Public URL is configured.
+- [ ] CORS origins are explicit.
+- [ ] Logging level is appropriate.
+- [ ] Resource limits are configured.
+- [ ] Secrets are not present in source control.
+
+---
+
+## 26. Troubleshooting
+
+### 26.1 Application Fails During Startup
+
+Check:
+
+- Required configuration values.
+- Environment variable names.
+- Database connection string.
+- Encryption key availability.
+- Authentication configuration.
+- Strongly typed options validation errors.
+
+Do not disable validation merely to make startup succeed.
+
+### 26.2 Database Connection Fails
+
+Check:
+
+- Hostname resolution.
+- Port.
+- Credentials.
+- Database name.
+- Network security rules.
+- TLS configuration.
+- Database availability.
+- Connection pool limits.
+
+### 26.3 AI Provider Requests Fail
+
+Check:
+
+- Provider identifier.
+- Model availability.
+- API key validity.
+- Account quota.
+- Network access.
+- Endpoint configuration.
+- Request timeout.
+- Provider response format.
+
+Do not log the API key while debugging.
+
+### 26.4 Integration Connection Fails
+
+Check:
+
+- Endpoint format.
+- DNS resolution.
+- Network access.
+- Authentication configuration.
+- Provider permissions.
+- TLS certificate validity.
+- SSRF validation result.
+- Provider availability.
+
+### 26.5 Worker Does Not Process Jobs
+
+Check:
+
+- Worker process status.
+- Database connectivity.
+- Job status.
+- Job availability time.
+- Lease ownership.
+- Lease expiration.
+- Maximum concurrency.
+- Configuration validation errors.
+
+---
+
+## 27. Out of Scope
+
+The initial configuration system does not require:
+
+- A centralized remote configuration service.
+- Dynamic configuration synchronization across clusters.
+- A customer-facing configuration management portal.
+- Complex feature flag infrastructure.
+- Configuration changes without application restart for every setting.
+- A managed OpsPilot secrets service.
+- Enterprise configuration policy management.
+- Automatic secret rotation across arbitrary external providers.
+
+These capabilities may be introduced when justified by actual product requirements.
+
+---
+
+## 28. Guidance for AI Coding Agents
+
+When implementing configuration:
+
+1. Read this document before adding new settings.
+2. Reuse existing configuration sections.
+3. Use strongly typed options classes.
+4. Validate required settings at startup.
+5. Keep secrets out of committed configuration.
+6. Never expose secrets through API responses or logs.
+7. Keep API and Worker configuration responsibilities separate.
+8. Use standard ASP.NET Core configuration conventions.
+9. Add tests for configuration validation.
+10. Update this document when introducing or changing settings.
+11. Do not silently introduce insecure defaults.
+12. Avoid adding configuration options that do not solve an actual requirement.
+13. Ensure local, self-hosted, and AWS deployments use consistent names.
+14. Never assume that a missing configuration value means an empty credential is acceptable.
+
+Configuration changes must be reviewed for security, compatibility, and deployment impact.
+
+---
+
+## 29. Open Questions
+
+The following decisions should be finalized during implementation:
+
+1. Which authentication mechanism will be used for the initial MVP?
+2. Which cryptographic key representation will be used for credential encryption?
+3. Should self-hosted deployments support mounted secret files in addition to environment variables?
+4. Which AI provider will be used for the hosted demo?
+5. Which settings should be configurable per workspace rather than globally?
+6. Should integration-specific query limits be configurable by administrators?
+7. Should application OpenTelemetry export be enabled by default in self-hosted deployments?
+8. Which configuration values can safely change without restarting API or Worker processes?
+
+Record decisions that materially affect the architecture as ADRs.
+
+---
+
+## 30. Official References
+
+### ASP.NET Core Configuration
+
+- Configuration in .NET: https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration
+- Configuration providers: https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration-providers
+- Options pattern: https://learn.microsoft.com/en-us/dotnet/core/extensions/options
+- Options validation: https://learn.microsoft.com/en-us/dotnet/core/extensions/options-validation
+
+### .NET Security
+
+- ASP.NET Core security: https://learn.microsoft.com/en-us/aspnet/core/security/
+- Data protection: https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/introduction
+
+### Docker
+
+- Docker Compose environment variables: https://docs.docker.com/compose/how-tos/environment-variables/
+- Docker secrets: https://docs.docker.com/engine/swarm/secrets/
+
+### AWS
+
+- AWS Secrets Manager: https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html
+- AWS Systems Manager Parameter Store: https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html
+- ECS task definitions: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html
+- IAM best practices: https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html
+
+---
+
+## 31. Document Maintenance
+
+Update this document whenever:
+
+- Configuration sections are introduced or removed.
+- Environment variable names change.
+- Defaults or validation rules change.
+- Secret management changes.
+- New deployment profiles are introduced.
+- Authentication or encryption configuration changes.
+- AI provider configuration changes.
+- Integration execution limits change.
+
+This document is the central configuration reference for OpsPilot.
+
+All implemented configuration behavior should remain consistent with this specification.
