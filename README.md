@@ -86,7 +86,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ## Containers
 
 ```bash
-export POSTGRES_PASSWORD=...              # required by every docker compose command in this project
+cp .env.example .env                      # first time only; then set POSTGRES_PASSWORD in .env
 docker compose up -d --build
 docker compose ps -a                      # migrate "Exited (0)"; postgres, api and worker "healthy"
 curl http://127.0.0.1:8080/health/live    # {"status":"Healthy","entries":{...}}
