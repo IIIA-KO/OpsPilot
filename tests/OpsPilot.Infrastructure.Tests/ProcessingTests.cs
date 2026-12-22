@@ -1,0 +1,319 @@
+using OpsPilot.Application.Investigations;
+using OpsPilot.Application.Investigations.ProcessInvestigation;
+using OpsPilot.Application.Jobs;
+using OpsPilot.Domain;
+using OpsPilot.Domain.Investigations;
+using OpsPilot.Domain.Workspaces;
+using OpsPilot.Infrastructure.Jobs;
+using OpsPilot.Infrastructure.Persistence;
+
+namespace OpsPilot.Infrastructure.Tests;
+
+public sealed class ProcessingTests : DatabaseTest
+{
+    [Fact]
+    public async Task Process_ShouldCompleteInvestigation()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.Equal(ProcessingOutcome.Completed, result.Outcome);
+        Investigation investigation = await this.Host.InvestigationAsync(id);
+        Assert.Equal(InvestigationStatus.Completed, investigation.Status);
+        Assert.Equal(TestHost.Start, investigation.StartedAt);
+        Assert.Equal(TestHost.Start, investigation.CompletedAt);
+        BackgroundJob job = await this.Host.JobAsync();
+        Assert.Equal(BackgroundJobStatus.Completed, job.Status);
+        Assert.Null(job.LockedBy);
+        Assert.Null(job.LockedUntil);
+        Assert.Null(await this.Host.ClaimAsync());
+    }
+
+    [Theory]
+    [InlineData(InvestigationStatus.Queued)]
+    [InlineData(InvestigationStatus.CollectingEvidence)]
+    [InlineData(InvestigationStatus.Analyzing)]
+    public async Task Process_ShouldRecoverToCompleted_WhenWorkerCrashesInAnyRunningState(InvestigationStatus crashedIn)
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        ClaimedJob crashed = await this.Host.ClaimedAsync("crashed");
+        if (crashedIn != InvestigationStatus.Queued)
+        {
+            await this.Host.WriteAsync(crashed, ProcessingDecisions.Begin);
+        }
+
+        if (crashedIn == InvestigationStatus.Analyzing)
+        {
+            await this.Host.WriteAsync(crashed, ProcessingDecisions.EvidenceCollected);
+        }
+
+        Assert.Equal(crashedIn, (await this.Host.InvestigationAsync(id)).Status);
+        this.Host.Clock.Advance(TestHost.Lease);
+
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync("recovery"));
+
+        Assert.Equal(ProcessingOutcome.Completed, result.Outcome);
+        Assert.Equal(InvestigationStatus.Completed, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Equal(crashedIn == InvestigationStatus.Analyzing ? 0 : 1, this.Host.Steps.Collections);
+    }
+
+    [Fact]
+    public async Task Process_ShouldBackOffAndFailAfterLastAttempt_WhenFailureIsTransient()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        this.Host.Steps.Collect = _ => throw new TransientJobException("password=hunter2 unreachable");
+
+        ProcessingResult first = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.Equal(ProcessingOutcome.RetryScheduled, first.Outcome);
+        BackgroundJob job = await this.Host.JobAsync();
+        Assert.Equal(BackgroundJobStatus.Pending, job.Status);
+        Assert.Equal(TestHost.Start.AddSeconds(5), job.AvailableAt);
+        Assert.Equal("Jobs.TransientFailure", job.LastErrorCode);
+        Assert.Equal("TransientJobException: password=[REDACTED] unreachable", job.LastErrorMessage);
+        Assert.Equal(InvestigationStatus.CollectingEvidence, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Null(await this.Host.ClaimAsync());
+
+        this.Host.Clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(ProcessingOutcome.RetryScheduled, (await this.Host.RunJobAsync(await this.Host.ClaimedAsync())).Outcome);
+        Assert.Equal(this.Host.Clock.GetUtcNow().AddSeconds(10), (await this.Host.JobAsync()).AvailableAt);
+
+        this.Host.Clock.Advance(TimeSpan.FromSeconds(10));
+        ProcessingResult last = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.Equal(ProcessingOutcome.Failed, last.Outcome);
+        Investigation investigation = await this.Host.InvestigationAsync(id);
+        Assert.Equal(InvestigationStatus.Failed, investigation.Status);
+        Assert.Equal(InvestigationFailure.From(InvestigationErrors.ProcessingFailed), investigation.Failure);
+        Assert.Equal(BackgroundJobStatus.Failed, (await this.Host.JobAsync()).Status);
+        this.Host.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.Null(await this.Host.ClaimAsync());
+    }
+
+    [Fact]
+    public async Task Process_ShouldFailAtOnceWithoutExposingException_WhenFailureIsPermanent()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        this.Host.Steps.Analyze = _ => throw new InvalidOperationException("internal detail");
+
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.Equal(ProcessingOutcome.Failed, result.Outcome);
+        Assert.IsType<InvalidOperationException>(result.Exception);
+        Assert.Equal(
+            InvestigationFailure.From(InvestigationErrors.ProcessingFailed),
+            (await this.Host.InvestigationAsync(id)).Failure
+        );
+        Assert.Equal("InvalidOperationException: internal detail", (await this.Host.JobAsync()).LastErrorMessage);
+    }
+
+    [Fact]
+    public async Task Process_ShouldScheduleRetry_WhenExecutionTimeLimitIsReached()
+    {
+        await this.Host.CreatedAsync();
+        this.Host.Steps.Collect = async token =>
+        {
+            this.Host.Clock.Advance(TimeSpan.FromSeconds(600));
+            await Task.Delay(Timeout.Infinite, token);
+            return new Success();
+        };
+
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.Equal(ProcessingOutcome.RetryScheduled, result.Outcome);
+        Assert.Equal("Jobs.ExecutionTimeout", (await this.Host.JobAsync()).LastErrorCode);
+    }
+
+    [Fact]
+    public async Task Process_ShouldPropagateCancellation_WhenHostShutsDown()
+    {
+        await this.Host.CreatedAsync();
+        using var shutdown = new CancellationTokenSource();
+        this.Host.Steps.Collect = async token =>
+        {
+            await shutdown.CancelAsync();
+            token.ThrowIfCancellationRequested();
+            return new Success();
+        };
+        ClaimedJob job = await this.Host.ClaimedAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => this.Host.HandleJobAsync(job, CancellationToken.None, shutdown.Token));
+
+        Assert.Equal(BackgroundJobStatus.Processing, (await this.Host.JobAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Process_ShouldCancel_WhenInterruptedAfterCancellationRequest()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        using var interruption = new CancellationTokenSource();
+        this.Host.Steps.Collect = async token =>
+        {
+            await this.Host.CancelAsync(id);
+            await interruption.CancelAsync();
+            token.ThrowIfCancellationRequested();
+            return new Success();
+        };
+
+        ProcessingResult result = await this.Host.HandleJobAsync(
+            await this.Host.ClaimedAsync(),
+            interruption.Token,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(ProcessingOutcome.Cancelled, result.Outcome);
+        Assert.Equal(InvestigationStatus.Cancelled, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Equal(BackgroundJobStatus.Cancelled, (await this.Host.JobAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Process_ShouldWriteNothing_WhenLeaseIsLost()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        ClaimedJob stale = await this.Host.ClaimedAsync("first");
+        this.Host.Steps.Collect = async _ =>
+        {
+            this.Host.Clock.Advance(TestHost.Lease);
+            await this.Host.ClaimedAsync("second");
+            return new Success();
+        };
+
+        ProcessingResult result = await this.Host.RunJobAsync(stale);
+
+        Assert.Equal(ProcessingOutcome.LeaseLost, result.Outcome);
+        Assert.Equal(InvestigationStatus.CollectingEvidence, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Equal(BackgroundJobStatus.Processing, (await this.Host.JobAsync()).Status);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(WorkspaceRole.Viewer)]
+    public async Task Process_ShouldCancelJobAndInvestigation_WhenAccessIsRevoked(WorkspaceRole? newRole)
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        await this.Host.SeedAsync(new SeedMembership(
+            TestHost.Alice,
+            newRole is null ? TestHost.WorkspaceTwo : TestHost.WorkspaceOne,
+            newRole ?? WorkspaceRole.Member
+        ));
+
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        BackgroundJob job = await this.Host.JobAsync();
+        Assert.Equal(ProcessingOutcome.AccessRevoked, result.Outcome);
+        Assert.Equal(InvestigationStatus.Cancelled, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Equal(BackgroundJobStatus.Cancelled, job.Status);
+        Assert.Equal(ProcessingDecisions.AccessRevokedCode, job.LastErrorCode);
+        Assert.Equal(0, this.Host.Steps.Collections);
+    }
+
+    [Fact]
+    public async Task Process_ShouldRedactStepErrorForUsers()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        this.Host.Steps.Collect = _ =>
+            Task.FromResult<Result>(Error.Failure("Steps.Failed", "Request failed: Authorization: Bearer canary-token"));
+
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        InvestigationFailure failure = Assert.IsType<InvestigationFailure>((await this.Host.InvestigationAsync(id)).Failure);
+        Assert.Equal("Steps.Failed", failure.Code);
+        Assert.StartsWith("Request failed", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("canary-token", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Process_ShouldCancel_WhenCancelCommitsDuringCompletion()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        ClaimedJob job = await this.Host.ClaimedAsync();
+        await this.Host.WriteAsync(job, ProcessingDecisions.Begin);
+        await this.Host.WriteAsync(job, ProcessingDecisions.EvidenceCollected);
+        this.Host.Saves.BeforeNextSave(() => this.Host.CancelAsync(id));
+
+        JobWriteResult result = await this.Host.WriteAsync(job, ProcessingDecisions.Analyzed);
+
+        Assert.Equal(JobWriteResult.Written(JobDispositionKind.Cancel, InvestigationStatus.Cancelled), result);
+        Assert.Equal(InvestigationStatus.Cancelled, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Equal(BackgroundJobStatus.Cancelled, (await this.Host.JobAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Cancel_ShouldReturnError_WhenCompletionCommitsFirst()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        ClaimedJob job = await this.Host.ClaimedAsync();
+        await this.Host.WriteAsync(job, ProcessingDecisions.Begin);
+        await this.Host.WriteAsync(job, ProcessingDecisions.EvidenceCollected);
+        this.Host.Saves.BeforeNextSave(() => this.Host.WriteAsync(job, ProcessingDecisions.Analyzed));
+
+        Result<InvestigationDetails> cancel = await this.Host.CancelAsync(id);
+
+        Assert.Equal(InvestigationErrors.CannotBeCancelled, Assert.IsType<Error>(cancel.Value));
+        Assert.Equal(InvestigationStatus.Completed, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Equal(BackgroundJobStatus.Completed, (await this.Host.JobAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Claim_ShouldPickUpJobImmediately_WhenCancelledDuringBackoff()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        this.Host.Steps.Collect = _ => throw new TimeoutException();
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        Assert.Null(await this.Host.ClaimAsync());
+
+        InvestigationDetails requested = Assert.IsType<InvestigationDetails>((await this.Host.CancelAsync(id)).Value);
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.True(requested.CancellationRequested);
+        Assert.Equal(ProcessingOutcome.Cancelled, result.Outcome);
+        Assert.Equal(InvestigationStatus.Cancelled, (await this.Host.InvestigationAsync(id)).Status);
+    }
+
+    [Fact]
+    public async Task Process_ShouldOnlyCloseJob_WhenQueuedInvestigationIsCancelled()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+
+        InvestigationDetails cancelled = Assert.IsType<InvestigationDetails>((await this.Host.CancelAsync(id)).Value);
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.Equal(InvestigationStatus.Cancelled, cancelled.Status);
+        Assert.True(cancelled.CancellationRequested);
+        Assert.Equal(ProcessingOutcome.Cancelled, result.Outcome);
+        Assert.Equal(0, this.Host.Steps.Collections);
+    }
+
+    [Fact]
+    public async Task Cancel_ShouldReturnError_WhenUserIsNotCreator()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        await this.Host.SeedAsync(new SeedMembership(TestHost.Bob, TestHost.WorkspaceOne, WorkspaceRole.Owner));
+        this.Host.CurrentUser.UserId = TestHost.Bob;
+
+        Result<InvestigationDetails> result = await this.Host.CancelAsync(id);
+
+        Assert.Equal(WorkspaceErrors.AccessDenied, Assert.IsType<Error>(result.Value));
+    }
+
+    [Fact]
+    public async Task Retry_ShouldCreateOneJob_WhenRequestsAreConcurrent()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        this.Host.Steps.Collect = _ => throw new InvalidOperationException();
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        this.Host.Clock.Advance(TimeSpan.FromSeconds(1));
+        Result<InvestigationDetails> inner = default;
+        this.Host.Saves.BeforeNextSave(async () => inner = await this.Host.RetryAsync(id));
+
+        Result<InvestigationDetails> outer = await this.Host.RetryAsync(id);
+
+        Assert.IsType<InvestigationDetails>(inner.Value);
+        Assert.Equal("Investigations.InvalidStateTransition", Assert.IsType<Error>(outer.Value).Code);
+        BackgroundJob[] jobs = await this.Host.JobsAsync();
+        Assert.Equal([BackgroundJobStatus.Failed, BackgroundJobStatus.Pending], jobs.Select(x => x.Status));
+        Assert.Equal(TestHost.Alice, jobs[1].InitiatedByUserId);
+    }
+}

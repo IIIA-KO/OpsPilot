@@ -698,10 +698,11 @@ Proposed structure:
     "PollingIntervalMilliseconds": 1000,
     "MaximumConcurrentJobs": 3,
     "LeaseDurationSeconds": 120,
-    "HeartbeatIntervalSeconds": 30,
+    "HeartbeatIntervalSeconds": 10,
     "MaximumAttempts": 3,
     "InitialRetryDelaySeconds": 5,
-    "MaximumRetryDelaySeconds": 300
+    "MaximumRetryDelaySeconds": 300,
+    "ExecutionTimeLimitSeconds": 600
   }
 }
 ```
@@ -713,10 +714,11 @@ Proposed structure:
 | PollingIntervalMilliseconds | Integer | Delay between job polling attempts |
 | MaximumConcurrentJobs | Integer | Maximum active jobs per Worker |
 | LeaseDurationSeconds | Integer | Job ownership lease duration |
-| HeartbeatIntervalSeconds | Integer | Lease renewal interval |
-| MaximumAttempts | Integer | Maximum job execution attempts |
+| HeartbeatIntervalSeconds | Integer | Lease renewal interval; also how often a running job notices a cancellation request |
+| MaximumAttempts | Integer | Maximum job execution attempts. The API reads it when it queues a job and stores it on that job; changing it on the Worker has no effect |
 | InitialRetryDelaySeconds | Integer | Initial retry delay |
 | MaximumRetryDelaySeconds | Integer | Maximum retry delay |
+| ExecutionTimeLimitSeconds | Integer | Longest time one attempt may run before it is stopped and retried |
 
 ### 13.3 Validation
 
@@ -728,6 +730,10 @@ Validate:
 - Positive attempt count.
 - Non-negative retry delays.
 - Maximum retry delay not smaller than initial delay.
+- Positive execution time limit.
+- Every time setting at most one day.
+
+Shutdown timings are fixed in code, because they must fit the 30-second Compose `stop_grace_period`: running jobs get 15 seconds to finish, then they are released to the queue.
 
 ### 13.4 Operational Considerations
 
@@ -1294,10 +1300,11 @@ It is not intended to contain production secrets.
     "PollingIntervalMilliseconds": 1000,
     "MaximumConcurrentJobs": 3,
     "LeaseDurationSeconds": 120,
-    "HeartbeatIntervalSeconds": 30,
+    "HeartbeatIntervalSeconds": 10,
     "MaximumAttempts": 3,
     "InitialRetryDelaySeconds": 5,
-    "MaximumRetryDelaySeconds": 300
+    "MaximumRetryDelaySeconds": 300,
+    "ExecutionTimeLimitSeconds": 600
   },
   "Security": {
     "EnableSensitiveDataRedaction": true,

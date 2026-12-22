@@ -59,6 +59,11 @@ public sealed class ListInvestigationsHandler
             errors.Add(ListErrors.SearchTooLong(this._options.MaximumSearchLength));
         }
 
+        if (search?.Contains('\0') == true)
+        {
+            errors.Add(ListErrors.InvalidSearch);
+        }
+
         if (query.CreatedFrom > query.CreatedTo)
         {
             errors.Add(ListErrors.InvalidCreatedRange);

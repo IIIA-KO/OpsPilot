@@ -13,7 +13,9 @@ internal sealed record InvestigationResponse(
     TimeRangeResponse TimeRange,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? CompletedAt
+    DateTimeOffset? CompletedAt,
+    InvestigationFailureResponse? Failure,
+    bool CancellationRequested
 )
 {
     public static InvestigationResponse From(InvestigationDetails details) =>
@@ -26,9 +28,13 @@ internal sealed record InvestigationResponse(
             new TimeRangeResponse(details.From, details.To),
             details.CreatedAt,
             details.StartedAt,
-            details.CompletedAt
+            details.CompletedAt,
+            details.Failure is { } failure ? new InvestigationFailureResponse(failure.Code, failure.Message) : null,
+            details.CancellationRequested
         );
 }
+
+internal sealed record InvestigationFailureResponse(string Code, string Message);
 
 internal sealed record InvestigationSummaryResponse(
     Guid Id,
@@ -58,6 +64,25 @@ internal sealed record AcceptedInvestigationResponse(
     string Status,
     DateTimeOffset CreatedAt,
     string StatusUrl
-);
+)
+{
+    public static IResult Accepted(InvestigationDetails details)
+    {
+        string statusUrl = $"/api/v1/workspaces/{details.WorkspaceId}/investigations/{details.Id}";
+
+        return Results.Accepted(
+            statusUrl,
+            new AcceptedInvestigationResponse(
+                details.Id,
+                details.Title,
+                InvestigationStatusMapping.ToApi(details.Status),
+                details.CreatedAt,
+                statusUrl
+            )
+        );
+    }
+}
+
+internal sealed record CancelledInvestigationResponse(Guid Id, string Status, bool CancellationRequested);
 
 internal sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);

@@ -330,7 +330,20 @@ Avoid:
 - Large methods with unrelated responsibilities.
 - Deeply nested conditional logic.
 - Magic strings and unexplained numeric values.
-- Comments that merely repeat the code.
+- Comments, by default (see §6.1.1).
+- Enum switches that hide a member in the discard arm: list every member, and keep `_` only for undefined values.
+
+#### 6.1.1 Comments
+
+Write no comments by default, including `///` summaries. Express the intent through names, types and tests.
+
+A comment is allowed only when all of these are true:
+
+- The code looks wrong or removable, and changing it would cause a bug.
+- No name, type or small refactoring can say it instead.
+- It explains why, in one line.
+
+Never comment what the code does, what a class is for, what a test checks, or how the code changed. This applies to tests too.
 
 ### 6.2 Naming
 

@@ -17,6 +17,12 @@ internal sealed class ApplicationHarness
 
     public FakeInvestigationRepository Repository { get; } = new();
 
+    public FakeJobScheduler Scheduler { get; } = new();
+
+    public FakeIdempotencyStore Idempotency { get; } = new();
+
+    public FakeUnitOfWork UnitOfWork { get; } = new();
+
     public InvestigationOptions Options { get; init; } = new();
 
     public Guid JoinWorkspace(WorkspaceRole role)
@@ -29,7 +35,16 @@ internal sealed class ApplicationHarness
     public WorkspaceAuthorization Authorization() => new(this.CurrentUser, this.Memberships);
 
     public CreateInvestigationHandler CreateHandler() =>
-        new(this.Authorization(), this.CurrentUser, this.Repository, this.Options, new FixedTimeProvider(Now));
+        new(
+            this.Authorization(),
+            this.CurrentUser,
+            this.Repository,
+            this.Scheduler,
+            this.Idempotency,
+            this.UnitOfWork,
+            this.Options,
+            new FixedTimeProvider(Now)
+        );
 
     public GetInvestigationHandler GetHandler() => new(this.Authorization(), this.Repository);
 

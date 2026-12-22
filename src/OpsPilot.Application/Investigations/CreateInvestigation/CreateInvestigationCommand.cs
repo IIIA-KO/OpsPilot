@@ -5,5 +5,6 @@ public sealed record CreateInvestigationCommand(
     string? Title,
     string? Description,
     DateTimeOffset? From,
-    DateTimeOffset? To
+    DateTimeOffset? To,
+    string? IdempotencyKey = null
 );

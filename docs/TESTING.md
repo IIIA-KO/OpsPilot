@@ -78,6 +78,14 @@ An AI response is not automatically correct because it is valid JSON or follows 
 
 Tests must verify structural validity, evidence references, supported conclusions, uncertainty handling, and security constraints.
 
+### 2.7 Test names
+
+Name .NET tests `Subject_ShouldResult_WhenCondition`, for example `Cancel_ShouldReturnConflict_WhenInvestigationIsFinished`.
+
+- Each part is PascalCase; underscores only separate the parts.
+- The subject is the method, endpoint or component under test.
+- Leave out the `When` part if there is no special condition.
+
 ## 3. Testing Scope
 
 The testing strategy covers the following areas:

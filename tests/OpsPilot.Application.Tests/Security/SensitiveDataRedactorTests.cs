@@ -26,7 +26,7 @@ public sealed class SensitiveDataRedactorTests
     [InlineData("password=\"correct horse battery\"", "horse battery")]
     [InlineData("{\"private_key\":\"-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBg\\n-----END PRIVATE KEY-----\"}", "MIIEvQIBADANBg")]
     [InlineData("-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQ\n-----END RSA PRIVATE KEY-----", "MIIEpAIBAAKCAQ")]
-    public void Redacts_known_secret_shapes(string input, string secret)
+    public void Redact_ShouldRemoveKnownSecretShapes(string input, string secret)
     {
         string redacted = this._redactor.Redact(input);
 
@@ -35,7 +35,7 @@ public sealed class SensitiveDataRedactorTests
     }
 
     [Fact]
-    public void Keeps_the_surrounding_text()
+    public void Redact_ShouldKeepSurroundingText()
     {
         Assert.Equal(
             "Host=db;Password=[REDACTED];Database=opspilot",
@@ -47,13 +47,13 @@ public sealed class SensitiveDataRedactorTests
     [InlineData("Investigation 0193f0a0 completed in 42 ms")]
     [InlineData("MaxAiInputTokens=12000")]
     [InlineData("{\"status\":\"Healthy\"}")]
-    public void Leaves_ordinary_text_unchanged(string input)
+    public void Redact_ShouldNotChangeOrdinaryText(string input)
     {
         Assert.Equal(input, this._redactor.Redact(input));
     }
 
     [Fact]
-    public void Applies_operator_patterns_with_and_without_a_secret_group()
+    public void Redact_ShouldApplyOperatorPatternsWithAndWithoutSecretGroup()
     {
         var redactor = new SensitiveDataRedactor([@"tenant-key-(?<secret>\d+)", @"INTERNAL-[A-Z]+"]);
 
@@ -66,7 +66,7 @@ public sealed class SensitiveDataRedactorTests
     [Theory]
     [InlineData("{\"@m\":\"Login with {\\\"token\\\":\\\"tok-12345\\\"}\"}")]
     [InlineData("{\"@m\":\"password=hun\\\"ter2 next\"}")]
-    public void Redacted_json_stays_valid_json_without_the_secret(string json)
+    public void Redact_ShouldKeepJsonValid_WhenSecretIsRemoved(string json)
     {
         string redacted = this._redactor.Redact(json);
 
@@ -83,19 +83,19 @@ public sealed class SensitiveDataRedactorTests
     [InlineData("SecretAccessKey", true)]
     [InlineData("MaxAiInputTokens", false)]
     [InlineData("InvestigationId", false)]
-    public void Recognises_sensitive_property_names(string name, bool sensitive)
+    public void IsSensitiveName_ShouldRecogniseSensitivePropertyNames(string name, bool sensitive)
     {
         Assert.Equal(sensitive, this._redactor.IsSensitiveName(name));
     }
 
     [Fact]
-    public void Operator_pattern_matching_an_empty_string_is_rejected()
+    public void Redactor_ShouldRejectOperatorPattern_WhenItMatchesEmptyString()
     {
         Assert.Throws<ArgumentException>(() => new SensitiveDataRedactor(["x*"]));
     }
 
     [Fact]
-    public void Invalid_operator_pattern_is_rejected()
+    public void Redactor_ShouldRejectOperatorPattern_WhenItIsInvalid()
     {
         Assert.ThrowsAny<ArgumentException>(() => new SensitiveDataRedactor(["(unclosed"]));
     }

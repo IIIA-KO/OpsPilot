@@ -10,7 +10,7 @@ public sealed class WorkspaceAuthorizationTests
     [Theory]
     [InlineData(WorkspacePermission.ViewInvestigations)]
     [InlineData(WorkspacePermission.CreateInvestigations)]
-    public async Task Non_member_gets_workspace_not_found(WorkspacePermission permission)
+    public async Task Authorize_ShouldReturnWorkspaceNotFound_WhenUserIsNotMember(WorkspacePermission permission)
     {
         var harness = new ApplicationHarness();
 
@@ -24,11 +24,15 @@ public sealed class WorkspaceAuthorizationTests
     [InlineData(WorkspaceRole.Admin, WorkspacePermission.CreateInvestigations, true)]
     [InlineData(WorkspaceRole.Member, WorkspacePermission.CreateInvestigations, true)]
     [InlineData(WorkspaceRole.Viewer, WorkspacePermission.CreateInvestigations, false)]
+    [InlineData(WorkspaceRole.Owner, WorkspacePermission.CancelInvestigations, true)]
+    [InlineData(WorkspaceRole.Admin, WorkspacePermission.CancelInvestigations, true)]
+    [InlineData(WorkspaceRole.Member, WorkspacePermission.CancelInvestigations, true)]
+    [InlineData(WorkspaceRole.Viewer, WorkspacePermission.CancelInvestigations, false)]
     [InlineData(WorkspaceRole.Owner, WorkspacePermission.ViewInvestigations, true)]
     [InlineData(WorkspaceRole.Admin, WorkspacePermission.ViewInvestigations, true)]
     [InlineData(WorkspaceRole.Member, WorkspacePermission.ViewInvestigations, true)]
     [InlineData(WorkspaceRole.Viewer, WorkspacePermission.ViewInvestigations, true)]
-    public async Task Member_permissions_follow_the_role_matrix(
+    public async Task Authorize_ShouldFollowRoleMatrix_WhenUserIsMember(
         WorkspaceRole role,
         WorkspacePermission permission,
         bool granted
@@ -50,7 +54,7 @@ public sealed class WorkspaceAuthorizationTests
     }
 
     [Fact]
-    public async Task Membership_of_another_user_does_not_grant_access()
+    public async Task Authorize_ShouldNotGrantAccess_WhenMembershipBelongsToAnotherUser()
     {
         var harness = new ApplicationHarness();
         var workspaceId = Guid.NewGuid();
@@ -64,7 +68,7 @@ public sealed class WorkspaceAuthorizationTests
     }
 
     [Fact]
-    public async Task Undefined_role_cannot_create_investigations()
+    public async Task Authorize_ShouldDenyCreation_WhenRoleIsUndefined()
     {
         var harness = new ApplicationHarness();
         Guid workspaceId = harness.JoinWorkspace((WorkspaceRole)99);

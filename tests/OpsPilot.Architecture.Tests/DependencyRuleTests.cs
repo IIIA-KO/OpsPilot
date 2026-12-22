@@ -20,32 +20,33 @@ public sealed class DependencyRuleTests
         new ArchLoader().LoadAssemblies(Domain, Application, Infrastructure, Api, Worker).Build();
 
     [Fact]
-    public void Domain_does_not_depend_on_other_OpsPilot_layers()
+    public void DomainLayer_ShouldNotDependOnOtherLayers()
     {
         AssertNoDependency(Domain, Application, Infrastructure, Api, Worker);
     }
 
     [Fact]
-    public void Application_depends_only_on_Domain()
+    public void ApplicationLayer_ShouldOnlyDependOnDomainLayer()
     {
         AssertNoDependency(Application, Infrastructure, Api, Worker);
     }
 
     [Fact]
-    public void Infrastructure_does_not_depend_on_Api_or_Worker()
+    public void InfrastructureLayer_ShouldNotDependOnApiOrWorker()
     {
         AssertNoDependency(Infrastructure, Api, Worker);
     }
 
     [Fact]
-    public void Api_and_Worker_do_not_depend_on_each_other()
+    public void ApiAndWorker_ShouldNotDependOnEachOther()
     {
-        AssertNoDependency(Api, Worker);
-        AssertNoDependency(Worker, Api);
+        // Both compile src/Shared, and ArchUnitNET takes same-named types for one type, so this checks references.
+        Assert.DoesNotContain(Api.GetReferencedAssemblies(), reference => reference.Name == Worker.GetName().Name);
+        Assert.DoesNotContain(Worker.GetReferencedAssemblies(), reference => reference.Name == Api.GetName().Name);
     }
 
     [Fact]
-    public void Inner_layers_do_not_use_Serilog()
+    public void InnerLayers_ShouldNotUseSerilog()
     {
         foreach (Assembly assembly in new[] { Domain, Application, Infrastructure })
         {
@@ -57,10 +58,13 @@ public sealed class DependencyRuleTests
     }
 
     [Theory]
+    [InlineData("CancelInvestigation")]
     [InlineData("CreateInvestigation")]
     [InlineData("GetInvestigation")]
     [InlineData("ListInvestigations")]
-    public void Investigation_use_cases_do_not_depend_on_each_other(string useCase)
+    [InlineData("ProcessInvestigation")]
+    [InlineData("RetryInvestigation")]
+    public void InvestigationUseCases_ShouldNotDependOnEachOther(string useCase)
     {
         Types().That().ResideInNamespace($"OpsPilot.Application.Investigations.{useCase}")
             .Should().NotDependOnAny(
@@ -70,7 +74,7 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
-    public void Domain_features_do_not_depend_on_each_other()
+    public void DomainFeatures_ShouldNotDependOnEachOther()
     {
         Types().That().ResideInNamespace("OpsPilot.Domain.Investigations")
             .Should().NotDependOnAny(Types().That().ResideInNamespace("OpsPilot.Domain.Workspaces"))

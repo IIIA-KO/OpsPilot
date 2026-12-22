@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Domain;
@@ -7,9 +9,18 @@ namespace OpsPilot.Application.Investigations.CreateInvestigation;
 
 public sealed class CreateInvestigationHandler
 {
+    public const string OperationName = "CreateInvestigation";
+
+    public const int IdempotencyKeyMaxLength = 255;
+
+    private static readonly TimeSpan IdempotencyLifetime = TimeSpan.FromHours(24);
+
     private readonly WorkspaceAuthorization _authorization;
     private readonly ICurrentUser _currentUser;
     private readonly IInvestigationRepository _repository;
+    private readonly IInvestigationJobScheduler _scheduler;
+    private readonly IIdempotencyStore _idempotencyStore;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly InvestigationOptions _options;
     private readonly TimeProvider _timeProvider;
 
@@ -17,6 +28,9 @@ public sealed class CreateInvestigationHandler
         WorkspaceAuthorization authorization,
         ICurrentUser currentUser,
         IInvestigationRepository repository,
+        IInvestigationJobScheduler scheduler,
+        IIdempotencyStore idempotencyStore,
+        IUnitOfWork unitOfWork,
         InvestigationOptions options,
         TimeProvider timeProvider
     )
@@ -24,6 +38,9 @@ public sealed class CreateInvestigationHandler
         this._authorization = authorization;
         this._currentUser = currentUser;
         this._repository = repository;
+        this._scheduler = scheduler;
+        this._idempotencyStore = idempotencyStore;
+        this._unitOfWork = unitOfWork;
         this._options = options;
         this._timeProvider = timeProvider;
     }
@@ -45,6 +62,12 @@ public sealed class CreateInvestigationHandler
             return accessError;
         }
 
+        if (command.IdempotencyKey is { } key && !IsValidKey(key))
+        {
+            return IdempotencyErrors.InvalidKey;
+        }
+
+        DateTimeOffset now = this._timeProvider.GetUtcNow();
         Result<Investigation> created = Investigation.Create(
             command.WorkspaceId,
             this._currentUser.UserId,
@@ -53,23 +76,92 @@ public sealed class CreateInvestigationHandler
             command.From,
             command.To,
             TimeSpan.FromHours(this._options.MaximumTimeRangeHours),
-            this._timeProvider.GetUtcNow()
+            now
         );
 
         return created switch
         {
-            Investigation investigation => await this.SaveAsync(investigation, cancellationToken),
+            Investigation investigation => await this.SaveAsync(investigation, command.IdempotencyKey, now, cancellationToken),
             Error error => error,
         };
     }
 
     private async Task<Result<InvestigationDetails>> SaveAsync(
         Investigation investigation,
+        string? key,
+        DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
-        await this._repository.AddAsync(investigation, cancellationToken);
+        IdempotencyScope? scope = key is null
+            ? null
+            : new IdempotencyScope(investigation.WorkspaceId, investigation.CreatedByUserId, OperationName, key);
+        string requestHash = Hash(investigation);
 
-        return InvestigationDetails.FromInvestigation(investigation);
+        for (int attempt = 0; attempt < ConcurrencyErrors.MaximumAttempts; attempt++)
+        {
+            if (scope is not null)
+            {
+                IdempotencyEntry? existing = await this._idempotencyStore.FindAsync(scope, cancellationToken);
+                if (existing is not null && existing.ExpiresAt > now)
+                {
+                    return await this.ReplayAsync(scope.WorkspaceId, existing, requestHash, cancellationToken);
+                }
+
+                if (existing is not null)
+                {
+                    this._idempotencyStore.Remove(scope);
+                }
+
+                this._idempotencyStore.Add(
+                    scope,
+                    new IdempotencyEntry(requestHash, investigation.Id, now + IdempotencyLifetime),
+                    now
+                );
+            }
+
+            this._repository.Add(investigation);
+            this._scheduler.Schedule(investigation, investigation.CreatedByUserId);
+
+            if (await this._unitOfWork.SaveChangesAsync(cancellationToken) == SaveOutcome.Saved)
+            {
+                return InvestigationDetails.FromInvestigation(investigation);
+            }
+        }
+
+        return ConcurrencyErrors.ConcurrentUpdate;
+    }
+
+    private async Task<Result<InvestigationDetails>> ReplayAsync(
+        Guid workspaceId,
+        IdempotencyEntry entry,
+        string requestHash,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!string.Equals(entry.RequestHash, requestHash, StringComparison.Ordinal))
+        {
+            return IdempotencyErrors.KeyReused;
+        }
+
+        Investigation? original = await this._repository.GetAsync(workspaceId, entry.ResourceId, cancellationToken);
+
+        return original is null ? InvestigationErrors.NotFound : InvestigationDetails.FromInvestigation(original);
+    }
+
+    private static bool IsValidKey(string key) =>
+        key.Length is > 0 and <= IdempotencyKeyMaxLength && key.All(character => character is >= ' ' and <= '~');
+
+    private static string Hash(Investigation investigation)
+    {
+        byte[] request = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            investigation.Title,
+            investigation.Description,
+            From = investigation.TimeRange.From.UtcTicks,
+            To = investigation.TimeRange.To.UtcTicks,
+        });
+
+        return Convert.ToHexStringLower(SHA256.HashData(request));
     }
 }

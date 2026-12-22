@@ -5,7 +5,7 @@ namespace OpsPilot.Application.Abstractions;
 
 public interface IInvestigationRepository
 {
-    Task AddAsync(Investigation investigation, CancellationToken cancellationToken);
+    void Add(Investigation investigation);
 
     Task<Investigation?> GetAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken);
 

@@ -7,7 +7,7 @@ public sealed class LayerPackageTests
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
-    public void Inner_layer_uses_the_plain_sdk(string project)
+    public void InnerLayer_ShouldUsePlainSdk(string project)
     {
         XDocument csproj = LoadProject(project);
 
@@ -17,7 +17,7 @@ public sealed class LayerPackageTests
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
-    public void Inner_layer_has_no_package_or_framework_references(string project)
+    public void InnerLayer_ShouldNotHavePackageOrFrameworkReferences(string project)
     {
         XDocument csproj = LoadProject(project);
 
@@ -29,7 +29,7 @@ public sealed class LayerPackageTests
     [InlineData("Domain")]
     [InlineData("Application")]
     [InlineData("Infrastructure")]
-    public void Host_packages_stay_out_of_inner_layers(string project)
+    public void HostPackages_ShouldStayOutOfInnerLayers(string project)
     {
         string[] hostOnly = ["Serilog", "Scalar.AspNetCore", "Microsoft.AspNetCore.OpenApi"];
 
@@ -44,7 +44,7 @@ public sealed class LayerPackageTests
     }
 
     [Fact]
-    public void Development_settings_are_never_published()
+    public void DevelopmentSettings_ShouldNotBePublished()
     {
         XElement content = Assert.Single(
             LoadProject("Api").Descendants("Content"),

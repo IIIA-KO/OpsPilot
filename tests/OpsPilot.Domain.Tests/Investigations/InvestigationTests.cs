@@ -8,7 +8,7 @@ public sealed class InvestigationTests
     private static readonly TimeSpan MaximumRange = TimeSpan.FromHours(24);
 
     [Fact]
-    public void Create_starts_queued_with_trimmed_values_and_timestamps()
+    public void Create_ShouldReturnQueuedInvestigationWithTrimmedValuesAndTimestamps()
     {
         Investigation investigation = CreateValid(title: "  High API latency  ", description: "  slow  ");
 
@@ -23,7 +23,7 @@ public sealed class InvestigationTests
     }
 
     [Fact]
-    public void Create_stores_blank_description_as_null()
+    public void Create_ShouldStoreNullDescription_WhenDescriptionIsBlank()
     {
         Assert.Null(CreateValid(description: "   ").Description);
     }
@@ -31,20 +31,28 @@ public sealed class InvestigationTests
     [Theory]
     [InlineData(null, "Investigations.TitleRequired")]
     [InlineData("   ", "Investigations.TitleRequired")]
-    public void Create_rejects_missing_title(string? title, string expectedCode)
+    public void Create_ShouldReturnError_WhenTitleIsMissing(string? title, string expectedCode)
     {
         Assert.Contains(expectedCode, Codes(Create(title: title)));
     }
 
+    [Theory]
+    [InlineData("API\0latency", null)]
+    [InlineData("API latency", "slow\0requests")]
+    public void Create_ShouldReturnError_WhenPostgreSqlCannotStoreText(string title, string? description)
+    {
+        Assert.Contains("Investigations.InvalidText", Codes(Create(title: title, description: description)));
+    }
+
     [Fact]
-    public void Create_accepts_title_at_maximum_length_and_rejects_one_more()
+    public void Create_ShouldAcceptTitleAtMaximumLengthAndRejectOneMore()
     {
         Assert.IsType<Investigation>(Create(title: new string('a', Investigation.TitleMaxLength)).Value);
         Assert.Contains("Investigations.TitleTooLong", Codes(Create(title: new string('a', Investigation.TitleMaxLength + 1))));
     }
 
     [Fact]
-    public void Create_rejects_description_over_maximum_length()
+    public void Create_ShouldReturnError_WhenDescriptionIsTooLong()
     {
         Assert.Contains(
             "Investigations.DescriptionTooLong",
@@ -55,13 +63,13 @@ public sealed class InvestigationTests
     [Theory]
     [InlineData(0)]
     [InlineData(-30)]
-    public void Create_rejects_time_range_whose_start_does_not_precede_its_end(int minutes)
+    public void Create_ShouldReturnError_WhenStartDoesNotPrecedeEnd(int minutes)
     {
         Assert.Contains("Investigations.InvalidTimeRange", Codes(Create("t", null, Now, Now.AddMinutes(minutes))));
     }
 
     [Fact]
-    public void Create_accepts_the_maximum_range_and_rejects_one_more_second()
+    public void Create_ShouldAcceptMaximumRangeAndRejectOneMoreSecond()
     {
         Assert.IsType<Investigation>(Create("t", null, Now.Add(-MaximumRange), Now).Value);
         Assert.Contains(
@@ -71,14 +79,14 @@ public sealed class InvestigationTests
     }
 
     [Fact]
-    public void Create_requires_both_ends_of_the_time_range()
+    public void Create_ShouldReturnError_WhenEitherEndOfTimeRangeIsMissing()
     {
         Assert.Contains("Investigations.TimeRangeRequired", Codes(Create("t", null, null, Now)));
         Assert.Contains("Investigations.TimeRangeRequired", Codes(Create("t", null, Now.AddHours(-1), null)));
     }
 
     [Fact]
-    public void Create_reports_every_invalid_field_at_once()
+    public void Create_ShouldReportEveryError_WhenSeveralFieldsAreInvalid()
     {
         string[] codes = Codes(Create("", new string('a', 2001), Now, Now));
 
@@ -86,7 +94,7 @@ public sealed class InvestigationTests
     }
 
     [Fact]
-    public void Create_normalizes_the_time_range_to_utc()
+    public void Create_ShouldNormalizeTimeRangeToUtc()
     {
         var offset = TimeSpan.FromHours(2);
         Investigation investigation = CreateValid(from: new DateTimeOffset(2026, 12, 20, 15, 0, 0, offset), to: new DateTimeOffset(2026, 12, 20, 16, 0, 0, offset));
@@ -96,7 +104,7 @@ public sealed class InvestigationTests
     }
 
     [Fact]
-    public void Happy_path_sets_started_and_completed_timestamps()
+    public void Lifecycle_ShouldSetStartedAndCompletedTimestamps()
     {
         Investigation investigation = CreateValid();
 
@@ -111,7 +119,7 @@ public sealed class InvestigationTests
     }
 
     [Fact]
-    public void Completed_investigation_cannot_return_to_analysis()
+    public void StartAnalysis_ShouldReturnError_WhenInvestigationIsCompleted()
     {
         Investigation investigation = CreateValid();
         investigation.StartEvidenceCollection(Now);
@@ -127,7 +135,7 @@ public sealed class InvestigationTests
     }
 
     [Fact]
-    public void Cancelled_investigation_cannot_be_retried()
+    public void Retry_ShouldReturnError_WhenInvestigationIsCancelled()
     {
         Investigation investigation = CreateValid();
         investigation.Cancel(Now);
@@ -137,16 +145,92 @@ public sealed class InvestigationTests
     }
 
     [Fact]
-    public void Failed_investigation_can_be_retried_and_keeps_its_first_start_time()
+    public void Retry_ShouldClearPreviousRun_WhenInvestigationFailed()
     {
         Investigation investigation = CreateValid();
         investigation.StartEvidenceCollection(Now.AddMinutes(1));
-        investigation.Fail(Now.AddMinutes(2));
+        investigation.RequestCancellation(Now.AddMinutes(1));
+        investigation.Fail(new InvestigationFailure("Investigations.ProcessingFailed", "It failed."), Now.AddMinutes(2));
+
+        Assert.Equal("Investigations.ProcessingFailed", investigation.Failure?.Code);
 
         Assert.IsType<Success>(investigation.Retry(Now.AddMinutes(3)).Value);
-        Assert.IsType<Success>(investigation.StartEvidenceCollection(Now.AddMinutes(4)).Value);
 
-        Assert.Equal(Now.AddMinutes(1), investigation.StartedAt);
+        Assert.Equal(InvestigationStatus.Queued, investigation.Status);
+        Assert.Null(investigation.Failure);
+        Assert.Null(investigation.CancellationRequestedAt);
+        Assert.Null(investigation.StartedAt);
+        investigation.StartEvidenceCollection(Now.AddMinutes(4));
+        Assert.Equal(Now.AddMinutes(4), investigation.StartedAt);
+    }
+
+    [Fact]
+    public void Retry_ShouldReturnError_WhenInvestigationDidNotFail()
+    {
+        Investigation investigation = CreateValid();
+        investigation.StartEvidenceCollection(Now);
+
+        Error error = Assert.IsType<Error>(investigation.Retry(Now).Value);
+
+        Assert.Equal("Investigations.InvalidStateTransition", error.Code);
+    }
+
+    [Fact]
+    public void RequestCancellation_ShouldCancelAtOnce_WhenInvestigationIsQueued()
+    {
+        Investigation investigation = CreateValid();
+
+        Assert.IsType<Success>(investigation.RequestCancellation(Now.AddMinutes(1)).Value);
+
+        Assert.Equal(InvestigationStatus.Cancelled, investigation.Status);
+        Assert.Equal(Now.AddMinutes(1), investigation.CancellationRequestedAt);
+    }
+
+    [Fact]
+    public void RequestCancellation_ShouldRecordFirstRequestAndKeepRunning_WhenInvestigationIsRunning()
+    {
+        Investigation investigation = CreateValid();
+        investigation.StartEvidenceCollection(Now);
+
+        Assert.IsType<Success>(investigation.RequestCancellation(Now.AddMinutes(1)).Value);
+        Assert.IsType<Success>(investigation.RequestCancellation(Now.AddMinutes(2)).Value);
+
+        Assert.Equal(InvestigationStatus.CollectingEvidence, investigation.Status);
+        Assert.Equal(Now.AddMinutes(1), investigation.CancellationRequestedAt);
+        Assert.Equal(Now.AddMinutes(1), investigation.UpdatedAt);
+    }
+
+    [Fact]
+    public void RequestCancellation_ShouldReturnError_WhenInvestigationIsFinished()
+    {
+        Investigation investigation = CreateValid();
+        investigation.Cancel(Now);
+
+        Assert.Equal(InvestigationErrors.CannotBeCancelled, Assert.IsType<Error>(investigation.RequestCancellation(Now).Value));
+    }
+
+    [Fact]
+    public void TimeRange_ShouldBeTruncatedToMicroseconds()
+    {
+        Investigation investigation = CreateValid(from: Now.AddHours(-1).AddTicks(7), to: Now.AddTicks(19));
+
+        Assert.Equal(Now.AddHours(-1), investigation.TimeRange.From);
+        Assert.Equal(Now.AddTicks(10), investigation.TimeRange.To);
+    }
+
+    [Fact]
+    public void TimeRange_ShouldBeRejected_WhenEmptyAfterTruncation()
+    {
+        Assert.Contains("Investigations.InvalidTimeRange", Codes(Create("t", null, Now, Now.AddTicks(9))));
+    }
+
+    [Fact]
+    public void InvestigationFailure_ShouldCutTextToStoredLength()
+    {
+        var failure = new InvestigationFailure(new string('c', 200), new string('m', 900));
+
+        Assert.Equal(InvestigationFailure.CodeMaxLength, failure.Code.Length);
+        Assert.Equal(InvestigationFailure.MessageMaxLength, failure.Message.Length);
     }
 
     private static Result<Investigation> Create(string? title = "High API latency", string? description = null) =>

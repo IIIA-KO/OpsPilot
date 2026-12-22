@@ -1,6 +1,6 @@
 using System.Text.Json;
-using OpsPilot.Api.Logging;
 using OpsPilot.Application.Security;
+using OpsPilot.Hosting.Logging;
 using Serilog;
 using Serilog.Core;
 
@@ -9,7 +9,7 @@ namespace OpsPilot.Api.Tests.Logging;
 public sealed class RedactedLoggingTests
 {
     [Fact]
-    public void Message_properties_and_exception_text_are_redacted_and_output_stays_json()
+    public void Log_ShouldRedactMessagePropertiesAndExceptionAndStayJson()
     {
         using var output = new StringWriter();
         using (Logger logger = new LoggerConfiguration()
@@ -38,7 +38,7 @@ public sealed class RedactedLoggingTests
     }
 
     [Fact]
-    public void Secret_passed_as_a_named_property_is_masked_in_the_rendered_message()
+    public void Log_ShouldMaskSecret_WhenPassedAsNamedProperty()
     {
         using var output = new StringWriter();
         using (Logger logger = new LoggerConfiguration()
@@ -60,7 +60,7 @@ public sealed class RedactedLoggingTests
     }
 
     [Fact]
-    public void Event_whose_redaction_times_out_is_dropped_and_logging_continues()
+    public void Log_ShouldDropEventAndContinue_WhenRedactionTimesOut()
     {
         string slowToScan = string.Concat(Enumerable.Repeat("a-", 500_000));
         using var output = new StringWriter();

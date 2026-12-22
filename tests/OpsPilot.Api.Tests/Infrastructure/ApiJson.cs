@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace OpsPilot.Api.Tests.Infrastructure;
@@ -31,5 +30,29 @@ internal static class ApiJson
     {
         using HttpResponseMessage response = await CreateAsync(client, workspaceId, request);
         return (await ReadAsync(response)).GetProperty("id").GetGuid();
+    }
+
+    public static Task<HttpResponseMessage> CancelAsync(HttpClient client, Guid workspaceId, Guid investigationId) =>
+        client.PostAsync(
+            $"/api/v1/workspaces/{workspaceId}/investigations/{investigationId}/cancel",
+            null,
+            TestContext.Current.CancellationToken
+        );
+
+    public static Task<HttpResponseMessage> RetryAsync(HttpClient client, Guid workspaceId, Guid investigationId) =>
+        client.PostAsync(
+            $"/api/v1/workspaces/{workspaceId}/investigations/{investigationId}/retry",
+            null,
+            TestContext.Current.CancellationToken
+        );
+
+    public static async Task<JsonElement> GetAsync(HttpClient client, Guid workspaceId, Guid investigationId)
+    {
+        using HttpResponseMessage response = await client.GetAsync(
+            $"/api/v1/workspaces/{workspaceId}/investigations/{investigationId}",
+            TestContext.Current.CancellationToken
+        );
+        response.EnsureSuccessStatusCode();
+        return await ReadAsync(response);
     }
 }

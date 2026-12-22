@@ -14,6 +14,9 @@ public sealed record TimeRange
 
     public static Result<TimeRange> Create(DateTimeOffset from, DateTimeOffset to, TimeSpan maximumDuration)
     {
+        from = Normalize(from);
+        to = Normalize(to);
+
         if (from >= to)
         {
             return InvestigationErrors.InvalidTimeRange;
@@ -24,6 +27,9 @@ public sealed record TimeRange
             return InvestigationErrors.TimeRangeTooLong(maximumDuration);
         }
 
-        return new TimeRange(from.ToUniversalTime(), to.ToUniversalTime());
+        return new TimeRange(from, to);
     }
+
+    private static DateTimeOffset Normalize(DateTimeOffset value) =>
+        new(value.UtcTicks - value.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
 }

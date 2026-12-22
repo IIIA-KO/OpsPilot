@@ -36,13 +36,13 @@ public sealed class InvestigationTransitionsTests
 
     [Theory]
     [MemberData(nameof(AllPairs))]
-    public void Transition_table_matches_the_data_model_lifecycle(InvestigationStatus from, InvestigationStatus to)
+    public void IsAllowed_ShouldMatchDataModelLifecycle(InvestigationStatus from, InvestigationStatus to)
     {
         Assert.Equal(Allowed.Contains((from, to)), InvestigationTransitions.IsAllowed(from, to));
     }
 
     [Fact]
-    public void Every_status_pair_is_covered()
+    public void IsAllowed_ShouldBeTestedForEveryStatusPair()
     {
         Assert.Equal(49, AllPairs().Count);
     }

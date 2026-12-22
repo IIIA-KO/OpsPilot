@@ -13,7 +13,7 @@ public sealed class RateLimitingTests : IClassFixture<RateLimitedInvestigationAp
     }
 
     [Fact]
-    public async Task Creation_over_the_limit_gets_429_problem_for_that_user_only()
+    public async Task Create_ShouldReturnTooManyRequestsForThatUserOnly_WhenLimitIsExceeded()
     {
         using HttpClient alice = this._factory.ClientFor(InvestigationApiFactory.Alice);
         using HttpClient bob = this._factory.ClientFor(InvestigationApiFactory.Bob);
@@ -32,5 +32,20 @@ public sealed class RateLimitingTests : IClassFixture<RateLimitedInvestigationAp
         Assert.Equal("General.RateLimitExceeded", (await ApiJson.ReadAsync(limited)).GetProperty("code").GetString());
         Assert.True(limited.Headers.RetryAfter is not null);
         Assert.Equal(HttpStatusCode.Accepted, otherUser.StatusCode);
+    }
+
+    [Fact]
+    public async Task Retry_ShouldShareCreationLimit()
+    {
+        using HttpClient mia = this._factory.ClientFor(InvestigationApiFactory.Mia);
+        Guid id = await ApiJson.CreateIdAsync(mia, InvestigationApiFactory.WorkspaceOne);
+        await this._factory.FailAsync(id);
+
+        using HttpResponseMessage allowed = await ApiJson.RetryAsync(mia, InvestigationApiFactory.WorkspaceOne, id);
+        using HttpResponseMessage limited = await ApiJson.RetryAsync(mia, InvestigationApiFactory.WorkspaceOne, id);
+
+        Assert.Equal(HttpStatusCode.Accepted, allowed.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.True(limited.Headers.RetryAfter is not null);
     }
 }

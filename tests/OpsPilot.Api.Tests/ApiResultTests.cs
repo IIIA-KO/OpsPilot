@@ -1,18 +1,18 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.Api.ApiResults;
+using OpsPilot.Api.Tests.Infrastructure;
 using OpsPilot.Domain;
 
 namespace OpsPilot.Api.Tests;
 
-public sealed class ApiResultTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiResultTests : IClassFixture<ApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly ApiFactory _factory;
 
-    public ApiResultTests(WebApplicationFactory<Program> factory)
+    public ApiResultTests(ApiFactory factory)
     {
         this._factory = factory;
     }
@@ -24,7 +24,7 @@ public sealed class ApiResultTests : IClassFixture<WebApplicationFactory<Program
     [InlineData(ErrorType.NotFound, HttpStatusCode.NotFound)]
     [InlineData(ErrorType.Conflict, HttpStatusCode.Conflict)]
     [InlineData(ErrorType.Forbidden, HttpStatusCode.Forbidden)]
-    public async Task Expected_error_maps_to_status_with_its_code_and_description(ErrorType type, HttpStatusCode status)
+    public async Task Problem_ShouldMapToStatusCodeAndDescription_WhenErrorIsExpected(ErrorType type, HttpStatusCode status)
     {
         var error = new Error("Investigations.AlreadyRunning", "An investigation is already running.", type);
 
@@ -38,7 +38,7 @@ public sealed class ApiResultTests : IClassFixture<WebApplicationFactory<Program
     }
 
     [Fact]
-    public async Task Failure_maps_to_500_without_its_code_or_description()
+    public async Task Problem_ShouldReturn500WithoutDetails_WhenErrorIsFailure()
     {
         var error = Error.Failure("Database.ConnectionFailed", "Host=db;Password=secret");
 
@@ -51,7 +51,7 @@ public sealed class ApiResultTests : IClassFixture<WebApplicationFactory<Program
     }
 
     [Fact]
-    public async Task Validation_error_includes_each_inner_error()
+    public async Task Problem_ShouldIncludeEachInnerError_WhenErrorIsValidation()
     {
         var error = new ValidationError([Error.Validation("Investigations.TitleRequired", "Title is required.")]);
 
@@ -66,7 +66,7 @@ public sealed class ApiResultTests : IClassFixture<WebApplicationFactory<Program
     }
 
     [Fact]
-    public async Task Error_case_of_a_union_result_maps_through_a_switch()
+    public async Task Problem_ShouldMapErrorCase_WhenResultIsSwitched()
     {
         Result<Guid> result = Error.NotFound("Investigations.NotFound", "The investigation does not exist.");
 

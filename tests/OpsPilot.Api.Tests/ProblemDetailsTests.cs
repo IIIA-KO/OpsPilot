@@ -6,16 +6,17 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using OpsPilot.Api.Tests.Infrastructure;
 
 namespace OpsPilot.Api.Tests;
 
-public sealed class ProblemDetailsTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ProblemDetailsTests : IClassFixture<ApiFactory>
 {
     private const string SecretMessage = "secret-internal-message-do-not-leak";
 
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly ApiFactory _factory;
 
-    public ProblemDetailsTests(WebApplicationFactory<Program> factory)
+    public ProblemDetailsTests(ApiFactory factory)
     {
         this._factory = factory;
     }
@@ -23,7 +24,7 @@ public sealed class ProblemDetailsTests : IClassFixture<WebApplicationFactory<Pr
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
-    public async Task Unhandled_exception_returns_problem_details_without_exception_detail(string environment)
+    public async Task Request_ShouldReturnProblemWithoutExceptionDetail_WhenExceptionIsUnhandled(string environment)
     {
         using WebApplicationFactory<Program> factory = this._factory.WithWebHostBuilder(builder =>
         {
@@ -50,7 +51,7 @@ public sealed class ProblemDetailsTests : IClassFixture<WebApplicationFactory<Pr
     }
 
     [Fact]
-    public async Task Unknown_route_returns_problem_details_with_trace_id()
+    public async Task Request_ShouldReturnProblemWithTraceId_WhenRouteIsUnknown()
     {
         using HttpClient client = this._factory.CreateClient();
 
@@ -80,7 +81,7 @@ public sealed class ProblemDetailsTests : IClassFixture<WebApplicationFactory<Pr
     [InlineData(503, "General.ServiceUnavailable")]
     [InlineData(504, "General.GatewayTimeout")]
     [InlineData(500, "General.ServerFailure")]
-    public async Task Framework_problem_gets_code_from_its_status(int status, string expectedCode)
+    public async Task Request_ShouldReturnCodeFromStatus_WhenFrameworkCreatesProblem(int status, string expectedCode)
     {
         using WebApplicationFactory<Program> factory = this._factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services => services.AddTransient<IStartupFilter, StatusStartupFilter>()));

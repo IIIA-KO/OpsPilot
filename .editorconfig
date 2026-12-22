@@ -394,3 +394,8 @@ dotnet_diagnostic.S6605.severity = none
 
 # CA1515: Make types internal — noisy for application projects (AppHost, Api, Gateway)
 dotnet_diagnostic.CA1515.severity = none
+
+# EF Core migrations are generated code
+[src/OpsPilot.Infrastructure/Persistence/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

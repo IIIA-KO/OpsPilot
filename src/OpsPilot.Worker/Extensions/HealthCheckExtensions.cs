@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OpsPilot.Hosting.Health;
+using OpsPilot.Infrastructure;
 
 namespace OpsPilot.Worker.Extensions;
 
@@ -12,7 +14,8 @@ internal static class HealthCheckExtensions
         public void AddDefaultHealthChecks()
         {
             builder.Services.AddHealthChecks()
-                .AddCheck("self", () => HealthCheckResult.Healthy(), [LiveTag]);
+                .AddCheck("self", () => HealthCheckResult.Healthy(), [LiveTag])
+                .AddDatabaseCheck();
         }
     }
 
@@ -23,18 +26,12 @@ internal static class HealthCheckExtensions
             app.MapHealthChecks("/health/live", new HealthCheckOptions
             {
                 Predicate = registration => registration.Tags.Contains(LiveTag),
-                ResponseWriter = WriteStatusOnly,
+                ResponseWriter = HealthResponse.WriteAsync,
             });
             app.MapHealthChecks("/health/ready", new HealthCheckOptions
             {
-                ResponseWriter = WriteStatusOnly,
+                ResponseWriter = HealthResponse.WriteAsync,
             });
         }
-    }
-
-    private static Task WriteStatusOnly(HttpContext context, HealthReport report)
-    {
-        context.Response.ContentType = "application/json";
-        return context.Response.WriteAsync($$"""{"status":"{{report.Status}}"}""", context.RequestAborted);
     }
 }

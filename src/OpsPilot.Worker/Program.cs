@@ -1,14 +1,19 @@
+using OpsPilot.Worker;
 using OpsPilot.Worker.Extensions;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole();
+builder.ConfigureWorker();
 
-builder.AddDefaultHealthChecks();
+await using WebApplication app = builder.Build();
 
-WebApplication app = builder.Build();
+if (args is [MigrateCommand.Name, ..])
+{
+    return await MigrateCommand.RunAsync(app.Services, CancellationToken.None);
+}
 
 app.MapDefaultEndpoints();
 
 await app.RunAsync();
+
+return 0;

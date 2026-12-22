@@ -1,5 +1,4 @@
 using OpsPilot.Application.Investigations;
-using OpsPilot.Application.Investigations.CreateInvestigation;
 using OpsPilot.Application.Investigations.GetInvestigation;
 using OpsPilot.Application.Tests.Fakes;
 using OpsPilot.Domain;
@@ -13,7 +12,7 @@ public sealed class GetInvestigationHandlerTests
     private static readonly DateTimeOffset Now = ApplicationHarness.Now;
 
     [Fact]
-    public async Task Returns_the_investigation_from_an_accessible_workspace()
+    public async Task Handle_ShouldReturnInvestigation_WhenWorkspaceIsAccessible()
     {
         var harness = new ApplicationHarness();
         Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Viewer);
@@ -27,7 +26,7 @@ public sealed class GetInvestigationHandlerTests
     }
 
     [Fact]
-    public async Task Investigation_from_another_workspace_is_not_found_even_for_a_member()
+    public async Task Handle_ShouldReturnNotFound_WhenInvestigationBelongsToAnotherWorkspace()
     {
         var harness = new ApplicationHarness();
         Guid memberWorkspace = harness.JoinWorkspace(WorkspaceRole.Owner);
@@ -41,7 +40,7 @@ public sealed class GetInvestigationHandlerTests
     }
 
     [Fact]
-    public async Task Non_member_gets_workspace_not_found()
+    public async Task Handle_ShouldReturnWorkspaceNotFound_WhenUserIsNotMember()
     {
         var harness = new ApplicationHarness();
         var workspaceId = Guid.NewGuid();

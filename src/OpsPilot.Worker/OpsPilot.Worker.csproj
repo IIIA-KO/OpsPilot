@@ -1,8 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <UserSecretsId>opspilot-worker</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpsPilot.Worker.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\OpsPilot.Application\OpsPilot.Application.csproj" />
     <ProjectReference Include="..\OpsPilot.Infrastructure\OpsPilot.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AspNetCore.HealthChecks.UI.Client" />
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Health\*.cs" LinkBase="Health" />
+    <Compile Include="..\Shared\Logging\*.cs" LinkBase="Logging" />
   </ItemGroup>
 
 </Project>

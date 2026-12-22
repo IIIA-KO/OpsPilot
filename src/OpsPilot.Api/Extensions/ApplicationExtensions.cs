@@ -1,17 +1,17 @@
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using OpsPilot.Api.Endpoints;
-using OpsPilot.Api.Logging;
 using OpsPilot.Api.Middleware;
 using OpsPilot.Api.OpenApi;
-using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Investigations;
+using OpsPilot.Application.Investigations.CancelInvestigation;
 using OpsPilot.Application.Investigations.CreateInvestigation;
 using OpsPilot.Application.Investigations.GetInvestigation;
 using OpsPilot.Application.Investigations.ListInvestigations;
-using OpsPilot.Application.Security;
-using OpsPilot.Infrastructure.Investigations;
+using OpsPilot.Application.Investigations.RetryInvestigation;
+using OpsPilot.Application.Jobs;
+using OpsPilot.Infrastructure;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -19,8 +19,6 @@ namespace OpsPilot.Api.Extensions;
 
 internal static class ApplicationExtensions
 {
-    private const string RedactionPatternsKey = "Security:Redaction:AdditionalPatterns";
-
     extension(WebApplicationBuilder builder)
     {
         public WebApplicationBuilder ConfigureBasicServices()
@@ -30,18 +28,8 @@ internal static class ApplicationExtensions
             builder.Services.AddApiProblemDetails();
             builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
             builder.Services.AddOpenApi(options => options.AddDocumentTransformer<DevelopmentAuthenticationTransformer>());
-            builder.Services.AddSingleton(TimeProvider.System);
 
             builder.AddDefaultHealthChecks();
-
-            return builder;
-        }
-
-        public WebApplicationBuilder ConfigureLogging()
-        {
-            builder.Services.AddSingleton(services => CreateRedactor(services.GetRequiredService<IConfiguration>()));
-            builder.Services.AddSerilog((services, configuration) =>
-                configuration.WriteRedactedJson(services.GetRequiredService<SensitiveDataRedactor>(), Console.Out));
 
             return builder;
         }
@@ -63,29 +51,27 @@ internal static class ApplicationExtensions
             builder.Services.AddSingleton(services =>
                 services.GetRequiredService<IOptions<InvestigationOptions>>().Value);
 
-            builder.Services.AddSingleton<IInvestigationRepository, InMemoryInvestigationRepository>();
+            builder.Services.AddPersistence();
+            builder.Services
+                .AddOptions<JobOptions>()
+                .BindConfiguration(JobOptions.SectionName)
+                .Validate(
+                    options => options.IsValid,
+                    $"{JobOptions.SectionName} needs positive limits, times of at most one day, a LeaseDurationSeconds above HeartbeatIntervalSeconds and a MaximumRetryDelaySeconds of at least InitialRetryDelaySeconds."
+                )
+                .ValidateOnStart();
+            builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<JobOptions>>().Value);
+
             builder.Services.AddScoped<WorkspaceAuthorization>();
             builder.Services.AddScoped<CreateInvestigationHandler>();
             builder.Services.AddScoped<GetInvestigationHandler>();
             builder.Services.AddScoped<ListInvestigationsHandler>();
+            builder.Services.AddScoped<CancelInvestigationHandler>();
+            builder.Services.AddScoped<RetryInvestigationHandler>();
 
             builder.Services.AddEndpoints(typeof(ApplicationExtensions).Assembly);
 
             return builder;
-        }
-    }
-
-    private static SensitiveDataRedactor CreateRedactor(IConfiguration configuration)
-    {
-        string[] patterns = configuration.GetSection(RedactionPatternsKey).Get<string[]>() ?? [];
-
-        try
-        {
-            return new SensitiveDataRedactor(patterns);
-        }
-        catch (ArgumentException)
-        {
-            throw new InvalidOperationException($"{RedactionPatternsKey} contains an invalid regular expression.");
         }
     }
 

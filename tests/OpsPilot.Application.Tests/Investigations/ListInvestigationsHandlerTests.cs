@@ -10,7 +10,7 @@ namespace OpsPilot.Application.Tests.Investigations;
 public sealed class ListInvestigationsHandlerTests
 {
     [Fact]
-    public async Task Applies_configured_default_page_size_and_trims_search()
+    public async Task Handle_ShouldApplyDefaultPageSizeAndTrimSearch()
     {
         var harness = new ApplicationHarness { Options = new InvestigationOptions { DefaultPageSize = 7 } };
         Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Viewer);
@@ -31,7 +31,7 @@ public sealed class ListInvestigationsHandlerTests
     [InlineData(21474838, 100, "General.InvalidPage")]
     [InlineData(1, 0, "General.InvalidPageSize")]
     [InlineData(1, 101, "General.InvalidPageSize")]
-    public async Task Rejects_out_of_range_paging(int page, int pageSize, string expectedCode)
+    public async Task Handle_ShouldReturnError_WhenPagingIsOutOfRange(int page, int pageSize, string expectedCode)
     {
         var harness = new ApplicationHarness();
         Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Viewer);
@@ -45,7 +45,7 @@ public sealed class ListInvestigationsHandlerTests
     }
 
     [Fact]
-    public async Task Rejects_search_over_the_configured_length()
+    public async Task Handle_ShouldReturnError_WhenSearchIsTooLong()
     {
         var harness = new ApplicationHarness { Options = new InvestigationOptions { MaximumSearchLength = 5 } };
         Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Viewer);
@@ -58,7 +58,20 @@ public sealed class ListInvestigationsHandlerTests
     }
 
     [Fact]
-    public async Task Rejects_created_range_with_from_after_to()
+    public async Task Handle_ShouldReturnError_WhenSearchContainsNul()
+    {
+        var harness = new ApplicationHarness();
+        Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Viewer);
+
+        Result<PagedResult<InvestigationDetails>> result = await harness
+            .ListHandler()
+            .HandleAsync(Query(workspaceId, search: "a\0b"), CancellationToken.None);
+
+        Assert.Equal("General.InvalidSearch", Assert.Single(Assert.IsType<ValidationError>(result.Value).Errors).Code);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnError_WhenCreatedFromIsAfterTo()
     {
         var harness = new ApplicationHarness();
         Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Viewer);
@@ -74,7 +87,7 @@ public sealed class ListInvestigationsHandlerTests
     }
 
     [Fact]
-    public async Task Non_member_gets_workspace_not_found()
+    public async Task Handle_ShouldReturnWorkspaceNotFound_WhenUserIsNotMember()
     {
         var harness = new ApplicationHarness();
 

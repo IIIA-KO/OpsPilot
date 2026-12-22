@@ -107,6 +107,10 @@ The main session orchestrates and owns every architectural decision.
 - Run focused tests first, then broader suites (`TESTING.md`). No paid AI calls in default tests; use the fake provider.
 - Report tests as passed, failed, not run or skipped, with the command used. Never claim a result you did not observe.
 
+## Code comments
+
+- Write no comments by default, including `///` summaries and tests. The only exception: one line on why, where the code looks wrong or removable and changing it would cause a bug (`DEVELOPMENT_GUIDE.md` §6.1.1).
+
 ## Git and operational safety
 
 - Inspect `git status` before changing files; uncommitted work belongs to the user.

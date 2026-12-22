@@ -593,7 +593,7 @@ Before processing, validate that the job references valid resources within the i
 
 Do not assume that a job remains authorized merely because it was created by an authenticated request.
 
-The system must define how account deactivation and workspace membership changes affect already queued jobs.
+A job stores its initiating user. The Worker rechecks that user's access, including account and workspace deactivation, every time it claims the job. If access is gone, the job and its investigation are cancelled (D-37).
 
 ## 11. Workspace Roles
 

@@ -1,0 +1,71 @@
+using OpsPilot.Application.Abstractions;
+
+namespace OpsPilot.Worker.Jobs;
+
+internal sealed partial class MaintenanceService : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly WorkerTimings _timings;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<MaintenanceService> _logger;
+
+    public MaintenanceService(
+        IServiceScopeFactory scopeFactory,
+        WorkerTimings timings,
+        TimeProvider timeProvider,
+        ILogger<MaintenanceService> logger
+    )
+    {
+        this._scopeFactory = scopeFactory;
+        this._timings = timings;
+        this._timeProvider = timeProvider;
+        this._logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            await this.RunAsync<IJobQueue>(
+                "exhausted job sweep",
+                (queue, now) => queue.SweepExhaustedAsync(now, stoppingToken),
+                stoppingToken
+            );
+            await this.RunAsync<IIdempotencyStore>(
+                "idempotency cleanup",
+                (store, now) => store.RemoveExpiredAsync(now, stoppingToken),
+                stoppingToken
+            );
+
+            await Task.Delay(this._timings.MaintenanceInterval, this._timeProvider, stoppingToken);
+        }
+    }
+
+    private async Task RunAsync<TService>(
+        string task,
+        Func<TService, DateTimeOffset, Task<int>> run,
+        CancellationToken stoppingToken
+    )
+        where TService : notnull
+    {
+        try
+        {
+            await using AsyncServiceScope scope = this._scopeFactory.CreateAsyncScope();
+            int affected = await run(scope.ServiceProvider.GetRequiredService<TService>(), this._timeProvider.GetUtcNow());
+            if (affected > 0)
+            {
+                LogDone(this._logger, task, affected);
+            }
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            LogFailed(this._logger, task, exception);
+        }
+    }
+
+    [LoggerMessage(LogLevel.Information, "Maintenance {Task} handled {Count} record(s).")]
+    private static partial void LogDone(ILogger logger, string task, int count);
+
+    [LoggerMessage(LogLevel.Error, "Maintenance {Task} failed; trying again at the next interval.")]
+    private static partial void LogFailed(ILogger logger, string task, Exception exception);
+}

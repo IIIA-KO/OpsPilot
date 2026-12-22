@@ -5,7 +5,7 @@ using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting;
 
-namespace OpsPilot.Api.Logging;
+namespace OpsPilot.Hosting.Logging;
 
 internal sealed class RedactingTextWriterSink : ILogEventSink
 {

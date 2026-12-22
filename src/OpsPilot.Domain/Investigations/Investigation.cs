@@ -5,6 +5,10 @@ public sealed class Investigation
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
 
+    private Investigation()
+    {
+    }
+
     private Investigation(
         Guid workspaceId,
         Guid createdByUserId,
@@ -47,6 +51,10 @@ public sealed class Investigation
 
     public DateTimeOffset? CompletedAt { get; private set; }
 
+    public DateTimeOffset? CancellationRequestedAt { get; private set; }
+
+    public InvestigationFailure? Failure { get; private set; }
+
     public static Result<Investigation> Create(
         Guid workspaceId,
         Guid createdByUserId,
@@ -74,6 +82,11 @@ public sealed class Investigation
         if (trimmedDescription?.Length > DescriptionMaxLength)
         {
             errors.Add(InvestigationErrors.DescriptionTooLong);
+        }
+
+        if (trimmedTitle.Contains('\0') || trimmedDescription?.Contains('\0') == true)
+        {
+            errors.Add(InvestigationErrors.InvalidText);
         }
 
         Result<TimeRange> timeRange = from is { } start && to is { } end
@@ -119,9 +132,17 @@ public sealed class Investigation
         return result;
     }
 
-    public Result Fail(DateTimeOffset now)
+    public Result Fail(InvestigationFailure failure, DateTimeOffset now)
     {
-        return this.TransitionTo(InvestigationStatus.Failed, now);
+        ArgumentNullException.ThrowIfNull(failure);
+
+        Result result = this.TransitionTo(InvestigationStatus.Failed, now);
+        if (result is Success)
+        {
+            this.Failure = failure;
+        }
+
+        return result;
     }
 
     public Result Cancel(DateTimeOffset now)
@@ -129,9 +150,44 @@ public sealed class Investigation
         return this.TransitionTo(InvestigationStatus.Cancelled, now);
     }
 
+    public Result RequestCancellation(DateTimeOffset now)
+    {
+        if (this.Status is InvestigationStatus.Draft or InvestigationStatus.Queued)
+        {
+            this.CancellationRequestedAt ??= now;
+            return this.Cancel(now);
+        }
+
+        if (this.Status is not (InvestigationStatus.CollectingEvidence or InvestigationStatus.Analyzing))
+        {
+            return InvestigationErrors.CannotBeCancelled;
+        }
+
+        if (this.CancellationRequestedAt is null)
+        {
+            this.CancellationRequestedAt = now;
+            this.UpdatedAt = now;
+        }
+
+        return new Success();
+    }
+
     public Result Retry(DateTimeOffset now)
     {
-        return this.TransitionTo(InvestigationStatus.Queued, now);
+        if (this.Status != InvestigationStatus.Failed)
+        {
+            return InvestigationErrors.InvalidTransition(this.Status, InvestigationStatus.Queued);
+        }
+
+        Result result = this.TransitionTo(InvestigationStatus.Queued, now);
+        if (result is Success)
+        {
+            this.Failure = null;
+            this.CancellationRequestedAt = null;
+            this.StartedAt = null;
+        }
+
+        return result;
     }
 
     private Result TransitionTo(InvestigationStatus target, DateTimeOffset now)

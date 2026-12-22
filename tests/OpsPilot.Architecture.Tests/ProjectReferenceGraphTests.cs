@@ -7,7 +7,7 @@ public sealed class ProjectReferenceGraphTests
     private static readonly Lazy<IReadOnlyDictionary<string, string[]>> Graph = new(LoadGraph);
 
     [Fact]
-    public void Graph_contains_all_phase_zero_projects()
+    public void ProjectGraph_ShouldContainAllPhaseZeroProjects()
     {
         string[] expected = ["Domain", "Application", "Infrastructure", "Api", "Worker"];
 
@@ -15,33 +15,33 @@ public sealed class ProjectReferenceGraphTests
     }
 
     [Fact]
-    public void Domain_references_no_other_project()
+    public void DomainProject_ShouldNotReferenceOtherProjects()
     {
         Assert.Empty(Graph.Value["Domain"]);
     }
 
     [Fact]
-    public void Application_references_only_Domain()
+    public void ApplicationProject_ShouldOnlyReferenceDomain()
     {
         Assert.All(Graph.Value["Application"], reference => Assert.Equal("Domain", reference));
     }
 
     [Fact]
-    public void Infrastructure_does_not_reference_Api_or_Worker()
+    public void InfrastructureProject_ShouldNotReferenceApiOrWorker()
     {
         Assert.DoesNotContain("Api", Graph.Value["Infrastructure"]);
         Assert.DoesNotContain("Worker", Graph.Value["Infrastructure"]);
     }
 
     [Fact]
-    public void Api_and_Worker_do_not_reference_each_other()
+    public void ApiAndWorkerProjects_ShouldNotReferenceEachOther()
     {
         Assert.DoesNotContain("Worker", Graph.Value["Api"]);
         Assert.DoesNotContain("Api", Graph.Value["Worker"]);
     }
 
     [Fact]
-    public void No_project_references_Api_or_Worker()
+    public void Projects_ShouldNotReferenceApiOrWorker()
     {
         foreach (string[] references in Graph.Value.Values)
         {
@@ -51,7 +51,7 @@ public sealed class ProjectReferenceGraphTests
     }
 
     [Fact]
-    public void Graph_has_no_cycles()
+    public void ProjectGraph_ShouldNotHaveCycles()
     {
         foreach (string project in Graph.Value.Keys)
         {

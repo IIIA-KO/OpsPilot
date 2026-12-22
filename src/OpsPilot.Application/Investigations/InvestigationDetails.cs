@@ -12,7 +12,9 @@ public sealed record InvestigationDetails(
     DateTimeOffset To,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? CompletedAt
+    DateTimeOffset? CompletedAt,
+    InvestigationFailure? Failure,
+    bool CancellationRequested
 )
 {
     public static InvestigationDetails FromInvestigation(Investigation investigation)
@@ -29,7 +31,9 @@ public sealed record InvestigationDetails(
             investigation.TimeRange.To,
             investigation.CreatedAt,
             investigation.StartedAt,
-            investigation.CompletedAt
+            investigation.CompletedAt,
+            investigation.Failure,
+            investigation.CancellationRequestedAt is not null
         );
     }
 }

@@ -19,7 +19,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task Create_accepts_the_investigation_as_pending_with_a_status_url()
+    public async Task Create_ShouldReturnPendingInvestigationWithStatusUrl()
     {
         using HttpClient client = this._factory.ClientFor(Alice);
 
@@ -36,7 +36,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task Created_investigation_can_be_retrieved_without_internal_fields()
+    public async Task Get_ShouldReturnInvestigationWithoutInternalFields_WhenCreated()
     {
         using HttpClient client = this._factory.ClientFor(Alice);
         Guid id = await ApiJson.CreateIdAsync(client, WorkspaceOne);
@@ -54,13 +54,16 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
         Assert.Equal(ApiJson.To.AddHours(-1), body.GetProperty("timeRange").GetProperty("from").GetDateTimeOffset());
         Assert.Equal(ApiJson.To, body.GetProperty("timeRange").GetProperty("to").GetDateTimeOffset());
         Assert.Equal(
-            ["id", "workspaceId", "title", "description", "status", "timeRange", "createdAt", "startedAt", "completedAt"],
+            [
+                "id", "workspaceId", "title", "description", "status", "timeRange", "createdAt", "startedAt", "completedAt",
+                "failure", "cancellationRequested",
+            ],
             body.EnumerateObject().Select(p => p.Name)
         );
     }
 
     [Fact]
-    public async Task List_returns_matching_investigations_with_paging_metadata()
+    public async Task List_ShouldReturnMatchingInvestigationsWithPagingMetadata()
     {
         using HttpClient client = this._factory.ClientFor(Alice);
         string marker = Guid.NewGuid().ToString("N");
@@ -84,7 +87,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task List_status_filter_uses_public_status_values()
+    public async Task List_ShouldAcceptPublicStatusValues_WhenFilteringByStatus()
     {
         using HttpClient client = this._factory.ClientFor(Alice);
         string marker = Guid.NewGuid().ToString("N");
@@ -104,7 +107,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     [InlineData("sortOrder=sideways", "General.InvalidSortOrder")]
     [InlineData("pageSize=101", "General.InvalidPageSize")]
     [InlineData("page=0", "General.InvalidPage")]
-    public async Task List_rejects_unsupported_query_values(string query, string expectedCode)
+    public async Task List_ShouldReturnBadRequest_WhenQueryValuesAreUnsupported(string query, string expectedCode)
     {
         using HttpClient client = this._factory.ClientFor(Alice);
 
@@ -123,7 +126,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     [InlineData(0, "Investigations.InvalidTimeRange")]
     [InlineData(-60, "Investigations.InvalidTimeRange")]
     [InlineData(25 * 60, "Investigations.TimeRangeTooLong")]
-    public async Task Create_rejects_invalid_time_ranges(int minutesBeforeEnd, string expectedCode)
+    public async Task Create_ShouldReturnBadRequest_WhenTimeRangeIsInvalid(int minutesBeforeEnd, string expectedCode)
     {
         using HttpClient client = this._factory.ClientFor(Alice);
 
@@ -139,7 +142,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task Create_reports_missing_title_and_time_range_together()
+    public async Task Create_ShouldReportBothErrors_WhenTitleAndTimeRangeAreMissing()
     {
         using HttpClient client = this._factory.ClientFor(Alice);
 
@@ -154,7 +157,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task Malformed_json_is_a_bad_request_problem_not_a_server_error()
+    public async Task Create_ShouldReturnBadRequest_WhenJsonIsMalformed()
     {
         using HttpClient client = this._factory.ClientFor(Alice);
         using var content = new StringContent("{\"title\": ", Encoding.UTF8, "application/json");
@@ -171,7 +174,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task Viewer_can_read_but_cannot_create()
+    public async Task Viewer_ShouldReadButNotCreate()
     {
         using HttpClient alice = this._factory.ClientFor(Alice);
         using HttpClient viewer = this._factory.ClientFor(InvestigationApiFactory.Vic);
@@ -194,11 +197,13 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
             { "POST", "/api/v1/workspaces/{0}/investigations" },
             { "GET", "/api/v1/workspaces/{0}/investigations" },
             { "GET", "/api/v1/workspaces/{0}/investigations/{1}" },
+            { "POST", "/api/v1/workspaces/{0}/investigations/{1}/cancel" },
+            { "POST", "/api/v1/workspaces/{0}/investigations/{1}/retry" },
         };
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task Unauthenticated_request_gets_401_problem(string method, string template)
+    public async Task Request_ShouldReturnUnauthorizedProblem_WhenUnauthenticated(string method, string template)
     {
         using HttpClient client = this._factory.CreateClient();
 
@@ -209,7 +214,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task Unknown_development_user_gets_401(string method, string template)
+    public async Task Request_ShouldReturnUnauthorized_WhenDevelopmentUserIsUnknown(string method, string template)
     {
         using HttpClient client = this._factory.ClientFor(Guid.NewGuid());
 
@@ -220,7 +225,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task Workspace_the_user_is_not_a_member_of_is_not_found(string method, string template)
+    public async Task Request_ShouldReturnNotFound_WhenUserIsNotWorkspaceMember(string method, string template)
     {
         using HttpClient bob = this._factory.ClientFor(InvestigationApiFactory.Bob);
         Guid bobsInvestigation = await ApiJson.CreateIdAsync(bob, WorkspaceTwo);
@@ -232,7 +237,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task Investigation_from_another_workspace_is_not_found_under_the_members_workspace()
+    public async Task Get_ShouldReturnNotFound_WhenInvestigationBelongsToAnotherWorkspace()
     {
         using HttpClient bob = this._factory.ClientFor(InvestigationApiFactory.Bob);
         Guid bobsInvestigation = await ApiJson.CreateIdAsync(bob, WorkspaceTwo);
@@ -247,7 +252,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task List_never_includes_another_workspaces_investigations()
+    public async Task List_ShouldExcludeInvestigationsOfOtherWorkspaces()
     {
         string marker = Guid.NewGuid().ToString("N");
         using HttpClient bob = this._factory.ClientFor(InvestigationApiFactory.Bob);
@@ -272,9 +277,14 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     {
         string path = string.Format(System.Globalization.CultureInfo.InvariantCulture, template, workspaceId, investigationId);
 
-        return method == "POST"
+        if (method != "POST")
+        {
+            return client.GetAsync(path, TestContext.Current.CancellationToken);
+        }
+
+        return template.EndsWith("/investigations", StringComparison.Ordinal)
             ? ApiJson.CreateAsync(client, workspaceId)
-            : client.GetAsync(path, TestContext.Current.CancellationToken);
+            : client.PostAsync(path, null, TestContext.Current.CancellationToken);
     }
 
     private static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)

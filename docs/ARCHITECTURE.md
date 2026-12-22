@@ -295,6 +295,7 @@ OpsPilot/
 │   ├── OpsPilot.Infrastructure/
 │   ├── OpsPilot.Api/
 │   ├── OpsPilot.Worker/
+│   ├── Shared/                      (source linked into Api and Worker)
 │   │
 │   ├── OpsPilot.Integrations.Abstractions/
 │   ├── OpsPilot.Integrations.Prometheus/
@@ -312,6 +313,8 @@ OpsPilot/
 │   ├── OpsPilot.Infrastructure.Tests/
 │   ├── OpsPilot.Integrations.Tests/
 │   ├── OpsPilot.Api.Tests/
+│   ├── OpsPilot.Worker.Tests/
+│   ├── OpsPilot.Testing/            (shared test helpers)
 │   ├── OpsPilot.Architecture.Tests/
 │   └── OpsPilot.AI.Evaluation/
 │
@@ -332,11 +335,14 @@ OpsPilot/
 │   └── workflows/
 │
 ├── docker-compose.yml
+├── docker-compose.dev.yml
 ├── Directory.Build.props
 ├── Directory.Packages.props
 ├── global.json
 └── README.md
 ```
+
+`src/Shared` holds only host code that both processes need, such as the redacting log sink and the health response. No business code goes there.
 
 ### 5.1. Project Responsibilities
 
@@ -447,19 +453,7 @@ Suggested properties:
 - CompletedAt
 - FailureReason
 
-Possible statuses:
-
-```csharp
-public enum InvestigationStatus
-{
-    Pending,
-    Running,
-    Completed,
-    PartiallyCompleted,
-    Failed,
-    Cancelled
-}
-```
+The statuses and their transitions are defined in `DATA_MODEL.md` §5.5 (D-26).
 
 The state transitions must be validated by domain logic.
 
@@ -551,7 +545,7 @@ The API must not hold an HTTP request open while the complete investigation is r
 Expected workflow:
 
 1. API validates the request.
-2. API creates an Investigation with Pending status.
+2. API creates an Investigation with Queued status.
 3. API persists the investigation.
 4. API publishes a durable processing job.
 5. API returns the investigation identifier.
@@ -1109,8 +1103,8 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 |---|---|---|
 | 0001 | Modular Monolith | Phase 0 |
 | 0002 | API and Worker as separate processes | Phase 0 |
-| 0003 | PostgreSQL as primary database | First phase that implements it |
-| 0004 | Database-backed job queue for MVP | First phase that implements it |
+| 0003 | PostgreSQL as primary database | Phase 2 |
+| 0004 | Database-backed job queue for MVP | Phase 2 |
 | 0005 | Provider-specific telemetry adapters | First phase that implements it |
 | 0006 | AI provider abstraction | First phase that implements it |
 | 0007 | Self-hosted Data Plane independence | First phase that implements it |

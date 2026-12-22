@@ -1,15 +1,14 @@
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
 using OpsPilot.Api.Authentication;
 
 namespace OpsPilot.Api.Tests.Infrastructure;
 
-public class InvestigationApiFactory : WebApplicationFactory<Program>
+public class InvestigationApiFactory : DatabaseApiFactory
 {
     public static readonly Guid Alice = Guid.Parse("0193f0a0-0000-7000-8000-000000000101");
     public static readonly Guid Vic = Guid.Parse("0193f0a0-0000-7000-8000-000000000102");
     public static readonly Guid Bob = Guid.Parse("0193f0a0-0000-7000-8000-000000000103");
+    public static readonly Guid Mia = Guid.Parse("0193f0a0-0000-7000-8000-000000000104");
     public static readonly Guid WorkspaceOne = Guid.Parse("0193f0a0-0000-7000-8000-0000000001a1");
     public static readonly Guid WorkspaceTwo = Guid.Parse("0193f0a0-0000-7000-8000-0000000001a2");
 
@@ -27,25 +26,30 @@ public class InvestigationApiFactory : WebApplicationFactory<Program>
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment("Development");
-        builder.ConfigureAppConfiguration(configuration =>
-            configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["Authentication:Development:Enabled"] = "true",
-                    ["Authentication:Development:Users:0:Id"] = Alice.ToString(),
-                    ["Authentication:Development:Users:0:Workspaces:0:WorkspaceId"] = WorkspaceOne.ToString(),
-                    ["Authentication:Development:Users:0:Workspaces:0:Role"] = "Member",
-                    ["Authentication:Development:Users:1:Id"] = Vic.ToString(),
-                    ["Authentication:Development:Users:1:Workspaces:0:WorkspaceId"] = WorkspaceOne.ToString(),
-                    ["Authentication:Development:Users:1:Workspaces:0:Role"] = "Viewer",
-                    ["Authentication:Development:Users:2:Id"] = Bob.ToString(),
-                    ["Authentication:Development:Users:2:Workspaces:0:WorkspaceId"] = WorkspaceTwo.ToString(),
-                    ["Authentication:Development:Users:2:Workspaces:0:Role"] = "Member",
-                    ["RateLimiting:InvestigationCreation:PermitLimit"] =
-                        this.InvestigationCreationPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    ["RateLimiting:InvestigationCreation:WindowSeconds"] = "60",
-                }
-            ));
+        base.ConfigureWebHost(builder);
+    }
+
+    protected override Dictionary<string, string?> Settings()
+    {
+        Dictionary<string, string?> settings = base.Settings();
+        settings["Authentication:Development:Enabled"] = "true";
+        AddUser(settings, 0, Alice, WorkspaceOne, "Member");
+        AddUser(settings, 1, Vic, WorkspaceOne, "Viewer");
+        AddUser(settings, 2, Bob, WorkspaceTwo, "Member");
+        AddUser(settings, 3, Mia, WorkspaceOne, "Member");
+        settings["RateLimiting:InvestigationCreation:PermitLimit"] =
+            this.InvestigationCreationPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        settings["RateLimiting:InvestigationCreation:WindowSeconds"] = "60";
+
+        return settings;
+    }
+
+    private static void AddUser(Dictionary<string, string?> settings, int index, Guid userId, Guid workspaceId, string role)
+    {
+        string user = $"Authentication:Development:Users:{index}";
+        settings[$"{user}:Id"] = userId.ToString();
+        settings[$"{user}:Workspaces:0:WorkspaceId"] = workspaceId.ToString();
+        settings[$"{user}:Workspaces:0:Role"] = role;
     }
 }
 

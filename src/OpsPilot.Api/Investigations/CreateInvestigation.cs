@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using OpsPilot.Api.ApiResults;
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Api.RateLimiting;
@@ -9,6 +10,8 @@ namespace OpsPilot.Api.Investigations;
 
 internal sealed class CreateInvestigation : IEndpoint
 {
+    private const string IdempotencyKeyHeader = "Idempotency-Key";
+
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("workspaces/{workspaceId:guid}/investigations", HandleAsync)
@@ -21,12 +24,15 @@ internal sealed class CreateInvestigation : IEndpoint
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
     }
 
     private static async Task<IResult> HandleAsync(
         Guid workspaceId,
         Request request,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
+        HttpRequest httpRequest,
         CreateInvestigationHandler handler,
         CancellationToken cancellationToken
     )
@@ -37,32 +43,22 @@ internal sealed class CreateInvestigation : IEndpoint
                 request.Title,
                 request.Description,
                 request.TimeRange?.From,
-                request.TimeRange?.To
+                request.TimeRange?.To,
+                httpRequest.Headers[IdempotencyKeyHeader].Count switch
+                {
+                    0 => null,
+                    1 => idempotencyKey ?? string.Empty,
+                    _ => string.Empty,
+                }
             ),
             cancellationToken
         );
 
         return result switch
         {
-            InvestigationDetails details => Accepted(details),
+            InvestigationDetails details => AcceptedInvestigationResponse.Accepted(details),
             Error error => ApiResult.Problem(error),
         };
-    }
-
-    private static IResult Accepted(InvestigationDetails details)
-    {
-        string statusUrl = $"/api/v1/workspaces/{details.WorkspaceId}/investigations/{details.Id}";
-
-        return Results.Accepted(
-            statusUrl,
-            new AcceptedInvestigationResponse(
-                details.Id,
-                details.Title,
-                InvestigationStatusMapping.ToApi(details.Status),
-                details.CreatedAt,
-                statusUrl
-            )
-        );
     }
 
     internal sealed record Request(string? Title, string? Description, TimeRangeRequest? TimeRange);

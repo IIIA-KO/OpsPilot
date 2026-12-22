@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using OpsPilot.Domain.Investigations;
+using OpsPilot.Infrastructure.Jobs;
+using OpsPilot.Infrastructure.Persistence.Records;
+
+namespace OpsPilot.Infrastructure.Persistence;
+
+internal sealed class OpsPilotDbContext : DbContext
+{
+    public OpsPilotDbContext(DbContextOptions<OpsPilotDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Investigation> Investigations => this.Set<Investigation>();
+
+    public DbSet<WorkspaceRecord> Workspaces => this.Set<WorkspaceRecord>();
+
+    public DbSet<UserRecord> Users => this.Set<UserRecord>();
+
+    public DbSet<MembershipRecord> Memberships => this.Set<MembershipRecord>();
+
+    public DbSet<BackgroundJob> Jobs => this.Set<BackgroundJob>();
+
+    public DbSet<IdempotencyRecord> IdempotencyRecords => this.Set<IdempotencyRecord>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(OpsPilotDbContext).Assembly);
+    }
+}

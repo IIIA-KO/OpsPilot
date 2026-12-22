@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS restore
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY .editorconfig global.json Directory.Build.props Directory.Packages.props ./
 COPY src/OpsPilot.Domain/OpsPilot.Domain.csproj src/OpsPilot.Domain/
 COPY src/OpsPilot.Application/OpsPilot.Application.csproj src/OpsPilot.Application/
 COPY src/OpsPilot.Infrastructure/OpsPilot.Infrastructure.csproj src/OpsPilot.Infrastructure/

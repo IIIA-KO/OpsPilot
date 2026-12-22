@@ -14,6 +14,9 @@ public static class InvestigationErrors
             $"Description must be at most {Investigation.DescriptionMaxLength} characters."
         );
 
+    public static readonly Error InvalidText =
+        Error.Validation("Investigations.InvalidText", "Title and description must not contain NUL characters.");
+
     public static readonly Error TimeRangeRequired =
         Error.Validation("Investigations.TimeRangeRequired", "A time range with a start and an end is required.");
 
@@ -22,6 +25,15 @@ public static class InvestigationErrors
 
     public static readonly Error NotFound =
         Error.NotFound("Investigations.NotFound", "The investigation does not exist.");
+
+    public static readonly Error CannotBeCancelled =
+        Error.Conflict("Investigations.CannotBeCancelled", "The investigation can no longer be cancelled.");
+
+    public static readonly Error ProcessingFailed =
+        Error.Failure("Investigations.ProcessingFailed", "The investigation could not be processed.");
+
+    public static readonly Error ProcessingInterrupted =
+        Error.Failure("Investigations.ProcessingInterrupted", "Processing of the investigation was interrupted.");
 
     public static Error TimeRangeTooLong(TimeSpan maximum) =>
         Error.Validation(

@@ -23,13 +23,71 @@ x-healthcheck: &healthcheck
   retries: 3
   start_period: 10s
 
+# POSTGRES_PASSWORD has no default. Use a password without ";" or quotes (for example: openssl rand -hex 24).
+x-connection-string: &database
+  ConnectionStrings__DefaultConnection: >-
+    Host=postgres;Port=5432;Database=opspilot;Username=opspilot;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD};Maximum Pool Size=30
+
+x-wait-for-database: &wait-for-database
+  postgres:
+    condition: service_healthy
+  migrate:
+    condition: service_completed_successfully
+
 services:
+  postgres:
+    <<: *hardening
+    image: postgres:17.12
+    # Running as the image's postgres user needs no capability at all.
+    user: postgres
+    tmpfs: ["/tmp", "/var/run/postgresql"]
+    environment:
+      POSTGRES_DB: opspilot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - ./deploy/docker/postgres:/docker-entrypoint-initdb.d:ro
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during first initialisation the temporary server listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "opspilot", "-d", "opspilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 256
+
+  migrate:
+    <<: *hardening
+    image: opspilot-worker:dev
+    # Built by the worker service.
+    pull_policy: never
+    command: ["migrate"]
+    restart: "no"
+    environment: *database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 256
+
   api:
     <<: *hardening
     build:
       context: .
       dockerfile: deploy/docker/api.Dockerfile
     image: opspilot-api:dev
+    environment: *database
+    depends_on: *wait-for-database
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck: *healthcheck
@@ -46,6 +104,8 @@ services:
       context: .
       dockerfile: deploy/docker/worker.Dockerfile
     image: opspilot-worker:dev
+    environment: *database
+    depends_on: *wait-for-database
     expose:
       - "8080"
     healthcheck: *healthcheck
@@ -55,3 +115,6 @@ services:
           cpus: "1.0"
           memory: 512M
           pids: 256
+
+volumes:
+  postgres_data:

@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
-using OpsPilot.Infrastructure.Workspaces;
 
 namespace OpsPilot.Api.Authentication;
 
@@ -34,31 +32,9 @@ internal static class AuthenticationExtensions
 
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
-            builder.Services.AddSingleton<IWorkspaceMembershipReader>(services =>
-                CreateMembershipStore(services.GetRequiredService<IOptions<DevelopmentAuthenticationOptions>>().Value));
+            builder.Services.AddHostedService<DevelopmentDataSeedingService>();
 
             return builder;
         }
-    }
-
-    private static InMemoryWorkspaceMembershipStore CreateMembershipStore(DevelopmentAuthenticationOptions options)
-    {
-        var store = new InMemoryWorkspaceMembershipStore();
-
-        if (options.Enabled)
-        {
-            foreach (DevelopmentUser user in options.Users)
-            {
-                foreach (DevelopmentMembership membership in user.Workspaces)
-                {
-                    if (membership.Role is { } role)
-                    {
-                        store.Add(membership.WorkspaceId, user.Id, role);
-                    }
-                }
-            }
-        }
-
-        return store;
     }
 }

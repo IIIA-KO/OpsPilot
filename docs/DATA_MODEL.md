@@ -98,7 +98,7 @@ The MVP uses:
 | Primary key strategy | UUID |
 | Structured AI output | PostgreSQL JSONB |
 | Timestamps | UTC timestamps |
-| Concurrency | Optimistic concurrency where appropriate |
+| Concurrency | Optimistic concurrency through `xmin` as the row version, where concurrent writers exist (D-39) |
 
 PostgreSQL is the primary persistence store for application metadata and investigation data.
 
@@ -404,12 +404,16 @@ An investigation contains evidence, processing state, and one or more analysis r
 | IntegrationId | UUID | No | Integration used as the primary source |
 | Title | VARCHAR(200) | Yes | Investigation title |
 | Description | VARCHAR(2000) | No | User-provided context |
-| IncidentStartedAt | TIMESTAMPTZ | No | Approximate incident start |
-| IncidentEndedAt | TIMESTAMPTZ | No | Approximate incident end |
+| IncidentStartedAt | TIMESTAMPTZ | Yes | Incident range start |
+| IncidentEndedAt | TIMESTAMPTZ | Yes | Incident range end |
 | Status | VARCHAR(30) | Yes | Investigation lifecycle state |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 | UpdatedAt | TIMESTAMPTZ | Yes | Last modification timestamp |
+| StartedAt | TIMESTAMPTZ | No | When processing of the current run started |
 | CompletedAt | TIMESTAMPTZ | No | Completion timestamp |
+| CancellationRequestedAt | TIMESTAMPTZ | No | When cancellation was requested |
+| FailureCode | VARCHAR(100) | No | Safe failure code, set only while `Failed` |
+| FailureMessage | VARCHAR(500) | No | Safe, user-facing failure description |
 
 `IntegrationId` may be nullable because an investigation can eventually use multiple integrations.
 
@@ -462,7 +466,7 @@ For example:
 - Every investigation belongs to exactly one workspace.
 - The creating user must be a member of that workspace at the time of creation.
 - Integration references must belong to the same workspace.
-- Incident end time must not precede incident start time.
+- Incident end time must be after incident start time (D-61).
 - Investigation state transitions must be validated.
 - Deleting an integration must not delete its investigations.
 - Investigation deletion must follow the workspace retention policy.
@@ -701,15 +705,16 @@ RabbitMQ, Amazon SQS, and other external message brokers are out of scope for th
 | Field | Type | Required | Description |
 |---|---|---|---|
 | Id | UUID | Yes | Primary key |
-| WorkspaceId | UUID | No | Associated workspace |
+| WorkspaceId | UUID | Yes | Associated workspace |
+| InvestigationId | UUID | Yes | Investigation to process |
+| InitiatedByUserId | UUID | Yes | User the job runs for (D-37) |
 | JobType | VARCHAR(50) | Yes | Job type |
-| Payload | JSONB | Yes | Minimal job input |
 | Status | VARCHAR(30) | Yes | Processing status |
 | Attempts | INTEGER | Yes | Number of execution attempts |
 | MaxAttempts | INTEGER | Yes | Maximum allowed attempts |
 | AvailableAt | TIMESTAMPTZ | Yes | Earliest execution time |
 | LockedUntil | TIMESTAMPTZ | No | Lease expiration |
-| LockedBy | VARCHAR(150) | No | Worker instance identifier |
+| LockedBy | VARCHAR(150) | No | Lease token: worker instance plus a value unique to each claim |
 | HeartbeatAt | TIMESTAMPTZ | No | Last worker heartbeat |
 | LastErrorCode | VARCHAR(100) | No | Last failure code |
 | LastErrorMessage | VARCHAR(1000) | No | Sanitized failure description |
@@ -765,19 +770,11 @@ If the worker crashes, the lease eventually expires and another worker may claim
 - Mark permanently failed jobs as `Failed`.
 - Support explicit cancellation where practical.
 
-### Job Payload
+### Job Input
 
-Payloads should contain only the information required to execute the job.
+A job has no free-form payload. Its input is typed columns, so the database itself guarantees that the investigation exists and belongs to the job's workspace (composite foreign key). A job type that needs more input adds a column.
 
-Example:
-
-```json
-{
-  "investigationId": "00000000-0000-0000-0000-000000000001"
-}
-```
-
-Do not store credentials or large telemetry payloads in job records.
+Do not store credentials or telemetry in job records.
 
 ### Rules
 
@@ -786,9 +783,8 @@ Do not store credentials or large telemetry payloads in job records.
 - A completed or failed job must not retain an active lease.
 - Expired processing jobs must become eligible for recovery.
 - Job execution must be idempotent where possible.
-- Workspace authorization must be checked before accessing workspace-owned resources.
-
-The Worker must not assume that a job payload is trustworthy merely because it was created by the API.
+- An investigation has at most one pending or processing job.
+- The initiating user's access must be rechecked every time the job is claimed; without access the job and its investigation are cancelled (D-37).
 
 ---
 
@@ -806,26 +802,22 @@ This is especially useful for investigation creation and other operations that e
 | WorkspaceId | UUID | Yes | Associated workspace |
 | IdempotencyKey | VARCHAR(255) | Yes | Client-provided key |
 | RequestHash | VARCHAR(128) | Yes | Hash of the normalized request |
-| ResponseStatusCode | INTEGER | No | Original HTTP status code |
-| ResponseBody | JSONB | No | Original response representation |
+| UserId | UUID | Yes | User who sent the key |
+| OperationName | VARCHAR(150) | Yes | Operation the key applies to |
+| ResourceId | UUID | Yes | Resource the original request created |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 | ExpiresAt | TIMESTAMPTZ | Yes | Expiration timestamp |
 
 ### Rules
 
-- Idempotency keys must be unique within a workspace and operation scope.
-- The same key with the same request hash must return the original result.
+- Idempotency keys must be unique within a workspace, user and operation (D-31).
+- The same key with the same request hash must return the originally created resource.
 - The same key with a different request hash must return a conflict.
 - Expired records may be cleaned up periodically.
-- Sensitive information must not be stored in response bodies.
+- Records expire after 24 hours.
+- Only the ID of the created resource is stored, never the response body.
 
-The uniqueness scope should include the operation or endpoint identity.
-
-A practical unique key is:
-
-`(WorkspaceId, OperationName, IdempotencyKey)`
-
-Add `OperationName` as a required field in the physical schema.
+Unique key: `(WorkspaceId, UserId, OperationName, IdempotencyKey)`
 
 ---
 
@@ -1107,12 +1099,16 @@ CREATE TABLE investigations (
     integration_id UUID,
     title VARCHAR(200) NOT NULL,
     description VARCHAR(2000),
-    incident_started_at TIMESTAMPTZ,
-    incident_ended_at TIMESTAMPTZ,
+    incident_started_at TIMESTAMPTZ NOT NULL,
+    incident_ended_at TIMESTAMPTZ NOT NULL,
     status VARCHAR(30) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
+    started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
+    cancellation_requested_at TIMESTAMPTZ,
+    failure_code VARCHAR(100),
+    failure_message VARCHAR(500),
 
     CONSTRAINT ck_investigation_status
         CHECK (
@@ -1129,9 +1125,7 @@ CREATE TABLE investigations (
 
     CONSTRAINT ck_investigation_time_range
         CHECK (
-            incident_ended_at IS NULL
-            OR incident_started_at IS NULL
-            OR incident_ended_at >= incident_started_at
+            incident_ended_at > incident_started_at
         ),
 
     CONSTRAINT uq_investigation_workspace_id
@@ -1235,9 +1229,10 @@ CREATE TABLE investigation_results (
 ```sql
 CREATE TABLE background_jobs (
     id UUID PRIMARY KEY,
-    workspace_id UUID REFERENCES workspaces(id),
+    workspace_id UUID NOT NULL,
+    investigation_id UUID NOT NULL,
+    initiated_by_user_id UUID NOT NULL REFERENCES users(id),
     job_type VARCHAR(50) NOT NULL,
-    payload JSONB NOT NULL,
     status VARCHAR(30) NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     max_attempts INTEGER NOT NULL DEFAULT 3,
@@ -1276,7 +1271,11 @@ CREATE TABLE background_jobs (
                 locked_by IS NOT NULL
                 AND locked_until IS NOT NULL
             )
-        )
+        ),
+
+    CONSTRAINT fk_background_job_investigation
+        FOREIGN KEY (workspace_id, investigation_id)
+        REFERENCES investigations(workspace_id, id)
 );
 ```
 
@@ -1286,16 +1285,16 @@ CREATE TABLE background_jobs (
 CREATE TABLE idempotency_records (
     id UUID PRIMARY KEY,
     workspace_id UUID NOT NULL REFERENCES workspaces(id),
+    user_id UUID NOT NULL REFERENCES users(id),
     operation_name VARCHAR(150) NOT NULL,
     idempotency_key VARCHAR(255) NOT NULL,
     request_hash VARCHAR(128) NOT NULL,
-    response_status_code INTEGER,
-    response_body JSONB,
+    resource_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT uq_idempotency_scope
-        UNIQUE (workspace_id, operation_name, idempotency_key),
+        UNIQUE (workspace_id, user_id, operation_name, idempotency_key),
 
     CONSTRAINT ck_idempotency_expiration
         CHECK (expires_at > created_at)
@@ -1307,8 +1306,8 @@ CREATE TABLE idempotency_records (
 ```sql
 CREATE TABLE audit_events (
     id UUID PRIMARY KEY,
-    workspace_id UUID REFERENCES workspaces(id),
-    actor_user_id UUID REFERENCES users(id),
+    workspace_id UUID,
+    actor_user_id UUID,
     actor_type VARCHAR(30) NOT NULL,
     action VARCHAR(100) NOT NULL,
     resource_type VARCHAR(100),
@@ -1345,12 +1344,12 @@ Recommended initial indexes:
 | integrations | Unique workspace_id + name | Integration lookup |
 | investigations | workspace_id + created_at DESC | Workspace investigation list |
 | investigations | workspace_id + status | Status filtering |
-| investigations | workspace_id + created_by_user_id | User investigation lookup |
+| investigations | created_by_user_id | Foreign key to users |
 | evidence | investigation_id + collected_at | Evidence retrieval |
 | investigation_results | investigation_id + version | Result history |
 | background_jobs | status + available_at | Job polling |
 | background_jobs | locked_until | Expired lease recovery |
-| idempotency_records | Unique workspace + operation + key | Duplicate request prevention |
+| idempotency_records | Unique workspace + user + operation + key | Duplicate request prevention |
 | idempotency_records | expires_at | Cleanup |
 | audit_events | workspace_id + created_at DESC | Audit history |
 
@@ -1364,7 +1363,15 @@ CREATE INDEX ix_background_jobs_pending
     WHERE status = 'Pending';
 ```
 
-A separate index may be useful for expired processing jobs:
+One active job per investigation:
+
+```sql
+CREATE UNIQUE INDEX ux_background_jobs_active_investigation
+    ON background_jobs (investigation_id)
+    WHERE status IN ('Pending', 'Processing');
+```
+
+Expired processing jobs:
 
 ```sql
 CREATE INDEX ix_background_jobs_expired_leases
@@ -1592,7 +1599,7 @@ Use a controlled deletion workflow.
 
 ### 12.3 Integrations
 
-Deleting an integration should:
+An integration that investigations refer to is disabled, not removed as a row (D-38). Deleting an integration should:
 
 - Remove or invalidate its credentials.
 - Prevent future queries through that integration.
@@ -1622,7 +1629,7 @@ Cleanup must not remove records before their expiration time.
 
 Audit events should follow a configurable retention period.
 
-They should not be automatically deleted whenever a related workspace or user is removed.
+They should not be automatically deleted whenever a related workspace or user is removed, so `audit_events` has no foreign keys to those tables (D-38).
 
 ---
 

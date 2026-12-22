@@ -425,7 +425,16 @@ Example:
 
 ```json
 {
-  "status": "Healthy"
+  "status": "Healthy",
+  "totalDuration": "00:00:00.0021000",
+  "entries": {
+    "self": {
+      "data": {},
+      "duration": "00:00:00.0020000",
+      "status": "Healthy",
+      "tags": ["live"]
+    }
+  }
 }
 ```
 
@@ -445,15 +454,26 @@ Example:
 
 ```json
 {
-  "status": "Healthy"
+  "status": "Healthy",
+  "totalDuration": "00:00:00.0021000",
+  "entries": {
+    "database": {
+      "data": {},
+      "duration": "00:00:00.0020000",
+      "status": "Healthy",
+      "tags": ["ready"]
+    }
+  }
 }
 ```
 
-Do not expose sensitive dependency information in public health responses.
+The response also lists `self`. An unhealthy result is 503 with the same shape.
+
+Health responses contain only check names, statuses, durations and tags. Descriptions, exception messages and data are removed. Check names stay generic (`database`), never a host or a product.
 
 ### 9.3 Dependency diagnostics
 
-Detailed dependency diagnostics, if implemented, must require administrative authorization or remain restricted to internal infrastructure monitoring.
+Anything more detailed than §9.2, if implemented, must require administrative authorization or remain restricted to internal infrastructure monitoring.
 
 The public hosted demo must not expose internal infrastructure topology.
 
@@ -914,6 +934,8 @@ The investigation is accepted for asynchronous processing.
 
 A successful response does not imply that telemetry has already been collected.
 
+The optional `Idempotency-Key` header makes the request safe to repeat (section 20).
+
 ### 13.3 Get investigation
 
 ```http
@@ -950,7 +972,16 @@ Response: `200 OK`
 
 The `failure` property is populated when the investigation fails. It is added with the Worker in Phase 2, the first phase in which an investigation can fail; adding it is backward-compatible (§22).
 
-It must contain a safe, user-facing error representation rather than an internal exception.
+It must contain a safe, user-facing error representation rather than an internal exception:
+
+```json
+"failure": {
+  "code": "Investigations.ProcessingFailed",
+  "message": "The investigation could not be processed."
+}
+```
+
+`failure` is `null` in every other status. `cancellationRequested` is `true` once cancellation was requested, including after the status becomes `cancelled`.
 
 ### 13.4 Cancel investigation
 
@@ -967,16 +998,32 @@ Response: `202 Accepted`
 ```json
 {
   "id": "investigation-123",
-  "status": "pending",
+  "status": "running",
   "cancellationRequested": true
 }
 ```
 
 The actual status may remain `running` until cancellation has been processed.
 
-If cancellation is not supported in the current state, return `409 Conflict`.
+A member can cancel only an investigation they created (AUTHENTICATION_DESIGN §11.2); otherwise the answer is `403` with `Workspaces.AccessDenied`. An investigation that no Worker has started is cancelled at once, and the response says `cancelled`.
+
+If the investigation has already completed, failed or been cancelled, return `409 Conflict` with `Investigations.CannotBeCancelled`. Repeating the request while cancellation is pending succeeds.
 
 Cancellation must be propagated to background processing.
+
+### 13.4.1 Retry investigation
+
+```http
+POST /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/retry
+```
+
+Authentication: Required.
+
+Authorization: Permission to create investigations required. The retry runs on behalf of the user who requested it.
+
+Response: `202 Accepted` with the same body as creating an investigation.
+
+Only a failed investigation can be retried; any other status returns `409 Conflict` with `Investigations.InvalidStateTransition`. Of two simultaneous retries, one succeeds and the other gets `409`. The endpoint shares the rate limit of investigation creation.
 
 ### 13.5 Delete investigation
 
@@ -1322,10 +1369,14 @@ If the same idempotency key is submitted again with the same request, the server
 
 Rules:
 
-- Keys must be scoped to the authenticated user and operation.
-- Key expiration must be documented.
-- Reusing a key with a different request payload must return a conflict.
+- Keys are scoped to the workspace, the authenticated user and the operation (D-31).
+- Keys have 1 to 255 printable ASCII characters and expire after 24 hours.
+- A repeated request is authorized again, then returns the original investigation with its current status.
+- An invalid or repeated header returns `400 Bad Request` with `Idempotency.InvalidKey`.
+- Reusing a key with a different request payload must return `409 Conflict` with `Idempotency.KeyReused`.
 - Idempotency records must be persisted atomically with the operation.
+
+If other requests keep changing the same resource at the same moment, create, cancel and retry return `409 Conflict` with `General.ConcurrentUpdate`; the client can try again.
 
 Idempotency should be implemented for operations where duplicate execution would create meaningful side effects.
 
@@ -1499,7 +1550,6 @@ The following decisions should be finalized during implementation:
 - Whether investigation deletion is supported in the MVP.
 - Exact pagination defaults and limits.
 - Whether API clients require ETags or optimistic concurrency tokens.
-- Exact idempotency retention period.
 - Whether public API access will ever be supported.
 
 These decisions should be recorded in Architecture Decision Records when they materially affect the architecture.

@@ -1,0 +1,55 @@
+using Microsoft.Extensions.Options;
+using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Investigations.ProcessInvestigation;
+using OpsPilot.Application.Jobs;
+using OpsPilot.Hosting.Logging;
+using OpsPilot.Infrastructure;
+using OpsPilot.Worker.Jobs;
+
+namespace OpsPilot.Worker.Extensions;
+
+internal static class WorkerExtensions
+{
+    extension(WebApplicationBuilder builder)
+    {
+        public WebApplicationBuilder ConfigureWorker()
+        {
+            builder.ConfigureLogging();
+            builder.AddDefaultHealthChecks();
+            builder.AddJobProcessing();
+
+            return builder;
+        }
+
+        private void AddJobProcessing()
+        {
+            builder.Services.AddPersistence();
+
+            builder.Services
+                .AddOptions<JobOptions>()
+                .BindConfiguration(JobOptions.SectionName)
+                .Validate(
+                    options => options.IsValid,
+                    $"{JobOptions.SectionName} needs positive limits, times of at most one day, a LeaseDurationSeconds longer than HeartbeatIntervalSeconds and a MaximumRetryDelaySeconds of at least InitialRetryDelaySeconds."
+                )
+                .ValidateOnStart();
+            builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<JobOptions>>().Value);
+
+            WorkerTimings timings = new();
+            builder.Services.AddSingleton(timings);
+            builder.Services.Configure<HostOptions>(options =>
+            {
+                options.ShutdownTimeout = timings.ShutdownTimeout;
+                // Otherwise the web server drains first, and job processing hears the stop signal late.
+                options.ServicesStopConcurrently = true;
+            });
+
+            builder.Services.AddScoped<IInvestigationSteps, EmptyInvestigationSteps>();
+            builder.Services.AddScoped<ProcessInvestigationHandler>();
+            builder.Services.AddSingleton<JobRunner>();
+
+            builder.Services.AddHostedService<MaintenanceService>();
+            builder.Services.AddHostedService<JobProcessingService>();
+        }
+    }
+}

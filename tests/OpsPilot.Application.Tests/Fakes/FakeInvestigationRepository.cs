@@ -10,10 +10,9 @@ internal sealed class FakeInvestigationRepository : IInvestigationRepository
 
     public InvestigationListFilter? LastFilter { get; private set; }
 
-    public Task AddAsync(Investigation investigation, CancellationToken cancellationToken)
+    public void Add(Investigation investigation)
     {
         this.Saved.Add(investigation);
-        return Task.CompletedTask;
     }
 
     public Task<Investigation?> GetAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken)

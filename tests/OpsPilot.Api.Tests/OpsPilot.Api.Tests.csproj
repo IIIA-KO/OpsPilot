@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpsPilot.Api\OpsPilot.Api.csproj" />
+    <ProjectReference Include="..\OpsPilot.Testing\OpsPilot.Testing.csproj" />
   </ItemGroup>
 
 </Project>

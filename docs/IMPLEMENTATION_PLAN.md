@@ -289,28 +289,28 @@ Long-running investigations must never depend on an HTTP request remaining open.
 
 ### 2.1. PostgreSQL
 
-- [ ] Add the PostgreSQL service to Docker Compose (not part of the Phase 0 stack; `OPEN_DECISIONS.md` D-04).
-- [ ] Configure Entity Framework Core.
-- [ ] Implement database context.
-- [ ] Implement investigation persistence.
-- [ ] Add database migrations.
-- [ ] Configure database transactions.
-- [ ] Configure UTC timestamp handling.
-- [ ] Add database indexes where justified.
+- [x] Add the PostgreSQL service to Docker Compose (not part of the Phase 0 stack; `OPEN_DECISIONS.md` D-04).
+- [x] Configure Entity Framework Core.
+- [x] Implement database context.
+- [x] Implement investigation persistence.
+- [x] Add database migrations.
+- [x] Configure database transactions.
+- [x] Configure UTC timestamp handling.
+- [x] Add database indexes where justified.
 
 ### 2.2. Background Job Queue
 
 Implement a PostgreSQL-backed job queue.
 
-- [ ] Define the background job model.
-- [ ] Implement job creation.
-- [ ] Implement atomic job claiming.
-- [ ] Implement worker leases.
-- [ ] Implement lease expiration.
-- [ ] Implement retry metadata.
-- [ ] Implement cancellation checks.
-- [ ] Implement job completion.
-- [ ] Implement job failure handling.
+- [x] Define the background job model.
+- [x] Implement job creation.
+- [x] Implement atomic job claiming.
+- [x] Implement worker leases.
+- [x] Implement lease expiration.
+- [x] Implement retry metadata.
+- [x] Implement cancellation checks.
+- [x] Implement job completion.
+- [x] Implement job failure handling.
 
 Use PostgreSQL transactions and row-level locking to prevent multiple workers from claiming the same active job.
 
@@ -318,43 +318,30 @@ Do not use an in-memory queue for production investigation execution.
 
 ### 2.3. Worker
 
-- [ ] Implement Worker hosted service.
-- [ ] Implement job polling.
-- [ ] Implement investigation job handler.
-- [ ] Implement cancellation handling.
-- [ ] Implement bounded concurrency.
-- [ ] Implement retry classification.
-- [ ] Implement graceful shutdown.
-- [ ] Persist execution status.
+- [x] Implement Worker hosted service.
+- [x] Implement job polling.
+- [x] Implement investigation job handler.
+- [x] Implement cancellation handling.
+- [x] Implement bounded concurrency.
+- [x] Implement retry classification.
+- [x] Implement graceful shutdown.
+- [x] Persist execution status.
 
 ### 2.4. Investigation Lifecycle
 
-Implement the following state transitions:
+- [x] Implement the seven domain states and transitions of `DATA_MODEL.md` §5.5 (D-26). There is no separate "partially completed" status: partial results are recorded on the result itself (Phases 4 and 5).
 
-```text
-Pending
-   |
-   v
-Running
-   |
-   +----> Completed
-   |
-   +----> PartiallyCompleted
-   |
-   +----> Failed
-   |
-   +----> Cancelled
-```
+Until Phases 4 and 5 the evidence and analysis steps are empty, so a `Completed` investigation has passed through the pipeline without findings.
 
 The application must enforce valid transitions.
 
 ### 2.5. API Integration
 
-- [ ] Creating an investigation schedules a job.
-- [ ] API returns immediately after scheduling.
-- [ ] Investigation status reflects Worker progress.
-- [ ] Add cancellation endpoint.
-- [ ] Add retry endpoint only after retry semantics are implemented.
+- [x] Creating an investigation schedules a job.
+- [x] API returns immediately after scheduling.
+- [x] Investigation status reflects Worker progress.
+- [x] Add cancellation endpoint.
+- [x] Add retry endpoint only after retry semantics are implemented.
 
 ## Expected Deliverables
 
@@ -365,14 +352,14 @@ The application must enforce valid transitions.
 
 ## Acceptance Criteria
 
-- [ ] API and Worker can run independently.
-- [ ] Jobs survive API and Worker restarts.
-- [ ] Multiple workers cannot process the same active job simultaneously.
-- [ ] Expired leases allow safe job recovery.
-- [ ] Cancellation is persisted.
-- [ ] Retries are bounded.
-- [ ] Failed jobs expose useful diagnostic information.
-- [ ] Investigation status is persisted correctly.
+- [x] API and Worker can run independently.
+- [x] Jobs survive API and Worker restarts.
+- [x] Multiple workers cannot process the same active job simultaneously.
+- [x] Expired leases allow safe job recovery.
+- [x] Cancellation is persisted.
+- [x] Retries are bounded.
+- [x] Failed jobs expose useful diagnostic information.
+- [x] Investigation status is persisted correctly.
 
 ## Tests
 

@@ -275,7 +275,7 @@ The exact arrangement can be simplified during implementation.
 
 ### 5.3 Example Compose Architecture
 
-The following example illustrates the intended service relationships. It is not a complete production configuration.
+The following example illustrates the intended service relationships. It is not a complete production configuration. The working file is `docker-compose.yml`; it also hardens the containers and contains only the services that exist so far (API, Worker, PostgreSQL and `migrate`).
 
 Decided 2026-12-20 (`OPEN_DECISIONS.md` D-52): observability services publish no host ports by default, and every image is pinned to an exact version tag (never `latest` or a bare name). To open Grafana or Prometheus locally, use a `compose.override.yaml` that binds them to `127.0.0.1` only.
 
@@ -295,6 +295,21 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # One-shot: applies the migrations and exits. API and Worker never migrate at startup.
+  migrate:
+    image: opspilot-worker:dev
+    command: ["migrate"]
+    restart: "no"
+    environment:
+      ConnectionStrings__DefaultConnection: >
+        Host=postgres;Port=5432;Database=opspilot;
+        Username=opspilot;Password=${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   worker:
     build:
@@ -308,14 +323,18 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   postgres:
-    image: postgres:17
+    image: postgres:17.12
     environment:
       POSTGRES_DB: opspilot
-      POSTGRES_USER: opspilot
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
+      # Creates the opspilot role: owner of the database, not a superuser (SECURITY 13.1).
+      - ./deploy/docker/postgres:/docker-entrypoint-initdb.d:ro
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U opspilot -d opspilot"]
@@ -346,7 +365,7 @@ Important implementation notes:
 
 - Pin container image versions or digests before release.
 - Do not use default credentials in real deployments.
-- Do not expose PostgreSQL or observability services publicly.
+- Do not expose PostgreSQL or observability services publicly. `docker-compose.dev.yml` publishes PostgreSQL on `127.0.0.1` for local development only.
 - Add a synthetic telemetry generator as a separate development service.
 - Configure persistent storage for services that require it.
 - Use dedicated configuration files for development and production.
