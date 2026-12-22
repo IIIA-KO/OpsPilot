@@ -68,6 +68,7 @@ Do not mark a phase complete merely because the code compiles.
 | 0 | Project Foundation | Must | Repository and development environment |
 | 1 | Core Backend | Must | Working investigation API |
 | 2 | Persistence and Background Processing | Must | Durable asynchronous execution |
+| 2.5 | Authentication | Must | Real sign-in replaces development authentication |
 | 3 | Observability Integrations | Must | Prometheus and Loki connectivity |
 | 4 | Evidence Collection | Must | Normalized investigation evidence |
 | 5 | AI Investigation | Must | Structured evidence-based analysis |
@@ -203,38 +204,38 @@ At the end of this phase, a user should be able to create, retrieve, and list in
 
 ### 1.1. Domain Model
 
-- [ ] Implement `Investigation`.
-- [ ] Implement `InvestigationStatus`.
-- [ ] Implement investigation time range value object.
-- [ ] Implement investigation state transitions.
-- [ ] Implement domain validation.
-- [ ] Define domain error types.
+- [x] Implement `Investigation`.
+- [x] Implement `InvestigationStatus`.
+- [x] Implement investigation time range value object.
+- [x] Implement investigation state transitions.
+- [x] Implement domain validation.
+- [x] Define domain error types.
 
 ### 1.2. Application Layer
 
-- [ ] Implement `CreateInvestigation`.
-- [ ] Implement `GetInvestigation`.
-- [ ] Implement `ListInvestigations`.
-- [ ] Implement request validation.
-- [ ] Define application interfaces.
-- [ ] Implement application-level error handling.
+- [x] Implement `CreateInvestigation`.
+- [x] Implement `GetInvestigation`.
+- [x] Implement `ListInvestigations`.
+- [x] Implement request validation.
+- [x] Define application interfaces.
+- [x] Implement application-level error handling.
 
 ### 1.3. API
 
-- [ ] Implement investigation creation endpoint.
-- [ ] Implement investigation details endpoint.
-- [ ] Implement investigation listing endpoint.
-- [ ] Implement consistent HTTP error responses.
-- [ ] Add OpenAPI documentation.
-- [ ] Add the shared `SensitiveDataRedactor` (tokens, auth headers, passwords, connection strings, keys) and apply it to all Serilog output (D-20).
+- [x] Implement investigation creation endpoint.
+- [x] Implement investigation details endpoint.
+- [x] Implement investigation listing endpoint.
+- [x] Implement consistent HTTP error responses.
+- [x] Add OpenAPI documentation.
+- [x] Add the shared `SensitiveDataRedactor` (tokens, auth headers, passwords, connection strings, keys) and apply it to all Serilog output (D-20).
 
 ### 1.4. Initial Authentication Boundary
 
-- [ ] Define the authentication integration boundary.
-- [ ] Define the current user abstraction.
-- [ ] Define workspace ownership checks.
-- [ ] Enforce the workspace ownership check on every endpoint added from this phase on, with a cross-workspace access test per endpoint (D-18).
-- [ ] Prevent unauthenticated access to private investigation endpoints.
+- [x] Define the authentication integration boundary.
+- [x] Define the current user abstraction.
+- [x] Define workspace ownership checks.
+- [x] Enforce the workspace ownership check on every endpoint added from this phase on, with a cross-workspace access test per endpoint (D-18).
+- [x] Prevent unauthenticated access to private investigation endpoints.
 
 For the initial local development environment, a clearly isolated development authentication mechanism may be used.
 
@@ -250,14 +251,14 @@ It must not be enabled in the public deployment.
 
 ## Acceptance Criteria
 
-- [ ] An investigation can be created through the API.
-- [ ] An investigation can be retrieved by ID.
-- [ ] Investigations can be listed.
-- [ ] Invalid time ranges are rejected.
-- [ ] Invalid state transitions are rejected.
-- [ ] API responses do not expose internal domain objects.
-- [ ] Authorization boundaries are defined and tested.
-- [ ] API errors follow a consistent format.
+- [x] An investigation can be created through the API.
+- [x] An investigation can be retrieved by ID.
+- [x] Investigations can be listed.
+- [x] Invalid time ranges are rejected.
+- [x] Invalid state transitions are rejected.
+- [x] API responses do not expose internal domain objects.
+- [x] Authorization boundaries are defined and tested.
+- [x] API errors follow a consistent format.
 
 ## Tests
 
@@ -384,6 +385,53 @@ The application must enforce valid transitions.
 - Investigation state transition tests.
 
 Use Testcontainers for PostgreSQL integration tests where practical.
+
+---
+
+# 5.5. Phase 2.5 — Authentication
+
+## Goal
+
+Replace development authentication with real sign-in, using ASP.NET Core Identity and cookies (D-40).
+
+It follows Phase 2 because accounts and memberships need PostgreSQL. The design is `AUTHENTICATION_DESIGN.md`.
+
+## Entry Gate
+
+Decide D-32 (auth endpoints), D-34 (role matrix) and D-36 (antiforgery token and cookie name) before writing code.
+
+## Tasks
+
+- [ ] Store users with ASP.NET Core Identity in PostgreSQL (D-33).
+- [ ] Add login, logout, current-user and password-change endpoints.
+- [ ] Add registration, controlled by deployment configuration.
+- [ ] Use secure, HTTP-only cookies with a configurable expiration.
+- [ ] Persist the Data Protection key ring outside the container (D-25).
+- [ ] Require antiforgery tokens on state-changing requests.
+- [ ] Rate-limit the authentication endpoints.
+- [ ] Read workspace memberships and roles from PostgreSQL.
+- [ ] Provide a way to create the first account and workspace.
+- [ ] Decide whether development authentication is removed or kept for local use.
+
+## Acceptance Criteria
+
+- [ ] A user can sign in, call the investigation endpoints and sign out.
+- [ ] The API is usable in Production, where development authentication cannot run.
+- [ ] A removed member loses access on the next request.
+- [ ] State-changing requests without a valid antiforgery token are rejected.
+- [ ] Login failures do not reveal whether an account exists.
+- [ ] Passwords and cookies never appear in logs or responses.
+
+## Tests
+
+- Sign-in, sign-out and session expiration tests.
+- Antiforgery and rate-limit tests.
+- The existing 401, 403 and 404 tests pass with cookie authentication.
+
+## Out of Scope
+
+- Social login, SSO, multi-factor authentication and passkeys (`AUTHENTICATION_DESIGN.md` §3.2).
+- Login pages (Phase 6).
 
 ---
 
@@ -1013,7 +1061,7 @@ Production deployment must require the appropriate approval mechanism.
 
 Review the complete system and address security, reliability, and operational weaknesses before presenting the MVP as a finished product.
 
-Controls are built in the phase that introduces each risk (D-18): workspace checks from Phase 1, SSRF validation and credential encryption in Phase 3, final authentication before the Phase 8 deploy. In this phase the tasks below that name those controls mean verify, test and harden what already exists, not build it for the first time.
+Controls are built in the phase that introduces each risk (D-18): workspace checks from Phase 1, SSRF validation and credential encryption in Phase 3, authentication in Phase 2.5. In this phase the tasks below that name those controls mean verify, test and harden what already exists, not build it for the first time.
 
 ## Tasks
 
@@ -1288,6 +1336,7 @@ A running backend that can persist investigations and schedule background jobs.
 Includes:
 
 - Remaining Phase 2.
+- Phase 2.5.
 - Phase 3.
 - Phase 4.
 
@@ -1349,17 +1398,18 @@ Recommended order:
 2. Create an investigation through the API.
 3. Persist the investigation in PostgreSQL.
 4. Execute a background job.
-5. Connect to a local Prometheus instance.
-6. Retrieve metrics for an investigation.
-7. Connect to a local Loki instance.
-8. Retrieve relevant logs.
-9. Build a normalized evidence context.
-10. Send the context to an AI provider.
-11. Validate and persist the AI response.
-12. Display the result in a minimal frontend.
-13. Generate a reproducible synthetic incident.
-14. Deploy the working workflow to AWS.
-15. Harden and document the self-hosted deployment.
+5. Sign in with a real account.
+6. Connect to a local Prometheus instance.
+7. Retrieve metrics for an investigation.
+8. Connect to a local Loki instance.
+9. Retrieve relevant logs.
+10. Build a normalized evidence context.
+11. Send the context to an AI provider.
+12. Validate and persist the AI response.
+13. Display the result in a minimal frontend.
+14. Generate a reproducible synthetic incident.
+15. Deploy the working workflow to AWS.
+16. Harden and document the self-hosted deployment.
 
 At every stage, maintain a working application.
 

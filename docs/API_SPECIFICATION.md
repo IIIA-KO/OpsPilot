@@ -296,7 +296,19 @@ Supported statuses:
 | Failed | Processing failed |
 | Cancelled | Processing was cancelled |
 
-Status transitions must follow the domain rules defined in `ARCHITECTURE.md`.
+The domain uses the seven states in `DATA_MODEL.md` §5.5; the API exposes them through this mapping (D-26):
+
+| Domain status | API status |
+|---|---|
+| Draft, Queued | `pending` |
+| CollectingEvidence, Analyzing | `running` |
+| Completed | `completed` |
+| Failed | `failed` |
+| Cancelled | `cancelled` |
+
+Status values are lowercase in responses and in the `status` filter. Filtering by `running` matches both running domain states.
+
+Status transitions follow `DATA_MODEL.md` §5.5.
 
 ### 7.5 Evidence types
 
@@ -369,6 +381,8 @@ The `traceId` property should help correlate API failures with application logs.
 | 504 | Upstream timeout |
 
 Use `404` consistently for resources that do not exist or are intentionally concealed because the user lacks access, according to the authorization policy.
+
+A workspace the caller is not a member of returns `404` with code `Workspaces.NotFound`, exactly as a workspace that does not exist. A member who lacks the permission for an operation gets `403` with code `Workspaces.AccessDenied` (D-35).
 
 Do not expose resource existence through inconsistent authorization responses.
 
@@ -870,8 +884,8 @@ Properties:
 | title | Yes | Human-readable investigation title |
 | description | No | Additional context |
 | timeRange | Yes | Investigation time range |
-| integrationIds | Yes | Selected integrations |
-| context | No | Optional service and environment metadata |
+| integrationIds | Yes, from Phase 3 | Selected integrations (D-28; ignored before integrations exist in Phase 3) |
+| context | No | Optional service and environment metadata (D-60; ignored until decided) |
 
 Validation rules:
 
@@ -934,7 +948,7 @@ Response: `200 OK`
 }
 ```
 
-The `failure` property is populated when the investigation fails.
+The `failure` property is populated when the investigation fails. It is added with the Worker in Phase 2, the first phase in which an investigation can fail; adding it is backward-compatible (§22).
 
 It must contain a safe, user-facing error representation rather than an internal exception.
 

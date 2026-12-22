@@ -57,17 +57,19 @@ The project owner's fixed decisions win. The weaker wording should be corrected 
 
 | ID | Conflict | Recommendation |
 |---|---|---|
-| D-26 | Investigation status: DM §5.5 `Draft/Queued/CollectingEvidence/Analyzing/...`; API §7.4/§13.1 `Pending/Running/Completed/Failed/Cancelled`; FE §12.3 mixes both. PLAN §2.4 misses Pending→Cancelled and the Failed→Pending retry (FR-009). DEV §7.1 has a separate "Start" use case; SPEC §5.2 and ARCH §8.1 schedule on create. | DATA_MODEL owns domain states; API exposes a documented mapping; align FE. Decide in Phase 1. |
+| D-26 | **Decided 2026-12-21:** DM §5.5 owns the seven domain states; creating an investigation schedules it (lands in `Queued`, no separate Start use case); the API exposes five public values through one mapping (Draft/Queued → `pending`, CollectingEvidence/Analyzing → `running`). Transitions follow DM §5.5, including Draft/Queued → Cancelled and the explicit Failed → Queued retry. API §7.4 updated; ADR 0013. | — |
 | D-27 | Integration shape and status differ (API §7.3/§12.2 vs DM §8.4). API §12 lists "AI provider" as an integration; the DM CHECK allows only Prometheus/Loki. FE wants disable and last-validation time with no API support. | Phase 3. |
-| D-28 | API sends `integrationIds[]` (§13.2); DM has a single nullable `IntegrationId` (§5.5). | Phase 1. |
+| D-28 | **Decided 2026-12-21:** the API keeps `integrationIds[]`; DM gets a many-to-many association (as DM §5.5 already prescribes for several integrations). Both arrive in Phase 3 with integrations; Phase 1 create has no integration field. API §13.2 updated. | — |
+| D-60 | API §13.2 accepts an optional `context` object (`serviceName`, `environment`) that DM §5.5 has no column for. Phase 1 ignores it. | Decide with Phase 4, where it would scope evidence queries. |
+| D-61 | Investigation fields: DM §5.5 has optional `IncidentStartedAt`/`IncidentEndedAt`, no `StartedAt`, and allows end = start; API §13 requires `timeRange` with start strictly before end and returns `startedAt`. Phase 1 code follows the API (required range, strict order, `StartedAt`). | Decide before the Phase 2 schema names columns and nullability. |
 | D-29 | Evidence types and fields differ (API §7.5/§14.1 vs DM). | Phase 4. |
 | D-30 | **Decided 2026-12-20:** results with invalid evidence references are rejected, never stored as completed (API §15.3 updated). Result shape and `/result` version: Phase 5. | — |
-| D-31 | Idempotency scope: per user and operation (API §20) vs `(WorkspaceId, OperationName, Key)` with no user column (DM §5.9). | Phase 1/2. |
-| D-32 | Current-user endpoint `/me` (API §10.1) vs `/auth/me` (AUTH §9.2, FE §8.2); login/logout/register/change-password missing from API_SPECIFICATION. | With authentication. |
+| D-31 | Idempotency scope: per user and operation (API §20) vs `(WorkspaceId, OperationName, Key)` with no user column (DM §5.9). | Phase 2 (idempotency records must be persisted atomically with the operation; Phase 1 has no persistence). |
+| D-32 | Current-user endpoint `/me` (API §10.1) vs `/auth/me` (AUTH §9.2, FE §8.2); login/logout/register/change-password missing from API_SPECIFICATION. | Phase 2.5. |
 | D-33 | **Decided 2026-12-20:** `IdentityUser<Guid>` mapped onto `users`, unique normalized-email index (DM updated). | — |
-| D-34 | Role matrix gaps (AUTH §11.2 vs DM §5.3); API §12.7 lets Viewers trigger connection tests. | With authentication. |
-| D-35 | 403 (AUTH §9.7) vs 404 when concealing (API §8.2) for cross-workspace access. | With authentication. |
-| D-36 | How the SPA gets the antiforgery token is undefined; `__Host-` cookie prefix vs local HTTP development (AUTH §8.1, §13, §13.1). | With authentication. |
+| D-34 | Role matrix gaps (AUTH §11.2 vs DM §5.3); API §12.7 lets Viewers trigger connection tests. | Phase 2.5. Phase 1 assumes the AUTH §11.2 matrix for investigations (Viewer reads, cannot create). |
+| D-35 | **Decided 2026-12-21:** a workspace the user is not a member of answers 404 (`Workspaces.NotFound`), the same as one that does not exist; a member without the permission gets 403 (`Workspaces.AccessDenied`). One helper (`WorkspaceAuthorization`) makes the choice. AUTH §9.7 and API §8.2 updated; ADR 0014. | — |
+| D-36 | How the SPA gets the antiforgery token is undefined; `__Host-` cookie prefix vs local HTTP development (AUTH §8.1, §13, §13.1). | Phase 2.5. |
 | D-37 | Job authorization: AUTH §10.5 stores the initiating user, DM job payload does not; behaviour of queued jobs after membership revocation undefined. | Phase 2. |
 | D-38 | Composite FKs block integration delete although DM §12.3 preserves investigations; audit retention (DM §12.7) vs FKs; DM §8.5 DDL order. | Phase 2 schema. |
 | D-39 | Optimistic concurrency mentioned (DM §3) but no concurrency column. | Phase 2. |
@@ -94,5 +96,5 @@ The project owner's fixed decisions win. The weaker wording should be corrected 
 | D-55 | Terraform directory unspecified in DEP/CFG/CICD (ARCH §5 says `deploy/terraform`); CICD §4.3 ephemeral staging vs §26 "no destructive Terraform"; Terraform/app pipeline split open (CICD §25 Q6). | Phase 8. |
 | D-56 | **Decided 2026-12-20:** real workflows pin actions by full commit SHA with a version comment; doc tags are illustrative. CICD §7.1 updated. | — |
 | D-57 | **Decided 2026-12-20:** no identifiers in metric labels, ever (OBS rule). AI §15 updated. | — |
-| D-58 | Domain events "where justified" (ARCH §4) vs "not for MVP" (DEV §8.4); DTOs placed in Application (DEV §4.1) and API (ARCH §4). | Phase 1. |
+| D-58 | **Decided 2026-12-21:** no domain events in the MVP (DEV §8.4); HTTP request/response contracts live in Api, use cases return Application read models (e.g. `InvestigationDetails`), so domain objects never cross the API edge. ARCH §4 and DEV §4.1 updated. | — |
 | D-59 | **Decided 2026-12-20:** modules are feature folders inside the layered projects, with namespace-level architecture tests; recorded in ADR 0001 (Phase 0). ARCH §5.1 updated. | — |

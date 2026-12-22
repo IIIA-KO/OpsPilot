@@ -204,7 +204,7 @@ Responsibilities:
 - Value objects.
 - Domain enums.
 - Domain validation.
-- Domain events where justified.
+- No domain events in the MVP (D-58).
 - Business invariants.
 
 The Domain layer must not depend on:

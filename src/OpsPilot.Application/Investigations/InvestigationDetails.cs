@@ -1,0 +1,35 @@
+using OpsPilot.Domain.Investigations;
+
+namespace OpsPilot.Application.Investigations;
+
+public sealed record InvestigationDetails(
+    Guid Id,
+    Guid WorkspaceId,
+    string Title,
+    string? Description,
+    InvestigationStatus Status,
+    DateTimeOffset From,
+    DateTimeOffset To,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? CompletedAt
+)
+{
+    public static InvestigationDetails FromInvestigation(Investigation investigation)
+    {
+        ArgumentNullException.ThrowIfNull(investigation);
+
+        return new InvestigationDetails(
+            investigation.Id,
+            investigation.WorkspaceId,
+            investigation.Title,
+            investigation.Description,
+            investigation.Status,
+            investigation.TimeRange.From,
+            investigation.TimeRange.To,
+            investigation.CreatedAt,
+            investigation.StartedAt,
+            investigation.CompletedAt
+        );
+    }
+}

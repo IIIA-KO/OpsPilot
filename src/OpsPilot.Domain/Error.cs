@@ -46,4 +46,9 @@ public record Error
     {
         return new Error(code, description, ErrorType.Unauthorized);
     }
+
+    public static Error Forbidden(string code, string description)
+    {
+        return new Error(code, description, ErrorType.Forbidden);
+    }
 }

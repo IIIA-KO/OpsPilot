@@ -289,7 +289,9 @@ Do not perform destructive database operations automatically during ordinary app
 
 ## 7. Authentication Configuration
 
-OpsPilot uses ASP.NET Core Identity with cookie authentication (`AUTHENTICATION_DESIGN.md`, D-40). The token settings below (`SigningKey`, `Issuer`, `Audience`, `AccessTokenLifetimeMinutes`) belong to a token-based design that is not used; replace them with the cookie and Data Protection settings from `AUTHENTICATION_DESIGN.md` when authentication is implemented.
+OpsPilot uses ASP.NET Core Identity with cookie authentication (`AUTHENTICATION_DESIGN.md`, D-40).
+
+Until Identity is implemented, local development uses `Authentication:Development` (`Enabled`, `Users[].Id`, `Users[].Workspaces[].WorkspaceId`, `Users[].Workspaces[].Role`): a request header `X-OpsPilot-Dev-User: <user id>` authenticates a configured user. `Role` is required for every workspace; a missing or unknown role fails startup. Enabling it in any environment other than Development fails startup; it is off by default and must never be enabled in the public deployment (PLAN §1.4, Phase 8 entry gate). The token settings below (`SigningKey`, `Issuer`, `Audience`, `AccessTokenLifetimeMinutes`) belong to a token-based design that is not used; replace them with the cookie and Data Protection settings from `AUTHENTICATION_DESIGN.md` when authentication is implemented.
 
 ### 7.1 Configuration Section
 
@@ -503,6 +505,10 @@ Proposed structure:
 | MaxAiInputTokens | Integer | AI context budget |
 | MaxAiOutputTokens | Integer | AI output budget |
 | MaxAiRequestsPerInvestigation | Integer | AI request limit |
+| DefaultPageSize | Integer | Page size when a list request gives none (Phase 1 default 20) |
+| MaximumPageSize | Integer | Largest accepted `pageSize` (Phase 1 default 100) |
+| MaximumPage | Integer | Largest accepted `page` (Phase 1 default 10000); bounds the list offset |
+| MaximumSearchLength | Integer | Longest accepted `search` term (Phase 1 default 200) |
 
 ### 10.3 Validation
 
@@ -760,7 +766,8 @@ Proposed structure:
 | Setting | Type | Description |
 |---|---|---|
 | CredentialEncryptionKey | Secret | Key material used by the credential encryption mechanism |
-| EnableSensitiveDataRedaction | Boolean | Controls telemetry redaction |
+| EnableSensitiveDataRedaction | Boolean | Not implemented: redaction is always on and cannot be disabled (D-20) |
+| Redaction:AdditionalPatterns | String array | Operator regular expressions added to the built-in `SensitiveDataRedactor` rules; a named group `secret` masks only that group. Invalid patterns fail startup |
 | AllowPrivateIntegrationEndpoints | Boolean | Controls access to private network endpoints |
 
 ### 14.3 Credential Encryption
@@ -961,6 +968,8 @@ Different policies may be needed for:
 The hosted demo should use stricter limits than unrestricted self-hosted installations.
 
 Rate limiting must not rely exclusively on IP addresses when a more appropriate authenticated user or workspace identity is available.
+
+Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `WindowSeconds`, `QueueLimit`), a fixed window per authenticated user. Rejections return `429` Problem Details (`General.RateLimitExceeded`) with `Retry-After`. Invalid values fail startup.
 
 ---
 

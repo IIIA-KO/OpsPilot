@@ -1,0 +1,37 @@
+using OpsPilot.Application.Authorization;
+using OpsPilot.Application.Investigations;
+using OpsPilot.Application.Investigations.CreateInvestigation;
+using OpsPilot.Application.Investigations.GetInvestigation;
+using OpsPilot.Application.Investigations.ListInvestigations;
+using OpsPilot.Domain.Workspaces;
+
+namespace OpsPilot.Application.Tests.Fakes;
+
+internal sealed class ApplicationHarness
+{
+    public static readonly DateTimeOffset Now = new(2026, 12, 20, 14, 30, 0, TimeSpan.Zero);
+
+    public FakeCurrentUser CurrentUser { get; } = new();
+
+    public FakeMembershipReader Memberships { get; } = new();
+
+    public FakeInvestigationRepository Repository { get; } = new();
+
+    public InvestigationOptions Options { get; init; } = new();
+
+    public Guid JoinWorkspace(WorkspaceRole role)
+    {
+        var workspaceId = Guid.NewGuid();
+        this.Memberships.Add(workspaceId, this.CurrentUser.UserId, role);
+        return workspaceId;
+    }
+
+    public WorkspaceAuthorization Authorization() => new(this.CurrentUser, this.Memberships);
+
+    public CreateInvestigationHandler CreateHandler() =>
+        new(this.Authorization(), this.CurrentUser, this.Repository, this.Options, new FixedTimeProvider(Now));
+
+    public GetInvestigationHandler GetHandler() => new(this.Authorization(), this.Repository);
+
+    public ListInvestigationsHandler ListHandler() => new(this.Authorization(), this.Repository, this.Options);
+}

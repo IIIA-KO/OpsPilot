@@ -25,6 +25,24 @@ public sealed class LayerPackageTests
         Assert.Empty(csproj.Descendants("FrameworkReference"));
     }
 
+    [Theory]
+    [InlineData("Domain")]
+    [InlineData("Application")]
+    [InlineData("Infrastructure")]
+    public void Host_packages_stay_out_of_inner_layers(string project)
+    {
+        string[] hostOnly = ["Serilog", "Scalar.AspNetCore", "Microsoft.AspNetCore.OpenApi"];
+
+        string[] references =
+        [
+            .. LoadProject(project)
+                .Descendants("PackageReference")
+                .Select(reference => (string?)reference.Attribute("Include") ?? string.Empty),
+        ];
+
+        Assert.DoesNotContain(references, reference => hostOnly.Any(prefix => reference.StartsWith(prefix, StringComparison.Ordinal)));
+    }
+
     private static XDocument LoadProject(string project)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

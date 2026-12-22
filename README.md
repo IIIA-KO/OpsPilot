@@ -2,13 +2,13 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis. OpsPilot never changes the systems it observes.
 
-**Status:** Phase 0 (project foundation). No business functionality yet. See `docs/IMPLEMENTATION_PLAN.md`.
+**Status:** Phase 1 (core backend): create, get and list investigations through `/api/v1`, stored in memory until Phase 2 adds PostgreSQL. See `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Repository layout
 
 ```text
 src/        OpsPilot.Domain, .Application, .Infrastructure, .Api, .Worker
-tests/      OpsPilot.Architecture.Tests, OpsPilot.Api.Tests
+tests/      OpsPilot.Domain.Tests, .Application.Tests, .Api.Tests, .Architecture.Tests
 frontend/   opspilot-web (React, TypeScript, Vite)
 deploy/     docker/api.Dockerfile, docker/worker.Dockerfile
 docs/       specifications, OPEN_DECISIONS.md, adr/
@@ -29,6 +29,25 @@ dotnet test OpsPilot.slnx
 
 Tests run on Microsoft.Testing.Platform (opt-in in `global.json`).
 
+### Local authentication (Development only)
+
+Real sign-in arrives with ASP.NET Core Identity in Phase 2.5. Until then, the Development environment can authenticate a configured user from the `X-OpsPilot-Dev-User` header. Configure users in `src/OpsPilot.Api/appsettings.Development.json` (git-ignored) or with `dotnet user-secrets`:
+
+```json
+{
+  "Authentication": {
+    "Development": {
+      "Enabled": true,
+      "Users": [
+        { "Id": "<user guid>", "Workspaces": [ { "WorkspaceId": "<workspace guid>", "Role": "Owner" } ] }
+      ]
+    }
+  }
+}
+```
+
+Then call, for example, `GET /api/v1/workspaces/<workspace guid>/investigations` with that header. The OpenAPI document (`/openapi/v1.json`) and the Scalar UI (`/scalar`) are served in Development only. Enabling development authentication in any other environment stops the API at startup.
+
 ## Frontend
 
 ```bash
@@ -47,7 +66,7 @@ curl http://127.0.0.1:8080/health/live    # {"status":"Healthy"}
 docker compose down
 ```
 
-The API is published on `127.0.0.1:8080` only. The Worker's health endpoint is internal to the Compose network. Phase 0 needs no environment variables (see `.env.example`). Never commit a `.env` file.
+The API is published on `127.0.0.1:8080` only. The Worker's health endpoint is internal to the Compose network. Containers run as Production, so `/api/v1` returns 401 there until real authentication exists. Never commit a `.env` file.
 
 ## Contributing
 

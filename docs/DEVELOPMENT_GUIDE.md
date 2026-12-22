@@ -231,7 +231,7 @@ Contains:
 - Application use cases.
 - Commands and queries.
 - Application services.
-- DTOs.
+- Read models returned by use cases (HTTP request/response DTOs live in Api, D-58).
 - Validation.
 - Application-level interfaces.
 - Authorization-related application rules.

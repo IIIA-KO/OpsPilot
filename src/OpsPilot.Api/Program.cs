@@ -1,10 +1,15 @@
+using OpsPilot.Api.Authentication;
 using OpsPilot.Api.Extensions;
+using OpsPilot.Api.RateLimiting;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder
     .ConfigureBasicServices()
-    .ConfigureLogging();
+    .ConfigureLogging()
+    .ConfigureAuthentication()
+    .ConfigureRateLimiting()
+    .ConfigureInvestigations();
 
 WebApplication app = builder.Build();
 

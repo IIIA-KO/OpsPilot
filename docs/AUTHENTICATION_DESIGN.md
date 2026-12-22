@@ -497,7 +497,8 @@ Typical behavior:
 |---|---|
 | Missing authentication | 401 |
 | Invalid credentials | 401 |
-| Authenticated but unauthorized | 403 |
+| Authenticated, not a member of the workspace | 404, indistinguishable from a missing workspace (D-35) |
+| Authenticated member without the permission | 403 |
 | Invalid request | 400 |
 | Account temporarily locked | 401 or an explicitly documented authentication error response |
 | Registration disabled | 403 or an appropriate documented application error |

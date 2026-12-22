@@ -1,0 +1,34 @@
+namespace OpsPilot.Domain.Investigations;
+
+public static class InvestigationErrors
+{
+    public static readonly Error TitleRequired =
+        Error.Validation("Investigations.TitleRequired", "Title is required.");
+
+    public static readonly Error TitleTooLong =
+        Error.Validation("Investigations.TitleTooLong", $"Title must be at most {Investigation.TitleMaxLength} characters.");
+
+    public static readonly Error DescriptionTooLong =
+        Error.Validation(
+            "Investigations.DescriptionTooLong",
+            $"Description must be at most {Investigation.DescriptionMaxLength} characters."
+        );
+
+    public static readonly Error TimeRangeRequired =
+        Error.Validation("Investigations.TimeRangeRequired", "A time range with a start and an end is required.");
+
+    public static readonly Error InvalidTimeRange =
+        Error.Validation("Investigations.InvalidTimeRange", "The time range start must precede its end.");
+
+    public static readonly Error NotFound =
+        Error.NotFound("Investigations.NotFound", "The investigation does not exist.");
+
+    public static Error TimeRangeTooLong(TimeSpan maximum) =>
+        Error.Validation(
+            "Investigations.TimeRangeTooLong",
+            $"The time range must not exceed {maximum.TotalHours:0.##} hours."
+        );
+
+    public static Error InvalidTransition(InvestigationStatus from, InvestigationStatus to) =>
+        Error.Conflict("Investigations.InvalidStateTransition", $"An investigation cannot move from {from} to {to}.");
+}

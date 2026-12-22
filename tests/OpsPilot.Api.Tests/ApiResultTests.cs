@@ -23,6 +23,7 @@ public sealed class ApiResultTests : IClassFixture<WebApplicationFactory<Program
     [InlineData(ErrorType.Unauthorized, HttpStatusCode.Unauthorized)]
     [InlineData(ErrorType.NotFound, HttpStatusCode.NotFound)]
     [InlineData(ErrorType.Conflict, HttpStatusCode.Conflict)]
+    [InlineData(ErrorType.Forbidden, HttpStatusCode.Forbidden)]
     public async Task Expected_error_maps_to_status_with_its_code_and_description(ErrorType type, HttpStatusCode status)
     {
         var error = new Error("Investigations.AlreadyRunning", "An investigation is already running.", type);

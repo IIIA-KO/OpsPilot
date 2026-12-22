@@ -14,7 +14,9 @@
     <Project Path="src/OpsPilot.Worker/OpsPilot.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/OpsPilot.Application.Tests/OpsPilot.Application.Tests.csproj" />
     <Project Path="tests/OpsPilot.Architecture.Tests/OpsPilot.Architecture.Tests.csproj" />
     <Project Path="tests/OpsPilot.Api.Tests/OpsPilot.Api.Tests.csproj" />
+    <Project Path="tests/OpsPilot.Domain.Tests/OpsPilot.Domain.Tests.csproj" />
   </Folder>
 </Solution>

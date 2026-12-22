@@ -1,0 +1,71 @@
+using OpsPilot.Api.ApiResults;
+using OpsPilot.Api.Endpoints;
+using OpsPilot.Api.RateLimiting;
+using OpsPilot.Application.Investigations;
+using OpsPilot.Application.Investigations.CreateInvestigation;
+using OpsPilot.Domain;
+
+namespace OpsPilot.Api.Investigations;
+
+internal sealed class CreateInvestigation : IEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder app)
+    {
+        app.MapPost("workspaces/{workspaceId:guid}/investigations", HandleAsync)
+            .RequireRateLimiting(RateLimitingExtensions.InvestigationCreationPolicy)
+            .WithTags(Tags.Investigations)
+            .WithName("CreateInvestigation")
+            .WithSummary("Create an investigation and accept it for processing.")
+            .Produces<AcceptedInvestigationResponse>(StatusCodes.Status202Accepted)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+    }
+
+    private static async Task<IResult> HandleAsync(
+        Guid workspaceId,
+        Request request,
+        CreateInvestigationHandler handler,
+        CancellationToken cancellationToken
+    )
+    {
+        Result<InvestigationDetails> result = await handler.HandleAsync(
+            new CreateInvestigationCommand(
+                workspaceId,
+                request.Title,
+                request.Description,
+                request.TimeRange?.From,
+                request.TimeRange?.To
+            ),
+            cancellationToken
+        );
+
+        return result switch
+        {
+            InvestigationDetails details => Accepted(details),
+            Error error => ApiResult.Problem(error),
+        };
+    }
+
+    private static IResult Accepted(InvestigationDetails details)
+    {
+        string statusUrl = $"/api/v1/workspaces/{details.WorkspaceId}/investigations/{details.Id}";
+
+        return Results.Accepted(
+            statusUrl,
+            new AcceptedInvestigationResponse(
+                details.Id,
+                details.Title,
+                InvestigationStatusMapping.ToApi(details.Status),
+                details.CreatedAt,
+                statusUrl
+            )
+        );
+    }
+
+    internal sealed record Request(string? Title, string? Description, TimeRangeRequest? TimeRange);
+
+    internal sealed record TimeRangeRequest(DateTimeOffset? From, DateTimeOffset? To);
+}

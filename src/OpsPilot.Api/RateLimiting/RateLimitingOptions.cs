@@ -1,0 +1,17 @@
+namespace OpsPilot.Api.RateLimiting;
+
+internal sealed class RateLimitingOptions
+{
+    public const string SectionName = "RateLimiting";
+
+    public FixedWindowLimit InvestigationCreation { get; init; } = new();
+}
+
+internal sealed class FixedWindowLimit
+{
+    public int PermitLimit { get; init; } = 10;
+
+    public int WindowSeconds { get; init; } = 60;
+
+    public int QueueLimit { get; init; }
+}
