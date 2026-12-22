@@ -1271,7 +1271,7 @@ Update relevant documents when changing:
 
 Use ADRs for decisions with meaningful long-term consequences.
 
-Files live at `docs/adr/NNNN-short-title.md` (for example `docs/adr/0001-modular-monolith.md`). The numbered index and the phase in which each ADR is written are in `ARCHITECTURE.md` §18, the single list (decided 2026-12-20, `OPEN_DECISIONS.md` D-12).
+Files live at `docs/adr/NNNN-short-title.md` (for example `docs/adr/0001-layered-monolith.md`). The numbered index and the phase in which each ADR is written are in `ARCHITECTURE.md` §18, the single list (decided 2026-12-20, `OPEN_DECISIONS.md` D-12).
 
 Each ADR should contain:
 

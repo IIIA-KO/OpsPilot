@@ -1,6 +1,6 @@
 # 0028. Cookie authentication with server-side sessions
 
-- **Status:** Accepted, 2026-12-22 (implemented in Phase 2.5)
+- **Status:** Accepted, 2026-12-22. Not implemented yet; planned for Phase 2.5
 - **Related:** PROJECT_SPEC.md §3.1, §4; AUTHENTICATION_DESIGN.md §4.1, §8, §13.1; SECURITY.md §6.3; DEPLOYMENT.md §3.2; OPEN_DECISIONS.md D-25, D-36, D-40
 
 ## Context

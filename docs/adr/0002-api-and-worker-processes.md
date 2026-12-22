@@ -14,7 +14,7 @@ The API and the Worker are two executable projects (`OpsPilot.Api`, `OpsPilot.Wo
 - The API handles HTTP, authentication, authorization and application commands. It never calls telemetry or AI providers.
 - The Worker executes background jobs (from Phase 2, via the PostgreSQL-backed queue, ADR 0004).
 - Neither executable references the other; both are composition roots (ARCHITECTURE.md §6.1 rules 5 and 9, enforced by architecture tests).
-- The Worker hosts a minimal ASP.NET Core health endpoint (`/health/live`, `/health/ready`) on an internal port that is never published outside the container network (D-07). Once the job-polling loop exists, liveness tracks that loop.
+- The Worker hosts a minimal ASP.NET Core health endpoint (`/health/live`, `/health/ready`) on an internal port that is never published outside the container network (D-07). Liveness should also track the job-polling loop. This is not implemented yet: `/health/live` currently reports only that the process responds.
 
 ## Alternatives considered
 
@@ -25,4 +25,4 @@ The API and the Worker are two executable projects (`OpsPilot.Api`, `OpsPilot.Wo
 
 - Two images, two Dockerfiles, two sets of configuration; each process loads only the settings and secrets it needs.
 - API and Worker can be restarted and scaled independently.
-- Shared code must live in the libraries, not in either executable. Small host wiring (the health response writer, Problem Details setup) is the exception: it depends on ASP.NET Core, which the libraries must not reference, so each composition root keeps its own copy.
+- Shared code must live in the libraries, not in either executable. Small host wiring used by both (the health response writer, logging setup) is the exception: it depends on ASP.NET Core and Serilog, which the inner layers must not reference. It lives once in `src/Shared` and is compiled into both executables.

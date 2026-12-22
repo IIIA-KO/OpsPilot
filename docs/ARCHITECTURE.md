@@ -1101,7 +1101,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 
 | ADR | Decision | Written |
 |---|---|---|
-| 0001 | Modular Monolith | Phase 0 |
+| 0001 | Layered monolith | Phase 0 |
 | 0002 | API and Worker as separate processes | Phase 0 |
 | 0003 | PostgreSQL as primary database | Phase 2 |
 | 0004 | Database-backed job queue for MVP | Phase 2 |
