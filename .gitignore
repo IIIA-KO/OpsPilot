@@ -449,3 +449,9 @@ modules.*.Development.json
 **/csr.csr
 **/localhost.pfx
 plan/
+
+# Personal Claude Code settings
+.claude/settings.json
+
+# IDE files
+.openidea/
