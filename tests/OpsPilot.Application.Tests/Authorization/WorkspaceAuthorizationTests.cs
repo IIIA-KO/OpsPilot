@@ -62,4 +62,17 @@ public sealed class WorkspaceAuthorizationTests
 
         Assert.Equal(WorkspaceErrors.NotFound, Assert.IsType<Error>(result.Value));
     }
+
+    [Fact]
+    public async Task Undefined_role_cannot_create_investigations()
+    {
+        var harness = new ApplicationHarness();
+        Guid workspaceId = harness.JoinWorkspace((WorkspaceRole)99);
+
+        Result result = await harness
+            .Authorization()
+            .AuthorizeAsync(workspaceId, WorkspacePermission.CreateInvestigations, CancellationToken.None);
+
+        Assert.Equal(WorkspaceErrors.AccessDenied, Assert.IsType<Error>(result.Value));
+    }
 }

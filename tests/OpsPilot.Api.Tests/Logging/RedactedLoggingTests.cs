@@ -58,4 +58,25 @@ public sealed class RedactedLoggingTests
             using var document = JsonDocument.Parse(line);
         }
     }
+
+    [Fact]
+    public void Event_whose_redaction_times_out_is_dropped_and_logging_continues()
+    {
+        string slowToScan = string.Concat(Enumerable.Repeat("a-", 500_000));
+        using var output = new StringWriter();
+        using (Logger logger = new LoggerConfiguration()
+            .WriteRedactedJson(new SensitiveDataRedactor([]), output)
+            .CreateLogger())
+        {
+            logger.Information("Payload {Payload}", $"{slowToScan} password=p4ss-xyz");
+            logger.Information("Still logging");
+        }
+
+        string text = output.ToString();
+        string[] lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Length);
+        Assert.Contains("redaction timed out", lines[0], StringComparison.Ordinal);
+        Assert.Contains("Still logging", lines[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("p4ss-xyz", text, StringComparison.Ordinal);
+    }
 }

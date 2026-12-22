@@ -43,6 +43,17 @@ public sealed class LayerPackageTests
         Assert.DoesNotContain(references, reference => hostOnly.Any(prefix => reference.StartsWith(prefix, StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public void Development_settings_are_never_published()
+    {
+        XElement content = Assert.Single(
+            LoadProject("Api").Descendants("Content"),
+            element => (string?)element.Attribute("Update") == "appsettings.Development.json"
+        );
+
+        Assert.Equal("Never", (string?)content.Attribute("CopyToPublishDirectory"));
+    }
+
     private static XDocument LoadProject(string project)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
