@@ -1955,7 +1955,7 @@ Numbers follow the single ADR index in `ARCHITECTURE.md` §18 (D-12).
 | ADR | Decision |
 |---|---|
 | 0027 | UUID generation strategy |
-| 0028 | User authentication and identity provider |
+| 0028 | Cookie authentication with server-side sessions |
 | 0029 | Workspace authorization model |
 | 0030 | Integration credential encryption |
 | 0031 | JSONB serialization strategy |

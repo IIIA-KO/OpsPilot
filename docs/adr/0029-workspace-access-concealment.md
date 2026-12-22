@@ -1,4 +1,4 @@
-# 0014. Conceal workspaces the caller cannot access
+# 0029. Conceal workspaces the caller cannot access
 
 - **Status:** Accepted, 2026-12-21 (Phase 1)
 - **Related:** API_SPECIFICATION.md §8.2; AUTHENTICATION_DESIGN.md §9.7, §10, §11.2; SECURITY.md; OPEN_DECISIONS.md D-34, D-35

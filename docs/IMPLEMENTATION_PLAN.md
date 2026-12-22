@@ -392,7 +392,7 @@ Use Testcontainers for PostgreSQL integration tests where practical.
 
 ## Goal
 
-Replace development authentication with real sign-in, using ASP.NET Core Identity and cookies (D-40).
+Replace development authentication with real sign-in, using ASP.NET Core Identity and cookies (D-40, ADR 0028).
 
 It follows Phase 2 because accounts and memberships need PostgreSQL. The design is `AUTHENTICATION_DESIGN.md`.
 
@@ -406,6 +406,10 @@ Decide D-32 (auth endpoints), D-34 (role matrix) and D-36 (antiforgery token and
 - [ ] Add login, logout, current-user and password-change endpoints.
 - [ ] Add registration, controlled by deployment configuration.
 - [ ] Use secure, HTTP-only cookies with a configurable expiration.
+- [ ] Store sessions in PostgreSQL, with only a protected session reference in the cookie; add the table to `DATA_MODEL.md`.
+- [ ] Delete the current session on logout, the user's other sessions on password change, and all of them when an account is disabled.
+- [ ] Remove expired sessions.
+- [ ] Require HTTPS outside local development, including behind a trusted reverse proxy, and document the setup for self-hosting.
 - [ ] Persist the Data Protection key ring outside the container (D-25).
 - [ ] Require antiforgery tokens on state-changing requests.
 - [ ] Rate-limit the authentication endpoints.
@@ -418,6 +422,9 @@ Decide D-32 (auth endpoints), D-34 (role matrix) and D-36 (antiforgery token and
 - [ ] A user can sign in, call the investigation endpoints and sign out.
 - [ ] The API is usable in Production, where development authentication cannot run.
 - [ ] A removed member loses access on the next request.
+- [ ] A copied cookie stops working after logout, password change (from another session) or account disabling.
+- [ ] Outside local development, the authentication cookie is always `Secure` and sign-in over plain HTTP is refused.
+- [ ] Sessions survive an API restart.
 - [ ] State-changing requests without a valid antiforgery token are rejected.
 - [ ] Login failures do not reveal whether an account exists.
 - [ ] Passwords and cookies never appear in logs or responses.
@@ -425,6 +432,8 @@ Decide D-32 (auth endpoints), D-34 (role matrix) and D-36 (antiforgery token and
 ## Tests
 
 - Sign-in, sign-out and session expiration tests.
+- Session revocation tests that replay a copied cookie.
+- HTTPS tests, direct and through a trusted proxy; forwarded headers from an untrusted source are ignored.
 - Antiforgery and rate-limit tests.
 - The existing 401, 403 and 404 tests pass with cookie authentication.
 

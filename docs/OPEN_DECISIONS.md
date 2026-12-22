@@ -57,7 +57,7 @@ The project owner's fixed decisions win. The weaker wording should be corrected 
 
 | ID | Conflict | Recommendation |
 |---|---|---|
-| D-26 | **Decided 2026-12-21:** DM §5.5 owns the seven domain states; creating an investigation schedules it (lands in `Queued`, no separate Start use case); the API exposes five public values through one mapping (Draft/Queued → `pending`, CollectingEvidence/Analyzing → `running`). Transitions follow DM §5.5, including Draft/Queued → Cancelled and the explicit Failed → Queued retry. API §7.4 updated; ADR 0013. | — |
+| D-26 | **Decided 2026-12-21:** DM §5.5 owns the seven domain states; creating an investigation schedules it (lands in `Queued`, no separate Start use case); the API exposes five public values through one mapping (Draft/Queued → `pending`, CollectingEvidence/Analyzing → `running`). Transitions follow DM §5.5, including Draft/Queued → Cancelled and the explicit Failed → Queued retry. API §7.4 updated; ADR 0036. | — |
 | D-27 | Integration shape and status differ (API §7.3/§12.2 vs DM §8.4). API §12 lists "AI provider" as an integration; the DM CHECK allows only Prometheus/Loki. FE wants disable and last-validation time with no API support. | Phase 3. |
 | D-28 | **Decided 2026-12-21:** the API keeps `integrationIds[]`; DM gets a many-to-many association (as DM §5.5 already prescribes for several integrations). Both arrive in Phase 3 with integrations; Phase 1 create has no integration field. API §13.2 updated. | — |
 | D-60 | API §13.2 accepts an optional `context` object (`serviceName`, `environment`) that DM §5.5 has no column for. Phase 1 ignores it. | Decide with Phase 4, where it would scope evidence queries. |
@@ -68,12 +68,12 @@ The project owner's fixed decisions win. The weaker wording should be corrected 
 | D-32 | Current-user endpoint `/me` (API §10.1) vs `/auth/me` (AUTH §9.2, FE §8.2); login/logout/register/change-password missing from API_SPECIFICATION. | Phase 2.5. |
 | D-33 | **Decided 2026-12-20:** `IdentityUser<Guid>` mapped onto `users`, unique normalized-email index (DM updated). | — |
 | D-34 | Role matrix gaps (AUTH §11.2 vs DM §5.3); API §12.7 lets Viewers trigger connection tests. | Phase 2.5. Phase 1 assumes the AUTH §11.2 matrix for investigations (Viewer reads, cannot create). |
-| D-35 | **Decided 2026-12-21:** a workspace the user is not a member of answers 404 (`Workspaces.NotFound`), the same as one that does not exist; a member without the permission gets 403 (`Workspaces.AccessDenied`). One helper (`WorkspaceAuthorization`) makes the choice. AUTH §9.7 and API §8.2 updated; ADR 0014. | — |
+| D-35 | **Decided 2026-12-21:** a workspace the user is not a member of answers 404 (`Workspaces.NotFound`), the same as one that does not exist; a member without the permission gets 403 (`Workspaces.AccessDenied`). One helper (`WorkspaceAuthorization`) makes the choice. AUTH §9.7 and API §8.2 updated; ADR 0029. | — |
 | D-36 | How the SPA gets the antiforgery token is undefined; `__Host-` cookie prefix vs local HTTP development (AUTH §8.1, §13, §13.1). | Phase 2.5. |
 | D-37 | Job authorization: AUTH §10.5 stores the initiating user, DM job payload does not; behaviour of queued jobs after membership revocation undefined. | Phase 2. |
 | D-38 | Composite FKs block integration delete although DM §12.3 preserves investigations; audit retention (DM §12.7) vs FKs; DM §8.5 DDL order. | Phase 2 schema. |
 | D-39 | Optimistic concurrency mentioned (DM §3) but no concurrency column. | Phase 2. |
-| D-40 | **Decided 2026-12-20:** ASP.NET Core Identity with cookie authentication per AUTH. ARCH §20, SEC §6.1 updated; CFG §7 token settings marked unused. | — |
+| D-40 | **Decided 2026-12-20:** ASP.NET Core Identity with cookie authentication per AUTH. ARCH §20, SEC §6.1 updated; CFG §7 token settings marked unused. Reasons, server-side sessions and the HTTPS rule: ADR 0028 (2026-12-22). | — |
 | D-41 | AI output schema gaps: hypotheses have no `id` yet actions reference them; severity/importance/priority enums undefined; `evidenceIds` vs `supportingEvidenceIds`; no minimum-evidence rule; `Mitigation` action type; textual confidence (SPEC §7.1, AI §7.8) vs `ConfidenceScore` value object (DEV §8.2). | Phase 5. |
 | D-42 | **Decided 2026-12-20:** each analysis run persists the evidence ID set that was in its context (AI §8.3 updated). | — |
 | D-43 | Prompt storage location (AI §20.3); repair attempts "bounded" (§4.6) vs "single" (§8.5). | Phase 5. |

@@ -1,4 +1,4 @@
-# 0013. Seven domain states, five public API statuses
+# 0036. Seven domain states, five public API statuses
 
 - **Status:** Accepted, 2026-12-21 (Phase 1)
 - **Related:** DATA_MODEL.md §5.5; API_SPECIFICATION.md §7.4, §13; OPEN_DECISIONS.md D-26

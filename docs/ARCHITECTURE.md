@@ -1134,14 +1134,15 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0025 | Evidence collection limits | First phase that implements it |
 | 0026 | Integration health check behavior | First phase that implements it |
 | 0027 | UUID generation strategy | First phase that implements it |
-| 0028 | User authentication and identity provider | First phase that implements it |
-| 0029 | Workspace authorization model | First phase that implements it |
+| 0028 | Cookie authentication with server-side sessions (D-40) | Before Phase 2.5 |
+| 0029 | Workspace authorization model: concealed workspaces (D-35) | Phase 1 |
 | 0030 | Integration credential encryption | First phase that implements it |
 | 0031 | JSONB serialization strategy | First phase that implements it |
 | 0032 | Evidence retention and size limits | First phase that implements it |
 | 0033 | Investigation result versioning | First phase that implements it |
 | 0034 | Workspace deletion and anonymization | First phase that implements it |
 | 0035 | Audit event retention | First phase that implements it |
+| 0036 | Seven domain states, five public API statuses (D-26) | Phase 1 |
 
 Merged duplicates: AI_DESIGN "AI provider abstraction and SDK selection" is part of 0006; INTEGRATIONS_DESIGN "Provider abstraction design" is part of 0005; DATA_MODEL "PostgreSQL-backed job queue implementation" is part of 0004. The ADR tables in AI_DESIGN §19, INTEGRATIONS_DESIGN and DATA_MODEL use these numbers.
 

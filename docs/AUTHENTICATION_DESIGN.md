@@ -317,7 +317,7 @@ Recommended properties:
 | Property | Requirement |
 |---|---|
 | `HttpOnly` | Enabled |
-| `Secure` | Enabled in HTTPS environments |
+| `Secure` | Always enabled outside local development |
 | `SameSite` | `Lax` by default, adjusted only when required |
 | `Path` | Restricted to the application where practical |
 | `Domain` | Avoid broad domain scope |
@@ -360,7 +360,7 @@ The design should support revoking sessions when:
 - A security incident requires invalidation.
 - An administrator disables an account.
 
-The exact revocation mechanism depends on the selected Identity configuration.
+Sessions are stored in PostgreSQL and the cookie holds only a protected reference, so deleting a session revokes it (ADR 0028). Logout deletes the current session, a password change deletes the user's other sessions, and disabling an account deletes all of them.
 
 Do not assume that deleting a browser cookie automatically revokes a copied cookie.
 
@@ -783,7 +783,7 @@ The exact settings and defaults must be validated during implementation.
 
 **Self-hosted**
 - Registration must be configurable.
-- HTTPS should be used in production.
+- HTTPS is required (ADR 0028). TLS may end at a trusted reverse proxy.
 - Cookie security settings must reflect the actual deployment topology.
 - Administrators must be able to provision users through a documented secure process.
 
