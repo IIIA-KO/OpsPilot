@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
-using OpsPilot.Api.Authentication;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using OpsPilot.Domain.Workspaces;
+using OpsPilot.Testing;
 
 namespace OpsPilot.Api.Tests.Infrastructure;
 
@@ -14,42 +16,60 @@ public class InvestigationApiFactory : DatabaseApiFactory
 
     protected virtual int InvestigationCreationPermitLimit => 1000;
 
-    public HttpClient ClientFor(Guid userId)
+    public override async ValueTask InitializeAsync()
     {
-        HttpClient client = this.CreateClient();
-        client.DefaultRequestHeaders.Add(DevelopmentAuthenticationHandler.UserHeader, userId.ToString());
-        return client;
+        await base.InitializeAsync();
+        await TestAccounts.SeedAsync(
+            this.ConnectionString,
+            [],
+            [
+                new(Alice, WorkspaceOne, WorkspaceRole.Member),
+                new(Vic, WorkspaceOne, WorkspaceRole.Viewer),
+                new(Bob, WorkspaceTwo, WorkspaceRole.Member),
+                new(Mia, WorkspaceOne, WorkspaceRole.Member),
+            ],
+            TestContext.Current.CancellationToken
+        );
     }
+
+    // A user of its own, so that a test which changes the account cannot affect another test.
+    public async Task<Guid> AddUserAsync(Guid? workspaceId = null, WorkspaceRole role = WorkspaceRole.Member)
+    {
+        var userId = Guid.CreateVersion7();
+        await TestAccounts.SeedAsync(
+            this.ConnectionString,
+            [userId],
+            workspaceId is { } id ? [new(userId, id, role)] : [],
+            TestContext.Current.CancellationToken
+        );
+
+        return userId;
+    }
+
+    public HttpClient ClientFor(Guid userId) =>
+        this.CreateDefaultClient(
+            this.ClientOptions.BaseAddress,
+            new SignInHandler(TestAccounts.Email(userId)),
+            new CookieContainerHandler()
+        );
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment("Production");
         base.ConfigureWebHost(builder);
     }
 
     protected override Dictionary<string, string?> Settings()
     {
         Dictionary<string, string?> settings = base.Settings();
-        settings["Authentication:Development:Enabled"] = "true";
-        AddUser(settings, 0, Alice, WorkspaceOne, "Member");
-        AddUser(settings, 1, Vic, WorkspaceOne, "Viewer");
-        AddUser(settings, 2, Bob, WorkspaceTwo, "Member");
-        AddUser(settings, 3, Mia, WorkspaceOne, "Member");
+        settings["RateLimiting:Authentication:PermitLimit"] = "10000";
         settings["RateLimiting:InvestigationCreation:PermitLimit"] =
             this.InvestigationCreationPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
         settings["RateLimiting:InvestigationCreation:WindowSeconds"] = "60";
 
         return settings;
-    }
-
-    private static void AddUser(Dictionary<string, string?> settings, int index, Guid userId, Guid workspaceId, string role)
-    {
-        string user = $"Authentication:Development:Users:{index}";
-        settings[$"{user}:Id"] = userId.ToString();
-        settings[$"{user}:Workspaces:0:WorkspaceId"] = workspaceId.ToString();
-        settings[$"{user}:Workspaces:0:Role"] = role;
     }
 }
 

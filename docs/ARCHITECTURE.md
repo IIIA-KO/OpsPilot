@@ -278,6 +278,7 @@ Responsibilities:
 - Handling cancellation.
 - Recording execution failures.
 - Applying retry policies.
+- Running one-off operator commands from the same image: `migrate`, `create-owner`, `add-user`, `disable-user`.
 
 The Worker must use the same Application and Infrastructure capabilities as the API.
 
@@ -363,7 +364,7 @@ Do not create a separate project for every domain feature.
 
 For example, Investigation, Evidence, and Analysis should initially live inside the Domain project.
 
-**What "modular" means here (decided 2026-12-20, `OPEN_DECISIONS.md` D-59; recorded in ADR 0001):** the modules are feature folders (`Investigations/`, `Evidence/`, `Analysis/`, `Integrations/`, `Workspaces/`) repeated inside each layered project, with matching namespaces. A feature folder may use another feature's public types but not its internals; architecture tests check namespace dependencies between feature folders as well as between projects.
+**What "modular" means here (decided 2026-12-20, `OPEN_DECISIONS.md` D-59; recorded in ADR 0001):** the modules are feature folders (`Accounts/`, `Investigations/`, `Evidence/`, `Analysis/`, `Integrations/`, `Workspaces/`) repeated inside each layered project, with matching namespaces. A feature folder may use another feature's public types but not its internals; architecture tests check namespace dependencies between feature folders as well as between projects.
 
 ### 5.2. Future Projects
 
@@ -1137,6 +1138,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0034 | Workspace deletion and anonymization | First phase that implements it |
 | 0035 | Audit event retention | First phase that implements it |
 | 0036 | Seven domain states, five public API statuses (D-26) | Phase 1 |
+| 0037 | HTTPS through a customer-chosen reverse proxy | Phase 2.5 |
 
 Merged duplicates: AI_DESIGN "AI provider abstraction and SDK selection" is part of 0006; INTEGRATIONS_DESIGN "Provider abstraction design" is part of 0005; DATA_MODEL "PostgreSQL-backed job queue implementation" is part of 0004. The ADR tables in AI_DESIGN §19, INTEGRATIONS_DESIGN and DATA_MODEL use these numbers.
 

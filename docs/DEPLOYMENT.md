@@ -298,7 +298,7 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # One-shot: applies the migrations and exits. API and Worker never migrate at startup.
+  # One-shot: applies the migrations and exits. API and Worker migrate at startup in Development only.
   migrate:
     image: opspilot-worker:dev
     command: ["migrate"]
@@ -534,6 +534,7 @@ The following data must survive restarts:
 - Investigation results.
 - Background jobs.
 - Audit records.
+- Data Protection keys (the `api_keys` volume). Losing them signs every user out.
 
 Telemetry providers remain external systems and are not replicated into OpsPilot.
 
@@ -619,6 +620,46 @@ The application must correctly handle forwarded headers only from trusted proxie
 
 Untrusted forwarded headers must not be used to determine client identity, scheme, or host.
 
+Outside Development the API refuses plain HTTP, so a self-hosted installation needs HTTPS in front of it. The API accepts the proxy's word only when `ReverseProxy:TrustedProxies` or `ReverseProxy:TrustedNetworks` lists the proxy (`CONFIGURATION.md` §7.3).
+
+Example with Caddy, as `docker-compose.override.yml` next to `docker-compose.yml`:
+
+```yaml
+services:
+  api:
+    environment:
+      ReverseProxy__TrustedProxies__0: 172.30.0.10
+    networks: [default, proxy]
+
+  caddy:
+    image: caddy:2.11.4
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/config", "/tmp"]
+    command: caddy reverse-proxy --from opspilot.example.com --to api:8080
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy_data:/data"]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 256M, pids: 256 }
+    networks:
+      proxy:
+        ipv4_address: 172.30.0.10
+
+networks:
+  proxy:
+    ipam:
+      config: [{ subnet: 172.30.0.0/24 }]
+
+volumes:
+  caddy_data:
+```
+
+Trust the proxy's own address, not a whole Docker network: every container in a trusted network could claim that its requests used HTTPS, and could fake client addresses. When the proxy's address changes, as with a cloud load balancer, trust only its own subnets and let a firewall admit nothing else to the API (ADR 0037).
+
 ### 7.8 Database Migrations
 
 Database migrations must be version-controlled through EF Core migrations.
@@ -635,7 +676,19 @@ For the initial single-instance deployment, migrations may be executed as an exp
 
 A separate migration container or job can be introduced when deployment complexity increases.
 
-### 7.9 Backup and Restore
+### 7.9 Accounts
+
+Accounts are created on the server. The commands ask for the password, or read one line from standard input; it is never an argument.
+
+```bash
+docker compose run --rm migrate create-owner --email you@example.com --name "Your Name" --workspace "My team"
+docker compose run --rm migrate add-user --email new@example.com --name "New Person" --workspace my-team --role Member
+docker compose run --rm migrate disable-user --email old@example.com
+```
+
+`disable-user` ends the account's sessions at once. It refuses to disable a workspace's last Owner unless `--allow-ownerless` is given.
+
+### 7.10 Backup and Restore
 
 The customer is responsible for backing up self-hosted data unless a future managed backup feature is introduced.
 
@@ -681,7 +734,7 @@ Document:
 - Recovery procedure.
 - Expected recovery time.
 
-### 7.10 Upgrade Procedure
+### 7.11 Upgrade Procedure
 
 A typical upgrade:
 
@@ -699,7 +752,7 @@ Database changes should follow an expand-and-contract approach when compatibilit
 
 Avoid migrations that make rollback impossible unless explicitly documented.
 
-### 7.11 Rollback
+### 7.12 Rollback
 
 Application rollback should use a previously deployed immutable image.
 

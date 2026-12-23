@@ -1064,7 +1064,7 @@ ConnectionStrings__DefaultConnection
 AiProvider__Provider
 AiProvider__Model
 AiProvider__ApiKey
-Authentication__SigningKey
+DataProtection__KeysPath
 ```
 
 Exact configuration names should be centralized and documented.

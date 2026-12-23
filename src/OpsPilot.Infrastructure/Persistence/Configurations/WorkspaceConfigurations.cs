@@ -12,7 +12,7 @@ internal sealed class WorkspaceConfiguration : IEntityTypeConfiguration<Workspac
         builder.ToTable("workspaces");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
-        builder.Property(x => x.Name).HasMaxLength(150);
+        builder.Property(x => x.Name).HasMaxLength(WorkspaceLimits.NameMaxLength);
         builder.Property(x => x.Slug).HasMaxLength(100);
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.IsActive).HasDefaultValue(true).ValueGeneratedNever();
@@ -27,11 +27,17 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<UserRecord>
         builder.ToTable("users");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
-        builder.Property(x => x.Email).HasMaxLength(320);
+        builder.Property(x => x.Email).HasMaxLength(320).IsRequired();
+        builder.Property(x => x.UserName).HasMaxLength(320).IsRequired();
+        builder.Property(x => x.NormalizedEmail).HasMaxLength(320).IsRequired();
+        builder.Property(x => x.NormalizedUserName).HasMaxLength(320).IsRequired();
+        builder.Property(x => x.SecurityStamp).IsRequired();
+        builder.Property(x => x.ConcurrencyStamp).IsRequired().IsConcurrencyToken();
         builder.Property(x => x.DisplayName).HasMaxLength(150);
         builder.Property(x => x.ExternalSubject).HasMaxLength(255);
         builder.Property(x => x.IsActive).HasDefaultValue(true).ValueGeneratedNever();
-        builder.HasIndex(x => x.Email).IsUnique();
+        builder.HasIndex(x => x.NormalizedEmail).IsUnique();
+        builder.HasIndex(x => x.NormalizedUserName).IsUnique();
         builder.HasIndex(x => x.ExternalSubject).IsUnique().HasFilter("external_subject IS NOT NULL");
     }
 }

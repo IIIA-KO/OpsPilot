@@ -2,7 +2,6 @@ using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Domain;
 using OpsPilot.Domain.Investigations;
-using OpsPilot.Domain.Workspaces;
 
 namespace OpsPilot.Application.Investigations.CancelInvestigation;
 
@@ -11,6 +10,7 @@ public sealed class CancelInvestigationHandler
     private readonly WorkspaceAuthorization _authorization;
     private readonly ICurrentUser _currentUser;
     private readonly IInvestigationRepository _repository;
+    private readonly IAuditWriter _audit;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
@@ -18,6 +18,7 @@ public sealed class CancelInvestigationHandler
         WorkspaceAuthorization authorization,
         ICurrentUser currentUser,
         IInvestigationRepository repository,
+        IAuditWriter audit,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider
     )
@@ -25,6 +26,7 @@ public sealed class CancelInvestigationHandler
         this._authorization = authorization;
         this._currentUser = currentUser;
         this._repository = repository;
+        this._audit = audit;
         this._unitOfWork = unitOfWork;
         this._timeProvider = timeProvider;
     }
@@ -60,13 +62,33 @@ public sealed class CancelInvestigationHandler
 
             if (investigation.CreatedByUserId != this._currentUser.UserId)
             {
-                return WorkspaceErrors.AccessDenied;
+                Result anyAccess = await this._authorization.AuthorizeAsync(
+                    command.WorkspaceId,
+                    WorkspacePermission.CancelAnyInvestigation,
+                    cancellationToken
+                );
+                if (anyAccess is Error anyAccessError)
+                {
+                    return anyAccessError;
+                }
             }
 
+            bool firstRequest = investigation.CancellationRequestedAt is null;
             Result requested = investigation.RequestCancellation(this._timeProvider.GetUtcNow());
             if (requested is Error error)
             {
                 return error;
+            }
+
+            if (firstRequest)
+            {
+                this._audit.Add(new AuditEntry(AuditActorType.User, "Investigation.Cancelled", AuditOutcome.Success)
+                {
+                    WorkspaceId = investigation.WorkspaceId,
+                    ActorUserId = this._currentUser.UserId,
+                    ResourceType = "Investigation",
+                    ResourceId = investigation.Id,
+                });
             }
 
             if (await this._unitOfWork.SaveChangesAsync(cancellationToken) == SaveOutcome.Saved)

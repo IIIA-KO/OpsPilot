@@ -1,5 +1,6 @@
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Investigations;
+using OpsPilot.Application.Investigations.CancelInvestigation;
 using OpsPilot.Application.Investigations.CreateInvestigation;
 using OpsPilot.Application.Investigations.GetInvestigation;
 using OpsPilot.Application.Investigations.ListInvestigations;
@@ -23,6 +24,8 @@ internal sealed class ApplicationHarness
 
     public FakeUnitOfWork UnitOfWork { get; } = new();
 
+    public FakeAuditWriter Audit { get; } = new();
+
     public InvestigationOptions Options { get; init; } = new();
 
     public Guid JoinWorkspace(WorkspaceRole role)
@@ -41,8 +44,19 @@ internal sealed class ApplicationHarness
             this.Repository,
             this.Scheduler,
             this.Idempotency,
+            this.Audit,
             this.UnitOfWork,
             this.Options,
+            new FixedTimeProvider(Now)
+        );
+
+    public CancelInvestigationHandler CancelHandler() =>
+        new(
+            this.Authorization(),
+            this.CurrentUser,
+            this.Repository,
+            this.Audit,
+            this.UnitOfWork,
             new FixedTimeProvider(Now)
         );
 

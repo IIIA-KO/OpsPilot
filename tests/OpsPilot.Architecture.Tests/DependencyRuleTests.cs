@@ -16,6 +16,9 @@ public sealed class DependencyRuleTests
     private static readonly Assembly Api = Assembly.Load("OpsPilot.Api");
     private static readonly Assembly Worker = LoadWorker();
 
+    private static readonly string[] DatabaseAndIdentityPackages =
+        ["Npgsql", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore.Identity"];
+
     private static readonly ArchUnitNET.Domain.Architecture Architecture =
         new ArchLoader().LoadAssemblies(Domain, Application, Infrastructure, Api, Worker).Build();
 
@@ -57,6 +60,18 @@ public sealed class DependencyRuleTests
         }
     }
 
+    [Fact]
+    public void Hosts_ShouldNotUseDatabaseOrIdentityPackagesDirectly()
+    {
+        foreach (Assembly assembly in new[] { Api, Worker })
+        {
+            Assert.DoesNotContain(
+                assembly.GetReferencedAssemblies(),
+                reference => DatabaseAndIdentityPackages.Any(prefix => reference.Name?.StartsWith(prefix, StringComparison.Ordinal) == true)
+            );
+        }
+    }
+
     [Theory]
     [InlineData("CancelInvestigation")]
     [InlineData("CreateInvestigation")]
@@ -73,14 +88,17 @@ public sealed class DependencyRuleTests
             .Check(Architecture);
     }
 
-    [Fact]
-    public void DomainFeatures_ShouldNotDependOnEachOther()
+    [Theory]
+    [InlineData("Accounts", "Investigations")]
+    [InlineData("Accounts", "Workspaces")]
+    [InlineData("Investigations", "Accounts")]
+    [InlineData("Investigations", "Workspaces")]
+    [InlineData("Workspaces", "Accounts")]
+    [InlineData("Workspaces", "Investigations")]
+    public void DomainFeatures_ShouldNotDependOnEachOther(string feature, string other)
     {
-        Types().That().ResideInNamespace("OpsPilot.Domain.Investigations")
-            .Should().NotDependOnAny(Types().That().ResideInNamespace("OpsPilot.Domain.Workspaces"))
-            .Check(Architecture);
-        Types().That().ResideInNamespace("OpsPilot.Domain.Workspaces")
-            .Should().NotDependOnAny(Types().That().ResideInNamespace("OpsPilot.Domain.Investigations"))
+        Types().That().ResideInNamespace($"OpsPilot.Domain.{feature}")
+            .Should().NotDependOnAny(Types().That().ResideInNamespace($"OpsPilot.Domain.{other}"))
             .Check(Architecture);
     }
 

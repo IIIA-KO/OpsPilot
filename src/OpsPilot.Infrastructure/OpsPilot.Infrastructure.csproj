@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -12,6 +13,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OpsPilot.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="OpsPilot.Worker.Tests" />
   </ItemGroup>
 
   <ItemGroup>

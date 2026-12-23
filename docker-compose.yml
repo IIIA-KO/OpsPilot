@@ -86,7 +86,12 @@ services:
       context: .
       dockerfile: deploy/docker/api.Dockerfile
     image: opspilot-api:dev
-    environment: *database
+    environment:
+      <<: *database
+      DataProtection__KeysPath: /keys
+    volumes:
+      # Losing these keys signs every user out.
+      - api_keys:/keys
     depends_on: *wait-for-database
     ports:
       - "127.0.0.1:8080:8080"
@@ -118,3 +123,4 @@ services:
 
 volumes:
   postgres_data:
+  api_keys:

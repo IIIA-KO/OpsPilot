@@ -20,5 +20,7 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_EnableDiagnostics=0
 EXPOSE 8080
 COPY --from=publish /app/publish .
+# A new named volume takes its owner from this directory.
+RUN mkdir /keys && chown $APP_UID /keys && chmod 700 /keys
 USER $APP_UID
 ENTRYPOINT ["dotnet", "OpsPilot.Api.dll"]

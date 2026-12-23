@@ -108,7 +108,7 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
-    public async Task Maintenance_ShouldFailExhaustedJobsAndRemoveExpiredIdempotencyRecords()
+    public async Task Maintenance_ShouldFailExhaustedJobsAndRemoveExpiredRecords()
     {
         await using TestDatabase database = await TestDatabase.CreateAsync();
         Guid id = await database.CreateInvestigationAsync("key-1");
@@ -117,6 +117,15 @@ public sealed class JobProcessingTests
             "UPDATE idempotency_records SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day'"
         );
         await database.ClaimAndAbandonAsync();
+        await database.ExecuteAsync(
+            """
+            INSERT INTO user_sessions (id, key_hash, user_id, created_at, expires_at, absolute_expires_at)
+            SELECT gen_random_uuid(), sha256(state::bytea), id, now() - interval '2 days',
+                now() + CASE state WHEN 'live' THEN interval '1 day' ELSE interval '-1 day' END,
+                now() + interval '2 days'
+            FROM users CROSS JOIN (VALUES ('live'), ('expired')) AS states (state)
+            """
+        );
 
         await using TestWorker worker = await TestWorker.StartAsync(database);
 
@@ -127,6 +136,11 @@ public sealed class JobProcessingTests
             async () => await database.CountAsync("SELECT count(*) FROM idempotency_records") == 0,
             "the expired record is removed"
         );
+        await Wait.UntilAsync(
+            async () => await database.CountAsync("SELECT count(*) FROM user_sessions WHERE expires_at <= now()") == 0,
+            "the expired session is removed"
+        );
+        Assert.Equal(1L, await database.CountAsync("SELECT count(*) FROM user_sessions"));
         Assert.Empty(worker.Steps.Collected);
     }
 

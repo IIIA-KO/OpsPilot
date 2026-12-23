@@ -5,6 +5,8 @@ internal sealed class RateLimitingOptions
     public const string SectionName = "RateLimiting";
 
     public FixedWindowLimit InvestigationCreation { get; init; } = new();
+
+    public FixedWindowLimit Authentication { get; init; } = new();
 }
 
 internal sealed class FixedWindowLimit

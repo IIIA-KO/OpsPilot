@@ -13,7 +13,7 @@ internal sealed class CancelInvestigation : IEndpoint
         app.MapPost("workspaces/{workspaceId:guid}/investigations/{investigationId:guid}/cancel", HandleAsync)
             .WithTags(Tags.Investigations)
             .WithName("CancelInvestigation")
-            .WithSummary("Request cancellation of an investigation you created.")
+            .WithSummary("Request cancellation of your own investigation, or of any one as an Owner or Admin.")
             .Produces<CancelledInvestigationResponse>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)

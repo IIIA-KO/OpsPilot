@@ -27,7 +27,9 @@ internal static class ApplicationExtensions
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddApiProblemDetails();
             builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
-            builder.Services.AddOpenApi(options => options.AddDocumentTransformer<DevelopmentAuthenticationTransformer>());
+            builder.Services.AddOpenApi(options => options
+                .AddDocumentTransformer<CookieAuthenticationTransformer>()
+                .AddOperationTransformer<CookieAuthenticationTransformer>());
 
             builder.AddDefaultHealthChecks();
 
@@ -52,6 +54,11 @@ internal static class ApplicationExtensions
                 services.GetRequiredService<IOptions<InvestigationOptions>>().Value);
 
             builder.Services.AddPersistence();
+            if (builder.Environment.IsDevelopment())
+            {
+                builder.Services.AddStartupMigration();
+            }
+
             builder.Services
                 .AddOptions<JobOptions>()
                 .BindConfiguration(JobOptions.SectionName)
@@ -79,13 +86,22 @@ internal static class ApplicationExtensions
     {
         public void ConfigureMiddleware()
         {
+            // First, so that everything after it sees the client's scheme and address.
+            app.UseForwardedHeaders();
             app.UseSecurityHeaders();
             app.UseExceptionHandler();
             app.UseStatusCodePages();
             app.UseSerilogRequestLogging();
 
+            if (!app.Environment.IsDevelopment())
+            {
+                app.UseHsts();
+                app.UseRequireHttps();
+            }
+
             app.UseAuthentication();
             app.UseAuthorization();
+            app.UseMiddleware<AntiforgeryValidationMiddleware>();
             app.UseRateLimiter();
 
             if (app.Environment.IsDevelopment())

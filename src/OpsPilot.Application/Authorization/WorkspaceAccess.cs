@@ -36,6 +36,7 @@ public sealed class WorkspaceAccess
             WorkspacePermission.ViewInvestigations => true,
             WorkspacePermission.CreateInvestigations or WorkspacePermission.CancelInvestigations =>
                 role is WorkspaceRole.Owner or WorkspaceRole.Admin or WorkspaceRole.Member,
+            WorkspacePermission.CancelAnyInvestigation => role is WorkspaceRole.Owner or WorkspaceRole.Admin,
             _ => false,
         };
 }

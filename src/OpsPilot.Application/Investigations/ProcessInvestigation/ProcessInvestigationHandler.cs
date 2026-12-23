@@ -17,6 +17,7 @@ public sealed class ProcessInvestigationHandler
     private readonly IInvestigationRepository _repository;
     private readonly IInvestigationSteps _steps;
     private readonly WorkspaceAccess _access;
+    private readonly IAuditWriter _audit;
     private readonly SensitiveDataRedactor _redactor;
     private readonly JobOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -26,6 +27,7 @@ public sealed class ProcessInvestigationHandler
         IInvestigationRepository repository,
         IInvestigationSteps steps,
         IWorkspaceMembershipReader membershipReader,
+        IAuditWriter audit,
         SensitiveDataRedactor redactor,
         JobOptions options,
         TimeProvider timeProvider
@@ -35,6 +37,7 @@ public sealed class ProcessInvestigationHandler
         this._repository = repository;
         this._steps = steps;
         this._access = new WorkspaceAccess(membershipReader);
+        this._audit = audit;
         this._redactor = redactor;
         this._options = options;
         this._timeProvider = timeProvider;
@@ -85,7 +88,17 @@ public sealed class ProcessInvestigationHandler
             JobDisposition? decided = null;
             JobWriteResult revoked = await this.WriteAsync(
                 job,
-                (investigation, now) => decided = ProcessingDecisions.AccessRevoked(investigation, now),
+                (investigation, now) =>
+                {
+                    decided = ProcessingDecisions.AccessRevoked(investigation, now);
+                    // Added here, so the job write saves it, and a lost lease never reaches it.
+                    if (decided.Error?.Code == ProcessingDecisions.AccessRevokedCode)
+                    {
+                        this.AuditAccessRevoked(job);
+                    }
+
+                    return decided;
+                },
                 cancellationToken
             );
 
@@ -127,6 +140,17 @@ public sealed class ProcessInvestigationHandler
         }
 
         return Outcome(write);
+    }
+
+    private void AuditAccessRevoked(ClaimedJob job)
+    {
+        this._audit.Add(new AuditEntry(AuditActorType.Worker, "Investigation.Cancelled", AuditOutcome.Success)
+        {
+            WorkspaceId = job.WorkspaceId,
+            ResourceType = "Investigation",
+            ResourceId = job.InvestigationId,
+            Metadata = new Dictionary<string, string> { ["reason"] = "AccessRevoked" },
+        });
     }
 
     private async Task<ProcessingResult> RecordFailureAsync(

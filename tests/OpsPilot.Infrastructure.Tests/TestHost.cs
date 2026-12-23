@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ using OpsPilot.Domain.Investigations;
 using OpsPilot.Domain.Workspaces;
 using OpsPilot.Infrastructure.Jobs;
 using OpsPilot.Infrastructure.Persistence;
+using OpsPilot.Infrastructure.Persistence.Records;
 using OpsPilot.Testing;
 
 namespace OpsPilot.Infrastructure.Tests;
@@ -36,9 +38,12 @@ internal sealed class TestHost : IAsyncDisposable
         this._database = database;
         this._services = new ServiceCollection()
             .AddPersistence()
+            .AddAccountAccess()
+            .AddAccountProvisioning()
+            .AddSingleton<IPasswordHasher<UserRecord>>(this.Hasher)
             .AddSingleton<TimeProvider>(this.Clock)
             .Configure<PersistenceOptions>(options => options.ConnectionString = database.ConnectionString)
-            .ConfigureDbContext<OpsPilotDbContext>(options => options.AddInterceptors(this.Saves))
+            .ConfigureDbContext<OpsPilotDbContext>(options => options.AddInterceptors(this.Saves, this.Commands))
             .AddSingleton(new InvestigationOptions())
             .AddSingleton(new SensitiveDataRedactor([]))
             .AddSingleton(this.CurrentUser)
@@ -60,6 +65,10 @@ internal sealed class TestHost : IAsyncDisposable
 
     public SaveHook Saves { get; } = new();
 
+    public CommandCounter Commands { get; } = new();
+
+    public HookedPasswordHasher Hasher { get; } = new();
+
     public string ConnectionString => this._database.ConnectionString;
 
     public static async Task<TestHost> CreateAsync()
@@ -76,11 +85,8 @@ internal sealed class TestHost : IAsyncDisposable
 
     public Task SeedAsync(params SeedMembership[] memberships) => this.SeedAsync([], memberships);
 
-    public Task SeedAsync(Guid[] configuredUserIds, SeedMembership[] memberships)
-    {
-        return this._services.GetRequiredService<DevelopmentDataSeeder>()
-            .SeedAsync(configuredUserIds, memberships, TestContext.Current.CancellationToken);
-    }
+    public Task SeedAsync(Guid[] userIds, SeedMembership[] memberships) =>
+        TestAccounts.SeedAsync(this.ConnectionString, userIds, memberships, TestContext.Current.CancellationToken);
 
     public async Task<T> RunAsync<TService, T>(Func<TService, Task<T>> action)
         where TService : notnull

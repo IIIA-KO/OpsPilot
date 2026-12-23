@@ -20,6 +20,7 @@ public sealed class CreateInvestigationHandler
     private readonly IInvestigationRepository _repository;
     private readonly IInvestigationJobScheduler _scheduler;
     private readonly IIdempotencyStore _idempotencyStore;
+    private readonly IAuditWriter _audit;
     private readonly IUnitOfWork _unitOfWork;
     private readonly InvestigationOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -30,6 +31,7 @@ public sealed class CreateInvestigationHandler
         IInvestigationRepository repository,
         IInvestigationJobScheduler scheduler,
         IIdempotencyStore idempotencyStore,
+        IAuditWriter audit,
         IUnitOfWork unitOfWork,
         InvestigationOptions options,
         TimeProvider timeProvider
@@ -40,6 +42,7 @@ public sealed class CreateInvestigationHandler
         this._repository = repository;
         this._scheduler = scheduler;
         this._idempotencyStore = idempotencyStore;
+        this._audit = audit;
         this._unitOfWork = unitOfWork;
         this._options = options;
         this._timeProvider = timeProvider;
@@ -122,6 +125,13 @@ public sealed class CreateInvestigationHandler
 
             this._repository.Add(investigation);
             this._scheduler.Schedule(investigation, investigation.CreatedByUserId);
+            this._audit.Add(new AuditEntry(AuditActorType.User, "Investigation.Created", AuditOutcome.Success)
+            {
+                WorkspaceId = investigation.WorkspaceId,
+                ActorUserId = investigation.CreatedByUserId,
+                ResourceType = "Investigation",
+                ResourceId = investigation.Id,
+            });
 
             if (await this._unitOfWork.SaveChangesAsync(cancellationToken) == SaveOutcome.Saved)
             {

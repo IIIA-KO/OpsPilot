@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
-using OpsPilot.Api.Authentication;
 using OpsPilot.Api.Tests.Infrastructure;
 
 namespace OpsPilot.Api.Tests.Investigations;
@@ -99,12 +98,17 @@ public sealed class IdempotencyAndInputTests : IClassFixture<InvestigationApiFac
     [Fact]
     public async Task Create_ShouldReturnBadRequest_WhenKeyIsEmpty()
     {
+        using var browser = new Browser(this._factory);
+        await browser.SignInAsync(Alice);
+
         HttpContext response = await this._factory.Server.SendAsync(
             context =>
             {
                 context.Request.Method = HttpMethods.Post;
                 context.Request.Path = $"/api/v1/workspaces/{WorkspaceOne}/investigations";
-                context.Request.Headers[DevelopmentAuthenticationHandler.UserHeader] = Alice.ToString();
+                context.Request.Scheme = "https";
+                context.Request.Headers.Cookie = string.Join("; ", browser.Cookies.Select(x => $"{x.Key}={x.Value}"));
+                context.Request.Headers["X-CSRF-TOKEN"] = browser.Token;
                 context.Request.Headers[Header] = string.Empty;
                 context.Request.ContentType = "application/json";
                 byte[] body = JsonSerializer.SerializeToUtf8Bytes(ApiJson.CreateRequest(), JsonSerializerOptions.Web);

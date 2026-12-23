@@ -1,48 +1,15 @@
 using System.Reflection;
 using Microsoft.Extensions.Options;
-using Npgsql;
-using OpsPilot.Testing;
 
 namespace OpsPilot.Api.Tests.Investigations;
 
 public sealed class StartupValidationTests
 {
-    private const string UserId = "0193f0a0-0000-7000-8000-000000000101";
-    private const string WorkspaceId = "0193f0a0-0000-7000-8000-0000000001a1";
-
     private const string ConnectionSetting =
         "--ConnectionStrings:DefaultConnection=Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none";
 
     private static readonly Lazy<string> ContentRoot = new(CreateContentRoot);
-
-    [Fact]
-    public async Task Startup_ShouldFail_WhenDevelopmentAuthenticationIsEnabledOutsideDevelopment()
-    {
-        OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
-            StartAsync("Production", ConnectionSetting, "--Authentication:Development:Enabled=true"));
-
-        Assert.Contains("Authentication:Development:Enabled", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData()]
-    [InlineData("--Authentication:Development:Users:9:Workspaces:0:Role=7")]
-    public async Task Startup_ShouldFail_WhenDevelopmentMembershipHasNoKnownRole(params string[] role)
-    {
-        OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
-            StartAsync(
-                "Development",
-                [
-                    ConnectionSetting,
-                    "--Authentication:Development:Enabled=true",
-                    $"--Authentication:Development:Users:9:Id={UserId}",
-                    $"--Authentication:Development:Users:9:Workspaces:0:WorkspaceId={WorkspaceId}",
-                    .. role,
-                ]
-            ));
-
-        Assert.Contains("needs a Role", exception.Message, StringComparison.Ordinal);
-    }
+    private static readonly Lazy<string> KeysPath = new(() => Directory.CreateTempSubdirectory("opspilot-keys-").FullName);
 
     [Theory]
     [InlineData("--Investigations:MaximumTimeRangeHours=0", "Investigations")]
@@ -66,35 +33,49 @@ public sealed class StartupValidationTests
         Assert.Equal("ConnectionStrings:DefaultConnection is required.", exception.Message);
     }
 
-    [Fact]
-    public async Task Startup_ShouldFailWithoutMigrating_WhenDevelopmentDatabaseIsNotMigrated()
+    [Theory]
+    [InlineData("--Authentication:Cookie:ExpireMinutes=0", "Authentication:Cookie:ExpireMinutes")]
+    [InlineData("--Authentication:Cookie:AbsoluteExpirationHours=0", "Authentication:Cookie:AbsoluteExpirationHours")]
+    [InlineData("--ReverseProxy:TrustedProxies:0=proxy.internal", "ReverseProxy:TrustedProxies")]
+    [InlineData("--ReverseProxy:TrustedNetworks:0=10.0.0.0", "ReverseProxy:TrustedNetworks")]
+    [InlineData("--ReverseProxy:TrustedNetworks:0=10.0.0.0/99", "ReverseProxy:TrustedNetworks")]
+    [InlineData("--ReverseProxy:TrustedNetworks:0=0.0.0.0/0", "ReverseProxy:TrustedNetworks")]
+    [InlineData("--ReverseProxy:TrustedNetworks:0=::/0", "ReverseProxy:TrustedNetworks")]
+    [InlineData("--ForwardedHeaders_Enabled=true", "ForwardedHeaders_Enabled")]
+    [InlineData("--RateLimiting:Authentication:PermitLimit=0", "RateLimiting:Authentication")]
+    [InlineData("--DataProtection:KeysPath=", "DataProtection:KeysPath")]
+    [InlineData("--DataProtection:KeysPath=/nonexistent/opspilot-keys", "DataProtection:KeysPath")]
+    public async Task Startup_ShouldFail_WhenSecuritySettingIsInvalid(string setting, string name)
     {
-        await using PostgresDatabase database = await PostgresDatabase.CreateAsync(
-            migrate: false,
-            TestContext.Current.CancellationToken
-        );
+        OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            StartAsync("Production", ConnectionSetting, setting));
 
-        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            StartAsync(
-                "Development",
-                $"--ConnectionStrings:DefaultConnection={database.ConnectionString}",
-                "--Authentication:Development:Enabled=true",
-                $"--Authentication:Development:Users:0:Id={UserId}",
-                $"--Authentication:Development:Users:0:Workspaces:0:WorkspaceId={WorkspaceId}",
-                "--Authentication:Development:Users:0:Workspaces:0:Role=Member"
-            ));
+        Assert.Contains(name, exception.Message, StringComparison.Ordinal);
+    }
 
-        Assert.Contains("Apply the migrations", exception.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            new NpgsqlConnectionStringBuilder(database.ConnectionString).Password!,
-            exception.Message,
-            StringComparison.Ordinal
-        );
-        await using var connection = new NpgsqlConnection(database.ConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using NpgsqlCommand command = connection.CreateCommand();
-        command.CommandText = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'";
-        Assert.Equal(0L, await command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+    [Fact]
+    public async Task Startup_ShouldFail_WhenKeysDirectoryIsNotWritable()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Unix file modes are needed.");
+            return;
+        }
+
+        string directory = Directory.CreateTempSubdirectory("opspilot-readonly-").FullName;
+        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+                StartAsync("Production", ConnectionSetting, $"--DataProtection:KeysPath={directory}"));
+
+            Assert.Contains("DataProtection:KeysPath", exception.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(directory, exception.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory);
+        }
     }
 
     [Fact]
@@ -116,6 +97,7 @@ public sealed class StartupValidationTests
             $"--environment={environment}",
             $"--contentRoot={ContentRoot.Value}",
             "--urls=http://127.0.0.1:0",
+            $"--DataProtection:KeysPath={KeysPath.Value}",
             .. settings,
         ];
 

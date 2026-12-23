@@ -55,7 +55,8 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         var database = new TestDatabase(await PostgresDatabase.CreateAsync(cancellationToken: cancellationToken));
-        await database._services.GetRequiredService<DevelopmentDataSeeder>().SeedAsync(
+        await TestAccounts.SeedAsync(
+            database.ConnectionString,
             [],
             [new SeedMembership(database.UserId, WorkspaceId, WorkspaceRole.Member)],
             cancellationToken

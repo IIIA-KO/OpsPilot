@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -8,6 +10,10 @@ namespace OpsPilot.Api.RateLimiting;
 internal static class RateLimitingExtensions
 {
     public const string InvestigationCreationPolicy = "investigation-creation";
+    public const string AnonymousAuthenticationPolicy = "authentication";
+    public const string PasswordChangePolicy = "password-change";
+
+    private const int Ipv6PrefixBytes = 8;
 
     extension(WebApplicationBuilder builder)
     {
@@ -17,8 +23,12 @@ internal static class RateLimitingExtensions
                 .AddOptions<RateLimitingOptions>()
                 .BindConfiguration(RateLimitingOptions.SectionName)
                 .Validate(
-                    options => options.InvestigationCreation is { PermitLimit: > 0, WindowSeconds: > 0, QueueLimit: >= 0 },
+                    options => IsValid(options.InvestigationCreation),
                     $"{RateLimitingOptions.SectionName}:InvestigationCreation needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.Authentication),
+                    $"{RateLimitingOptions.SectionName}:Authentication needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
                 .ValidateOnStart();
 
@@ -37,25 +47,58 @@ internal static class RateLimitingExtensions
                 };
 
                 rateLimiter.AddPolicy(InvestigationCreationPolicy, context =>
-                {
-                    FixedWindowLimit limit = context.RequestServices
-                        .GetRequiredService<IOptions<RateLimitingOptions>>()
-                        .Value.InvestigationCreation;
-
-                    return RateLimitPartition.GetFixedWindowLimiter(
-                        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty,
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = limit.PermitLimit,
-                            Window = TimeSpan.FromSeconds(limit.WindowSeconds),
-                            QueueLimit = limit.QueueLimit,
-                            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        }
-                    );
-                });
+                    FixedWindow(context, UserPartition(context), options => options.InvestigationCreation));
+                rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>
+                    FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Authentication));
+                rateLimiter.AddPolicy(PasswordChangePolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.Authentication));
             });
 
             return builder;
         }
+    }
+
+    // One IPv6 client normally controls a whole /64, so the address alone would not limit it.
+    internal static string AddressPartition(IPAddress? address)
+    {
+        if (address is null)
+        {
+            return string.Empty;
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        return address.AddressFamily == AddressFamily.InterNetworkV6
+            ? Convert.ToHexString(address.GetAddressBytes(), 0, Ipv6PrefixBytes)
+            : address.ToString();
+    }
+
+    private static bool IsValid(FixedWindowLimit limit) =>
+        limit is { PermitLimit: > 0, WindowSeconds: > 0, QueueLimit: >= 0 };
+
+    private static string UserPartition(HttpContext context) =>
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+    private static RateLimitPartition<string> FixedWindow(
+        HttpContext context,
+        string partition,
+        Func<RateLimitingOptions, FixedWindowLimit> select
+    )
+    {
+        FixedWindowLimit limit = select(context.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value);
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partition,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limit.PermitLimit,
+                Window = TimeSpan.FromSeconds(limit.WindowSeconds),
+                QueueLimit = limit.QueueLimit,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            }
+        );
     }
 }

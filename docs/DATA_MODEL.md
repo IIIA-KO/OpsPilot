@@ -157,6 +157,7 @@ The MVP requires the following entities:
 | Evidence | Stores bounded telemetry evidence collected during an investigation | Investigation |
 | InvestigationResult | Stores structured AI analysis | Investigation |
 | BackgroundJob | Represents asynchronous application work | System / Workspace |
+| UserSession | Represents a signed-in browser | User |
 | IdempotencyRecord | Prevents duplicate processing of retried API requests | Workspace |
 | AuditEvent | Records security-sensitive and operational actions | Workspace / System |
 
@@ -179,7 +180,11 @@ The MVP uses ASP.NET Core Identity (`AUTHENTICATION_DESIGN.md`) with `IdentityUs
 | Field | Type | Required | Description |
 |---|---|---|---|
 | Id | UUID | Yes | Primary key |
-| Email | VARCHAR(320) | Yes | Normalized email address |
+| Email | VARCHAR(320) | Yes | Email address as entered, without surrounding spaces; also the user name |
+| NormalizedEmail | VARCHAR(320) | Yes | Upper-case form, unique; used for lookup |
+| PasswordHash | TEXT | No | Written by ASP.NET Core Identity; an account without one cannot sign in |
+| SecurityStamp | TEXT | Yes | Changes with the password |
+| AccessFailedCount, LockoutEnd | INTEGER, TIMESTAMPTZ | Yes, No | Wrong passwords in a row, and the end of a lock |
 | DisplayName | VARCHAR(150) | Yes | User-facing name |
 | ExternalSubject | VARCHAR(255) | No | Subject identifier from an external identity provider |
 | IsActive | BOOLEAN | Yes | Whether the account is active |
@@ -188,7 +193,8 @@ The MVP uses ASP.NET Core Identity (`AUTHENTICATION_DESIGN.md`) with `IdentityUs
 
 ### Rules
 
-- Email must be normalized before persistence.
+- Two emails that differ only by case are the same account.
+- The table also has the other `IdentityUser` columns; phone and two-factor columns are unused.
 - Email uniqueness should be enforced according to the chosen authentication model.
 - ExternalSubject must be unique within its identity provider when used.
 - Deactivated users must not be able to access protected resources.
@@ -821,7 +827,34 @@ Unique key: `(WorkspaceId, UserId, OperationName, IdempotencyKey)`
 
 ---
 
-## 5.10 AuditEvent
+## 5.10 UserSession
+
+One signed-in browser. The cookie holds only a random session key, so deleting the row ends access even for a copied cookie (ADR 0028).
+
+### Attributes
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| Id | UUID | Yes | Primary key |
+| KeyHash | BYTEA | Yes | SHA-256 hash of the session key, unique; the key itself is never stored |
+| UserId | UUID | Yes | Signed-in user |
+| CreatedAt | TIMESTAMPTZ | Yes | Sign-in time |
+| ExpiresAt | TIMESTAMPTZ | Yes | End of the session unless activity extends it |
+| AbsoluteExpiresAt | TIMESTAMPTZ | Yes | Latest possible end; `ExpiresAt` never exceeds it |
+| FailedPasswordChecks | INTEGER | Yes | Wrong current passwords during password changes in this session |
+
+### Rules
+
+- Extending a session updates an existing row and never inserts one; otherwise a request in progress could revive a deleted session.
+- A session is created only if the user is active and the password has not changed since it was checked.
+- Sign-out deletes the session, a password change the user's others, and disabling an account all of them.
+- A password change gives the remaining session a new key, so an earlier copy of its cookie stops working.
+- Too many wrong current passwords delete the session.
+- The Worker removes expired sessions.
+
+---
+
+## 5.11 AuditEvent
 
 Stores security-sensitive and operationally important actions.
 
@@ -874,6 +907,8 @@ Initial values:
 - `Investigation.Completed`
 - `Authentication.Failed`
 - `Authorization.Denied`
+
+Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `Account.Disabled`; `Workspace.Created`; `WorkspaceMembership.Created`; `Investigation.Created`, `Investigation.Cancelled`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
 
 ### Rules
 
@@ -985,6 +1020,7 @@ Job claiming and state changes must be atomic.
 The following records can be managed independently:
 
 - User.
+- UserSession.
 - IdempotencyRecord.
 - AuditEvent.
 
@@ -1020,15 +1056,24 @@ CREATE TABLE workspaces (
 CREATE TABLE users (
     id UUID PRIMARY KEY,
     email VARCHAR(320) NOT NULL,
+    normalized_email VARCHAR(320) NOT NULL,
+    password_hash TEXT,
+    security_stamp TEXT NOT NULL,
+    access_failed_count INTEGER NOT NULL,
+    lockout_end TIMESTAMPTZ,
     display_name VARCHAR(150) NOT NULL,
     external_subject VARCHAR(255),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
+    -- and the remaining IdentityUser columns
 );
 
-CREATE UNIQUE INDEX ux_users_email
-    ON users (email);
+CREATE UNIQUE INDEX ix_users_normalized_email
+    ON users (normalized_email);
+
+CREATE UNIQUE INDEX ix_users_normalized_user_name
+    ON users (normalized_user_name);
 
 CREATE UNIQUE INDEX ux_users_external_subject
     ON users (external_subject)
@@ -1301,7 +1346,24 @@ CREATE TABLE idempotency_records (
 );
 ```
 
-### 8.10 Audit Events
+### 8.10 User Sessions
+
+```sql
+CREATE TABLE user_sessions (
+    id UUID PRIMARY KEY,
+    key_hash BYTEA NOT NULL UNIQUE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    absolute_expires_at TIMESTAMPTZ NOT NULL,
+    failed_password_checks INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT ck_user_session_expiration
+        CHECK (expires_at <= absolute_expires_at)
+);
+```
+
+### 8.11 Audit Events
 
 ```sql
 CREATE TABLE audit_events (
@@ -1338,7 +1400,10 @@ Recommended initial indexes:
 
 | Table | Index | Purpose |
 |---|---|---|
-| users | Unique email | User lookup |
+| users | Unique normalized_email | User lookup |
+| user_sessions | Unique key_hash | Session lookup on every request |
+| user_sessions | user_id | Revocation |
+| user_sessions | expires_at | Cleanup |
 | workspaces | Unique slug | Workspace lookup |
 | workspace_memberships | Unique workspace_id + user_id | Membership lookup |
 | integrations | Unique workspace_id + name | Integration lookup |
@@ -1644,7 +1709,7 @@ Use EF Core Migrations as the source of truth for database schema changes.
 - Migration names should describe the change.
 - Destructive migrations require careful review.
 - Production migrations must be executed in a controlled deployment step.
-- Application startup should not blindly apply migrations in production.
+- The API and Worker apply pending migrations at startup in Development only. Every other environment uses the `migrate` command.
 - Migrations should be tested against a real PostgreSQL instance.
 
 Recommended workflow:

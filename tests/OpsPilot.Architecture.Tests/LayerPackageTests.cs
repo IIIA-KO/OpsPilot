@@ -25,6 +25,15 @@ public sealed class LayerPackageTests
         Assert.Empty(csproj.Descendants("FrameworkReference"));
     }
 
+    [Fact]
+    public void Infrastructure_ShouldNotReferenceAWebFramework()
+    {
+        XDocument csproj = LoadProject("Infrastructure");
+
+        Assert.Empty(csproj.Descendants("FrameworkReference"));
+        Assert.Equal("Microsoft.NET.Sdk", (string?)csproj.Root?.Attribute("Sdk"));
+    }
+
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]

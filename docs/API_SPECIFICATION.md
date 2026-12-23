@@ -397,6 +397,9 @@ Examples:
 - `General.Forbidden`
 - `General.RateLimitExceeded`
 - `General.ServerFailure`
+- `General.HttpsRequired`
+- `General.InvalidAntiforgeryToken`
+- `Accounts.InvalidCredentials`
 - `Workspaces.AccessDenied`
 - `Investigations.NotFound`
 - `Investigations.InvalidStateTransition`
@@ -477,12 +480,56 @@ Anything more detailed than §9.2, if implemented, must require administrative a
 
 The public hosted demo must not expose internal infrastructure topology.
 
-## 10. Current User Endpoints
+## 10. Authentication Endpoints
 
-### 10.1 Get current user
+All authentication endpoints live under `/api/v1/auth` (D-32). Responses carry `Cache-Control: no-store`. The session is an `HttpOnly` cookie; no endpoint returns it, or any other credential, in a body.
+
+Every `POST`, `PUT`, `PATCH` and `DELETE` under `/api/v1`, sign-in included, needs an antiforgery token (§10.1). A missing or invalid token returns `400` with `General.InvalidAntiforgeryToken`; where sign-in is required, an anonymous request gets `401` first. Outside local development a plain HTTP request returns `400` with `General.HttpsRequired` (health endpoints excepted).
+
+Login, registration and password change are rate-limited (`429`, `General.RateLimitExceeded`).
+
+### 10.1 Get an antiforgery token
 
 ```http
-GET /api/v1/me
+GET /api/v1/auth/antiforgery
+```
+
+Authentication: None.
+
+Response: `200 OK`
+
+```json
+{ "token": "CfDJ8..." }
+```
+
+Send the token in the `X-CSRF-TOKEN` header together with the cookies. A token belongs to the user it was issued to, so fetch a new one after signing in and after signing out.
+
+### 10.2 Sign in
+
+```http
+POST /api/v1/auth/login
+```
+
+```json
+{ "email": "engineer@example.com", "password": "..." }
+```
+
+Response: `200 OK` with the body of §10.4, and the session cookie.
+
+A missing or over-long field returns `400` with `General.Validation`. Every other failure returns the same `401` with `Accounts.InvalidCredentials`: unknown email, wrong password, disabled or locked account. Signing in always starts a new session and ends the one the browser held before.
+
+### 10.3 Sign out
+
+```http
+POST /api/v1/auth/logout
+```
+
+Authentication: Required. Response: `204 No Content`. The session is deleted, so a copy of the cookie stops working too.
+
+### 10.4 Get current user
+
+```http
+GET /api/v1/auth/me
 ```
 
 Authentication: Required.
@@ -491,21 +538,53 @@ Response: `200 OK`
 
 ```json
 {
-  "id": "user-123",
+  "id": "0193f0a0-0000-7000-8000-000000000001",
   "email": "engineer@example.com",
   "displayName": "Alex Engineer",
   "workspaces": [
     {
-      "id": "workspace-123",
-      "name": "Production"
+      "id": "0193f0a0-0000-7000-8000-0000000000a1",
+      "name": "Production",
+      "slug": "production",
+      "role": "Owner"
     }
   ]
 }
 ```
 
-The endpoint returns the authenticated user's basic profile and accessible workspaces.
+`role` is for display. The server checks permissions on every request.
 
-It must not expose authentication tokens or internal identity provider secrets.
+### 10.5 Change password
+
+```http
+POST /api/v1/auth/change-password
+```
+
+```json
+{ "currentPassword": "...", "newPassword": "..." }
+```
+
+Authentication: Required. Response: `204 No Content`. The user's other sessions end; the current one stays, with a new cookie.
+
+A wrong current password returns `400` with `Accounts.InvalidCurrentPassword`, so that a client does not mistake it for an expired session. After too many wrong passwords (`Authentication:Lockout:MaxFailedAccessAttempts`) the session ends and the next request gets `401`. The sign-in lock does not block this endpoint: anyone who knows the email can cause that lock.
+
+A new password that breaks the policy returns `400` with `General.Validation` and, for example, `Accounts.PasswordTooShort`, or `Accounts.Rejected` when no more specific code exists. If the account changes at the same moment, the answer is `409` with `Accounts.ConcurrentChange`. If the session or the account ended meanwhile, it is `401`.
+
+### 10.6 Register
+
+```http
+POST /api/v1/auth/register
+```
+
+```json
+{ "email": "engineer@example.com", "displayName": "Alex Engineer", "password": "..." }
+```
+
+Returns `403` with `Accounts.RegistrationDisabled` unless the deployment enables registration (`Authentication:RegistrationEnabled`, off by default).
+
+When enabled, the response is `202 Accepted` without a body, whether or not the email already has an account. This does not fully hide accounts: whoever registers an email can try to sign in with it and learn whether it was free. Email confirmation would close that gap (AUTHENTICATION_DESIGN §19). A new account has no workspace and is not signed in. Invalid input returns `400` with `General.Validation`.
+
+Limits for all endpoints in this section: email 320 characters, display name 150, password 1024.
 
 ## 11. Workspace Endpoints
 
@@ -785,7 +864,7 @@ POST /api/v1/workspaces/{workspaceId}/integrations/{integrationId}/test
 
 Authentication: Required.
 
-Authorization: Workspace integration access required.
+Authorization: Owner or Admin (D-34). A test sends a request to a customer system, so read access is not enough.
 
 Response: `200 OK`
 
@@ -1005,7 +1084,7 @@ Response: `202 Accepted`
 
 The actual status may remain `running` until cancellation has been processed.
 
-A member can cancel only an investigation they created (AUTHENTICATION_DESIGN §11.2); otherwise the answer is `403` with `Workspaces.AccessDenied`. An investigation that no Worker has started is cancelled at once, and the response says `cancelled`.
+A Member can cancel only an investigation they created; an Owner or Admin can cancel any in the workspace (AUTHENTICATION_DESIGN §11.2). Otherwise the answer is `403` with `Workspaces.AccessDenied`. An investigation that no Worker has started is cancelled at once, and the response says `cancelled`.
 
 If the investigation has already completed, failed or been cancelled, return `409 Conflict` with `Investigations.CannotBeCancelled`. Repeating the request while cancellation is pending succeeds.
 
@@ -1470,7 +1549,11 @@ Not every endpoint described in this document must be implemented immediately.
 
 ### Priority 1: MVP essentials
 
-- `GET /api/v1/me`
+- `GET /api/v1/auth/antiforgery`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/logout`
+- `GET /api/v1/auth/me`
+- `POST /api/v1/auth/change-password`
 - `GET /api/v1/workspaces`
 - `POST /api/v1/workspaces`
 - `GET /api/v1/workspaces/{workspaceId}`

@@ -215,15 +215,9 @@ Workspace creation and membership assignment must follow explicit application ru
 
 ### 6.2 Registration configuration
 
-Registration should be configurable.
+Registration is off by default and enabled with `Authentication:RegistrationEnabled`. A registered account has no workspace.
 
-Possible modes:
-
-- `enabled`: Users may create accounts.
-- `disabled`: Only administrators or pre-provisioned accounts may create users.
-- `invitation_only`: Users require an invitation or another approved provisioning mechanism.
-
-The exact configuration values should be finalized in `CONFIGURATION.md` during implementation.
+An operator creates accounts with Worker commands, which need access to the server (`DEPLOYMENT.md` §7.9): `create-owner` creates an account with a new workspace, `add-user` an account in an existing one, and `disable-user` disables an account and deletes its sessions.
 
 ### 6.3 Duplicate accounts
 
@@ -286,9 +280,9 @@ The operation should:
 2. Validate the current password.
 3. Validate the new password.
 4. Apply the password change through Identity.
-5. Handle session invalidation according to the selected security policy.
+5. Delete the user's other sessions and give the current one a new key, so an earlier copy of its cookie stops working.
 
-Changing a password should invalidate or re-evaluate existing sessions where appropriate.
+Too many wrong current passwords end the session. The sign-in lock does not block a password change, because anyone who knows the email can cause that lock.
 
 ### 7.4 Password reset
 
@@ -324,6 +318,8 @@ Recommended properties:
 | Expiration | Configurable |
 | Sliding expiration | Configurable |
 
+The cookies are named `__Host-OpsPilot.Auth` and `__Host-OpsPilot.Csrf`, which makes the browser insist on `Secure`, `Path=/` and no `Domain`. Local development uses plain HTTP, so there the prefix is dropped (D-36). The environment decides this; no setting can weaken it.
+
 The cookie must not be accessible through JavaScript.
 
 Do not store authentication cookies or session credentials in:
@@ -343,7 +339,7 @@ Support:
 - Explicit logout.
 - Session invalidation after important security events.
 
-Do not use indefinitely valid authentication sessions.
+Do not use indefinitely valid authentication sessions. A session ends after a period without use, and in any case at a fixed maximum age that activity does not extend (`CONFIGURATION.md` §7).
 
 ### 8.3 Logout
 
@@ -360,7 +356,7 @@ The design should support revoking sessions when:
 - A security incident requires invalidation.
 - An administrator disables an account.
 
-Sessions are stored in PostgreSQL and the cookie holds only a protected reference, so deleting a session revokes it (ADR 0028). Logout deletes the current session, a password change deletes the user's other sessions, and disabling an account deletes all of them.
+Sessions are stored in PostgreSQL and the cookie holds only a protected reference, so deleting a session revokes it (ADR 0028). Logout deletes the current session, a password change deletes the user's other sessions and replaces the current one's key, and disabling an account deletes all of them.
 
 Do not assume that deleting a browser cookie automatically revokes a copied cookie.
 
@@ -376,6 +372,7 @@ Requirements:
 - Validate antiforgery tokens on protected requests.
 - Do not rely exclusively on `SameSite` cookie behavior.
 - Keep frontend token handling separate from authentication cookie handling.
+- The frontend gets the token from `GET /api/v1/auth/antiforgery`, sends it in `X-CSRF-TOKEN`, and fetches a new one after signing in or out (D-36).
 
 The login and logout flows must follow the selected antiforgery configuration.
 
@@ -404,15 +401,7 @@ Suggested endpoint:
 GET /api/v1/auth/me
 ```
 
-Example response:
-
-```json
-{
-  "id": "user-id",
-  "email": "user@example.com",
-  "emailConfirmed": true
-}
-```
+The response is defined in `API_SPECIFICATION.md` §10.4.
 
 The response must not include:
 
@@ -473,7 +462,7 @@ Suggested endpoint:
 POST /api/v1/auth/register
 ```
 
-The endpoint should exist only when registration is enabled.
+The endpoint answers `403` with `Accounts.RegistrationDisabled` unless registration is enabled.
 
 ### 9.6 Password change endpoint
 
@@ -653,13 +642,14 @@ Conceptual permissions may include:
 | View workspace | Yes | Yes | Yes | Yes |
 | Manage workspace settings | Yes | Yes | No | No |
 | Manage members | Yes | Yes | No | No |
-| Manage integrations | Yes | Yes | No | No |
+| Manage and test integrations | Yes | Yes | No | No |
 | Create investigations | Yes | Yes | Yes | No |
 | View investigations | Yes | Yes | Yes | Yes |
 | Cancel own investigation | Yes | Yes | Yes | No |
+| Cancel any investigation | Yes | Yes | No | No |
 | Delete workspace | Yes | No | No | No |
 
-This is an initial permission matrix, not a finalized product contract.
+This matrix is decided (D-34).
 
 Some permissions may need additional ownership or resource-level checks.
 
@@ -738,48 +728,14 @@ Workspace membership remains a separate application concern.
 
 Authentication configuration should be centralized and validated at startup.
 
-Suggested configuration contract:
-
-```json
-{
-  "Authentication": {
-    "RegistrationEnabled": true,
-    "RegistrationMode": "enabled",
-    "RequireConfirmedEmail": false,
-    "Cookie": {
-      "Name": "__Host-OpsPilot.Auth",
-      "HttpOnly": true,
-      "SecurePolicy": "Always",
-      "SameSite": "Lax",
-      "ExpireMinutes": 60,
-      "SlidingExpiration": true
-    },
-    "Password": {
-      "RequiredLength": 12,
-      "RequireDigit": false,
-      "RequireUppercase": false,
-      "RequireLowercase": false,
-      "RequireNonAlphanumeric": false
-    },
-    "Lockout": {
-      "Enabled": true,
-      "MaxFailedAccessAttempts": 5,
-      "LockoutMinutes": 15
-    }
-  }
-}
-```
-
-This example illustrates the configuration structure.
-
-The exact settings and defaults must be validated during implementation.
+The settings and defaults are listed in `CONFIGURATION.md` §7.
 
 ### 13.1 Environment-specific behavior
 
 **Development**
 - Registration may be enabled.
 - Local HTTP may be permitted through a development-only cookie configuration.
-- Test accounts may be seeded in a development environment.
+- There is no separate development sign-in: accounts are created with the operator commands and sign in like any other.
 
 **Self-hosted**
 - Registration must be configurable.
@@ -792,7 +748,7 @@ The exact settings and defaults must be validated during implementation.
 - Demo accounts must have isolated workspace data.
 - Demo access must not expose internal infrastructure.
 
-Never use development authentication settings in production.
+Never run a reachable deployment as the Development environment: it allows sign-in over plain HTTP.
 
 ## 14. Frontend Authentication Flow
 
@@ -876,6 +832,8 @@ Apply:
 - Monitoring of repeated failures.
 
 Avoid permanent account lockout behavior that could allow attackers to deny service to legitimate users.
+
+The lock is temporary (`CONFIGURATION.md` §7.1) and does not affect sessions that already exist. Someone who keeps guessing can still keep new sign-ins to an account locked.
 
 ### 15.3 Session security
 
@@ -1056,18 +1014,14 @@ Authentication is considered implemented when:
 
 ## 19. Open Questions
 
-The following decisions should be finalized during implementation:
+Decided in Phase 2.5: registration is off by default and creates no workspace; a user can belong to several workspaces; roles are an enum stored as text; the session lifetime is configurable and capped; a password change ends the user's other sessions.
 
-1. Should registration be enabled by default for self-hosted installations?
-2. Should email confirmation be mandatory?
-3. Should password reset be postponed until email delivery is implemented?
-4. Should the initial workspace be created automatically during registration?
-5. Should a user be allowed to belong to multiple workspaces in the first MVP?
-6. Should the hosted demo use pre-created accounts or restricted registration?
-7. Should workspace roles be stored as strings, enums, or a more flexible permission model?
-8. Should the API and frontend always be hosted under the same origin?
-9. What is the required session lifetime?
-10. What is the exact session invalidation strategy after password changes?
+Still open:
+
+1. Should email confirmation be mandatory? There is no email delivery yet.
+2. Should password reset be postponed until email delivery is implemented? Until then a forgotten password has no recovery path.
+3. Should the hosted demo use pre-created accounts or restricted registration?
+4. Should the API and frontend always be hosted under the same origin?
 
 Do not introduce unnecessary complexity while these questions remain open.
 

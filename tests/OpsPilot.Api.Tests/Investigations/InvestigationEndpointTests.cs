@@ -214,9 +214,10 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task Request_ShouldReturnUnauthorized_WhenDevelopmentUserIsUnknown(string method, string template)
+    public async Task Request_ShouldReturnUnauthorized_WhenCookieIsForged(string method, string template)
     {
-        using HttpClient client = this._factory.ClientFor(Guid.NewGuid());
+        using HttpClient client = this._factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Cookie", $"{Browser.AuthCookie}=not-a-protected-ticket");
 
         using HttpResponseMessage response = await SendAsync(client, method, template, WorkspaceOne, Guid.NewGuid());
 

@@ -35,7 +35,8 @@ internal sealed class TestWorker : IAsyncDisposable
         TestDatabase database,
         FakeSteps? steps = null,
         Dictionary<string, string?>? jobOptions = null,
-        TimeSpan? gracePeriod = null
+        TimeSpan? gracePeriod = null,
+        Dictionary<string, string?>? extraSettings = null
     )
     {
         steps ??= new FakeSteps();
@@ -51,6 +52,11 @@ internal sealed class TestWorker : IAsyncDisposable
         foreach ((string key, string? value) in jobOptions ?? [])
         {
             settings[$"BackgroundJobs:{key}"] = value;
+        }
+
+        foreach ((string key, string? value) in extraSettings ?? [])
+        {
+            settings[key] = value;
         }
 
         WebApplicationBuilder builder = WebApplication.CreateBuilder(

@@ -145,7 +145,7 @@ ConnectionStrings__DefaultConnection
 AiProvider__Provider
 AiProvider__Model
 AiProvider__ApiKey
-Authentication__SigningKey
+DataProtection__KeysPath
 ```
 
 ### 4.2 Naming Rules
@@ -166,7 +166,7 @@ Examples:
 |---|---|
 | HTTP server | API |
 | Database | API and Worker |
-| Authentication | API |
+| Authentication | API; the Worker's operator commands read the password length |
 | AI provider | Worker |
 | Integration execution | Worker |
 | Background job processing | Worker |
@@ -289,57 +289,42 @@ Do not perform destructive database operations automatically during ordinary app
 
 ## 7. Authentication Configuration
 
-OpsPilot uses ASP.NET Core Identity with cookie authentication (`AUTHENTICATION_DESIGN.md`, D-40).
+OpsPilot uses ASP.NET Core Identity with cookie authentication (`AUTHENTICATION_DESIGN.md`, D-40). Invalid values stop the host at startup with a message that names the setting.
 
-Until Identity is implemented, local development uses `Authentication:Development` (`Enabled`, `Users[].Id`, `Users[].Workspaces[].WorkspaceId`, `Users[].Workspaces[].Role`): a request header `X-OpsPilot-Dev-User: <user id>` authenticates a configured user. `Role` is required for every workspace; a missing or unknown role fails startup. Enabling it in any environment other than Development fails startup; it is off by default and must never be enabled in the public deployment (PLAN §1.4, Phase 8 entry gate). The token settings below (`SigningKey`, `Issuer`, `Audience`, `AccessTokenLifetimeMinutes`) belong to a token-based design that is not used; replace them with the cookie and Data Protection settings from `AUTHENTICATION_DESIGN.md` when authentication is implemented.
+### 7.1 Accounts and sessions
 
-### 7.1 Configuration Section
-
-```text
-Authentication
-```
-
-Proposed structure:
-
-```json
-{
-  "Authentication": {
-    "SigningKey": "",
-    "Issuer": "OpsPilot",
-    "Audience": "OpsPilot",
-    "AccessTokenLifetimeMinutes": 30
-  }
-}
-```
-
-### 7.2 Settings
-
-| Setting | Type | Description |
+| Setting | Default | Description |
 |---|---|---|
-| SigningKey | Secret string | Cryptographic signing key |
-| Issuer | String | Token issuer |
-| Audience | String | Token audience |
-| AccessTokenLifetimeMinutes | Integer | Access token lifetime |
+| `Authentication:RegistrationEnabled` | `false` | Whether anyone who can reach the API can create an account. Emails are not confirmed, so turning it on lets strangers find out which emails have accounts and register emails that are not theirs |
+| `Authentication:Cookie:ExpireMinutes` | 60 | Session lifetime without activity, 1 to 1440 |
+| `Authentication:Cookie:SlidingExpiration` | `true` | Whether activity extends the session |
+| `Authentication:Cookie:AbsoluteExpirationHours` | 12 | Maximum session age, which activity never extends, 1 to 720 |
+| `Authentication:Password:RequiredLength` | 12 | Minimum password length, 8 to 128. There are no composition rules |
+| `Authentication:Lockout:MaxFailedAccessAttempts` | 5 | Wrong passwords before sign-in to the account is locked, and wrong current passwords before a session ends during a password change, 1 to 100 |
+| `Authentication:Lockout:LockoutMinutes` | 15 | How long a lock lasts, 1 to 1440 |
 
-The example describes a possible token-based authentication configuration. The actual authentication mechanism must follow the authentication decision recorded in the architecture and API design.
+The operator commands create accounts, so they read the password length too. In Compose, set it on `api` and on `migrate`, the service that runs the commands.
 
-### 7.3 Security Requirements
+There is no setting for the cookie's `Secure`, `HttpOnly` or `SameSite` attributes, or for allowing plain HTTP. Only the Development environment relaxes them.
 
-- Signing keys must be generated securely.
-- Signing keys must not be committed.
-- Keys must meet the requirements of the selected cryptographic algorithm.
-- Token lifetimes must be bounded.
-- Issuer and audience must be validated.
-- Tokens must not be logged.
-- Signing key rotation must be planned.
+### 7.2 Data Protection keys
 
-Do not use a fixed development key in hosted or self-hosted production environments.
+| Setting | Default | Description |
+|---|---|---|
+| `DataProtection:KeysPath` | none; `.keys` in the API project in Development | Directory for the keys that protect cookies. Outside Development it is required and must already exist, be writable and survive restarts |
 
-### 7.4 Local Development
+Losing the directory signs every user out. Anyone who can read it can forge antiforgery tokens and cookies, though a forged cookie still needs the key of a stored session. Restrict access to it and never commit it.
 
-Use .NET User Secrets or a local secret provider.
+### 7.3 Reverse proxy
 
-Development defaults must not be reused in production.
+| Setting | Default | Description |
+|---|---|---|
+| `ReverseProxy:TrustedProxies` | empty | IP addresses whose `X-Forwarded-For` and `X-Forwarded-Proto` headers are used |
+| `ReverseProxy:TrustedNetworks` | empty | The same, as CIDR ranges |
+
+Nothing is trusted by default, not even loopback. List only the proxy: a trusted sender can claim any client address and claim that a request used HTTPS. `X-Forwarded-Host` is never used.
+
+ASP.NET Core's own switch, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, trusts every sender, so the API refuses to start with it. An empty list entry, or a network that covers every address (`0.0.0.0/0`), also stops startup.
 
 ---
 
@@ -975,6 +960,8 @@ The hosted demo should use stricter limits than unrestricted self-hosted install
 
 Rate limiting must not rely exclusively on IP addresses when a more appropriate authenticated user or workspace identity is available.
 
+`RateLimiting:Authentication` (default 10 requests per 60 seconds) limits login and registration per client address, and password change per user.
+
 Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `WindowSeconds`, `QueueLimit`), a fixed window per authenticated user. Rejections return `429` Problem Details (`General.RateLimitExceeded`) with `Retry-After`. Invalid values fail startup.
 
 ---
@@ -1033,7 +1020,6 @@ Example:
 
 ```dotenv
 POSTGRES_PASSWORD=CHANGE_ME
-AUTHENTICATION_SIGNING_KEY=CHANGE_ME
 CREDENTIAL_ENCRYPTION_KEY=CHANGE_ME
 AI_PROVIDER_API_KEY=CHANGE_ME
 ```
@@ -1049,7 +1035,6 @@ Example:
 ```yaml
 environment:
   ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING}
-  Authentication__SigningKey: ${AUTHENTICATION_SIGNING_KEY}
   Security__CredentialEncryptionKey: ${CREDENTIAL_ENCRYPTION_KEY}
   AiProvider__ApiKey: ${AI_PROVIDER_API_KEY}
 ```
@@ -1215,7 +1200,7 @@ Characteristics:
 - Debug logging.
 - Local AI provider credentials.
 - Relaxed resource limits for development.
-- Explicit development authentication configuration.
+- Sign-in over plain HTTP.
 
 Development must still enforce basic security protections.
 
@@ -1262,9 +1247,12 @@ It is not intended to contain production secrets.
     "PublicBaseUrl": "http://localhost:8080"
   },
   "Authentication": {
-    "Issuer": "OpsPilot",
-    "Audience": "OpsPilot",
-    "AccessTokenLifetimeMinutes": 30
+    "RegistrationEnabled": false,
+    "Cookie": {
+      "ExpireMinutes": 60,
+      "SlidingExpiration": true,
+      "AbsoluteExpirationHours": 12
+    }
   },
   "AiProvider": {
     "Provider": "OpenAI",
@@ -1345,11 +1333,10 @@ Before releasing a deployment, verify:
 
 ### Authentication
 
-- [ ] Signing key is configured.
-- [ ] Token issuer is configured.
-- [ ] Token audience is configured.
-- [ ] Token lifetime is bounded.
-- [ ] Key material is not exposed.
+- [ ] The API is reachable over HTTPS only, and `ReverseProxy` lists the proxy and nothing else.
+- [ ] `DataProtection:KeysPath` is on persistent storage with restricted access.
+- [ ] Registration is off, or on by intent.
+- [ ] Session lifetimes fit the deployment.
 
 ### AI
 

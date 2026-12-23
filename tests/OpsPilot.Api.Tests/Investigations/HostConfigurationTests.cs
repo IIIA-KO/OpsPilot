@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using OpsPilot.Api.Authentication;
 using OpsPilot.Api.Tests.Infrastructure;
 
 namespace OpsPilot.Api.Tests.Investigations;
@@ -17,22 +16,6 @@ public sealed class HostConfigurationTests : IClassFixture<ApiFactory>
     public HostConfigurationTests(ApiFactory factory)
     {
         this._factory = factory;
-    }
-
-    [Fact]
-    public async Task DevelopmentUserHeader_ShouldBeIgnored_WhenEnvironmentIsProduction()
-    {
-        using WebApplicationFactory<Program> factory = this._factory.WithWebHostBuilder(builder =>
-            builder.UseEnvironment("Production"));
-        using HttpClient client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add(DevelopmentAuthenticationHandler.UserHeader, InvestigationApiFactory.Alice.ToString());
-
-        using HttpResponseMessage response = await client.GetAsync(
-            $"/api/v1/workspaces/{InvestigationApiFactory.WorkspaceOne}/investigations",
-            TestContext.Current.CancellationToken
-        );
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -53,7 +36,12 @@ public sealed class HostConfigurationTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("/api/v1/workspaces/{workspaceId}/investigations", body, StringComparison.Ordinal);
-        Assert.Contains(DevelopmentAuthenticationHandler.UserHeader, body, StringComparison.Ordinal);
+        Assert.Contains("\"SessionCookie\"", body, StringComparison.Ordinal);
+        Assert.Contains("X-CSRF-TOKEN", body, StringComparison.Ordinal);
+        using var document = System.Text.Json.JsonDocument.Parse(body);
+        System.Text.Json.JsonElement paths = document.RootElement.GetProperty("paths");
+        Assert.False(paths.GetProperty("/api/v1/auth/login").GetProperty("post").TryGetProperty("security", out _));
+        Assert.True(paths.GetProperty("/api/v1/auth/me").GetProperty("get").TryGetProperty("security", out _));
     }
 
     [Fact]

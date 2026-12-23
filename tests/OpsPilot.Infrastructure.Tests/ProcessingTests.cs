@@ -5,7 +5,7 @@ using OpsPilot.Domain;
 using OpsPilot.Domain.Investigations;
 using OpsPilot.Domain.Workspaces;
 using OpsPilot.Infrastructure.Jobs;
-using OpsPilot.Infrastructure.Persistence;
+using OpsPilot.Testing;
 
 namespace OpsPilot.Infrastructure.Tests;
 
@@ -287,10 +287,10 @@ public sealed class ProcessingTests : DatabaseTest
     }
 
     [Fact]
-    public async Task Cancel_ShouldReturnError_WhenUserIsNotCreator()
+    public async Task Cancel_ShouldReturnError_WhenMemberIsNotCreator()
     {
         Guid id = (await this.Host.CreatedAsync()).Id;
-        await this.Host.SeedAsync(new SeedMembership(TestHost.Bob, TestHost.WorkspaceOne, WorkspaceRole.Owner));
+        await this.Host.SeedAsync(new SeedMembership(TestHost.Bob, TestHost.WorkspaceOne, WorkspaceRole.Member));
         this.Host.CurrentUser.UserId = TestHost.Bob;
 
         Result<InvestigationDetails> result = await this.Host.CancelAsync(id);

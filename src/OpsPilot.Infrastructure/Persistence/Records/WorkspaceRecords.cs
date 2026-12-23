@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using OpsPilot.Domain.Workspaces;
 
 namespace OpsPilot.Infrastructure.Persistence.Records;
@@ -19,12 +20,8 @@ internal sealed class WorkspaceRecord
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
-internal sealed class UserRecord
+internal sealed class UserRecord : IdentityUser<Guid>
 {
-    public Guid Id { get; set; }
-
-    public string Email { get; set; } = string.Empty;
-
     public string DisplayName { get; set; } = string.Empty;
 
     public string? ExternalSubject { get; set; }

@@ -24,6 +24,10 @@ internal sealed class OpsPilotDbContext : DbContext
 
     public DbSet<IdempotencyRecord> IdempotencyRecords => this.Set<IdempotencyRecord>();
 
+    public DbSet<UserSessionRecord> UserSessions => this.Set<UserSessionRecord>();
+
+    public DbSet<AuditEventRecord> AuditEvents => this.Set<AuditEventRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(OpsPilotDbContext).Assembly);

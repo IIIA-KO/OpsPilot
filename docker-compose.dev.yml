@@ -1,5 +1,10 @@
-# Local development only: publishes PostgreSQL on the loopback interface for an API and Worker running on the host.
+# Local development only: publishes PostgreSQL on the loopback interface for an API and Worker running on the host,
+# and lets the API container accept sign-in over plain HTTP.
 services:
   postgres:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development

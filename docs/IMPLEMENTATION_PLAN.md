@@ -389,32 +389,32 @@ Decide D-32 (auth endpoints), D-34 (role matrix) and D-36 (antiforgery token and
 
 ## Tasks
 
-- [ ] Store users with ASP.NET Core Identity in PostgreSQL (D-33).
-- [ ] Add login, logout, current-user and password-change endpoints.
-- [ ] Add registration, controlled by deployment configuration.
-- [ ] Use secure, HTTP-only cookies with a configurable expiration.
-- [ ] Store sessions in PostgreSQL, with only a protected session reference in the cookie; add the table to `DATA_MODEL.md`.
-- [ ] Delete the current session on logout, the user's other sessions on password change, and all of them when an account is disabled.
-- [ ] Remove expired sessions.
-- [ ] Require HTTPS outside local development, including behind a trusted reverse proxy, and document the setup for self-hosting.
-- [ ] Persist the Data Protection key ring outside the container (D-25).
-- [ ] Require antiforgery tokens on state-changing requests.
-- [ ] Rate-limit the authentication endpoints.
-- [ ] Read workspace memberships and roles from PostgreSQL.
-- [ ] Provide a way to create the first account and workspace.
-- [ ] Decide whether development authentication is removed or kept for local use.
+- [x] Store users with ASP.NET Core Identity in PostgreSQL (D-33).
+- [x] Add login, logout, current-user and password-change endpoints.
+- [x] Add registration, controlled by deployment configuration.
+- [x] Use secure, HTTP-only cookies with a configurable expiration.
+- [x] Store sessions in PostgreSQL, with only a protected session reference in the cookie; add the table to `DATA_MODEL.md`.
+- [x] Delete the current session on logout, the user's other sessions on password change, and all of them when an account is disabled.
+- [x] Remove expired sessions.
+- [x] Require HTTPS outside local development, including behind a trusted reverse proxy, and document the setup for self-hosting.
+- [x] Persist the Data Protection key ring outside the container (D-25).
+- [x] Require antiforgery tokens on state-changing requests.
+- [x] Rate-limit the authentication endpoints.
+- [x] Read workspace memberships and roles from PostgreSQL.
+- [x] Provide a way to create the first account and workspace.
+- [x] Decide whether development authentication is removed or kept for local use (removed).
 
 ## Acceptance Criteria
 
-- [ ] A user can sign in, call the investigation endpoints and sign out.
-- [ ] The API is usable in Production, where development authentication cannot run.
-- [ ] A removed member loses access on the next request.
-- [ ] A copied cookie stops working after logout, password change (from another session) or account disabling.
-- [ ] Outside local development, the authentication cookie is always `Secure` and sign-in over plain HTTP is refused.
-- [ ] Sessions survive an API restart.
-- [ ] State-changing requests without a valid antiforgery token are rejected.
-- [ ] Login failures do not reveal whether an account exists.
-- [ ] Passwords and cookies never appear in logs or responses.
+- [x] A user can sign in, call the investigation endpoints and sign out.
+- [x] The API is usable in Production, where development authentication cannot run.
+- [x] A removed member loses access on the next request.
+- [x] A copied cookie stops working after logout, password change (from another session) or account disabling.
+- [x] Outside local development, the authentication cookie is always `Secure` and sign-in over plain HTTP is refused.
+- [x] Sessions survive an API restart.
+- [x] State-changing requests without a valid antiforgery token are rejected.
+- [x] Login failures do not reveal whether an account exists.
+- [x] Passwords and cookies never appear in logs or responses.
 
 ## Tests
 

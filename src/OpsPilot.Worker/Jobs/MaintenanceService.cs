@@ -36,6 +36,11 @@ internal sealed partial class MaintenanceService : BackgroundService
                 (store, now) => store.RemoveExpiredAsync(now, stoppingToken),
                 stoppingToken
             );
+            await this.RunAsync<ISessionStore>(
+                "session cleanup",
+                (store, _) => store.RemoveExpiredAsync(stoppingToken),
+                stoppingToken
+            );
 
             await Task.Delay(this._timings.MaintenanceInterval, this._timeProvider, stoppingToken);
         }

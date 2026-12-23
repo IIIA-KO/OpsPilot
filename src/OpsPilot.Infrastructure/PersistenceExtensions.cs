@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -5,8 +6,10 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Jobs;
+using OpsPilot.Infrastructure.Accounts;
 using OpsPilot.Infrastructure.Jobs;
 using OpsPilot.Infrastructure.Persistence;
+using OpsPilot.Infrastructure.Persistence.Records;
 
 namespace OpsPilot.Infrastructure;
 
@@ -39,13 +42,78 @@ public static class PersistenceExtensions
             services.Replace(ServiceDescriptor.Singleton<TimeProvider, MicrosecondTimeProvider>());
             services.TryAddSingleton(new JobOptions());
             services.TryAddSingleton<DatabaseMigrator>();
-            services.TryAddSingleton<DevelopmentDataSeeder>();
             services.TryAddScoped<IUnitOfWork, UnitOfWork>();
             services.TryAddScoped<IInvestigationRepository, InvestigationRepository>();
             services.TryAddScoped<IInvestigationJobScheduler, InvestigationJobScheduler>();
             services.TryAddScoped<IIdempotencyStore, IdempotencyStore>();
             services.TryAddScoped<IWorkspaceMembershipReader, WorkspaceMembershipReader>();
             services.TryAddScoped<IJobQueue, JobQueue>();
+            services.AddAccounts();
+
+            return services;
+        }
+
+        private void AddAccounts()
+        {
+            services.AddOptions<AccountPasswordOptions>()
+                .Configure<IServiceProvider>((options, provider) =>
+                    provider.GetService<IConfiguration>()?.GetSection(AccountPasswordOptions.SectionName).Bind(options))
+                .Validate(
+                    options => options.IsValid,
+                    $"{AccountPasswordOptions.SectionName}:RequiredLength must be between 8 and 128."
+                )
+                .ValidateOnStart();
+            services.AddIdentityCore<UserRecord>().AddEntityFrameworkStores<OpsPilotDbContext>();
+            services.AddOptions<IdentityOptions>()
+                .Configure<IOptions<AccountPasswordOptions>>((identity, password) =>
+                {
+                    identity.Password.RequiredLength = password.Value.RequiredLength;
+                    identity.Password.RequiredUniqueChars = 1;
+                    identity.Password.RequireDigit = false;
+                    identity.Password.RequireLowercase = false;
+                    identity.Password.RequireUppercase = false;
+                    identity.Password.RequireNonAlphanumeric = false;
+                    identity.User.RequireUniqueEmail = true;
+                    // The username is the email address, which may hold characters the default list rejects.
+                    identity.User.AllowedUserNameCharacters = string.Empty;
+                });
+
+            services.TryAddScoped<ISessionStore, SessionStore>();
+            services.TryAddScoped<IAuditWriter, AuditWriter>();
+        }
+    }
+
+    extension(IServiceCollection services)
+    {
+        public IServiceCollection AddAccountAccess()
+        {
+            services.AddOptions<AccountLockoutOptions>()
+                .Configure<IServiceProvider>((options, provider) =>
+                    provider.GetService<IConfiguration>()?.GetSection(AccountLockoutOptions.SectionName).Bind(options))
+                .Validate(
+                    options => options.IsValid,
+                    $"{AccountLockoutOptions.SectionName} needs MaxFailedAccessAttempts between 1 and 100 and LockoutMinutes between 1 and 1440."
+                )
+                .ValidateOnStart();
+
+            services.TryAddSingleton<DummyPasswordHash>();
+            services.TryAddScoped<AccountWriter>();
+            services.TryAddScoped<IAccountService, AccountService>();
+
+            return services;
+        }
+
+        public IServiceCollection AddStartupMigration()
+        {
+            services.AddHostedService<StartupMigrationService>();
+
+            return services;
+        }
+
+        public IServiceCollection AddAccountProvisioning()
+        {
+            services.TryAddScoped<AccountWriter>();
+            services.TryAddScoped<IAccountProvisioning, AccountProvisioning>();
 
             return services;
         }
