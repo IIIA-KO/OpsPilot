@@ -14,7 +14,7 @@ The API and the Worker are two executable projects (`OpsPilot.Api`, `OpsPilot.Wo
 - The API handles HTTP, authentication, authorization and application commands. It never calls telemetry or AI providers.
 - The Worker executes background jobs (from Phase 2, via the PostgreSQL-backed queue, ADR 0004).
 - Neither executable references the other; both are composition roots (ARCHITECTURE.md §6.1 rules 5 and 9, enforced by architecture tests).
-- The Worker hosts a minimal ASP.NET Core health endpoint (`/health/live`, `/health/ready`) on an internal port that is never published outside the container network (D-07). Liveness should also track the job-polling loop. This is not implemented yet: `/health/live` currently reports only that the process responds.
+- The Worker hosts a minimal ASP.NET Core health endpoint (`/health/live`, `/health/ready`) on an internal port that is never published outside the container network (D-07). Liveness also tracks the job-polling loop: `/health/live` fails when the loop stops advancing.
 
 ## Alternatives considered
 

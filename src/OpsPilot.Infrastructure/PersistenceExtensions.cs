@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -124,8 +125,13 @@ public static class PersistenceExtensions
         public void AddDatabaseCheck()
         {
             builder.AddDbContextCheck<OpsPilotDbContext>("database", tags: [ReadyTag]);
+            builder.AddDbContextCheck<OpsPilotDbContext>("migrations", tags: [ReadyTag], customTestQuery: IsMigratedAsync);
         }
     }
+
+    private static async Task<bool> IsMigratedAsync(OpsPilotDbContext context, CancellationToken cancellationToken) =>
+        await context.Database.CanConnectAsync(cancellationToken)
+        && !(await context.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
 
     private static bool IsConnectionString(string value)
     {

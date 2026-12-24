@@ -97,7 +97,7 @@ cp .env.example .env                      # first time only; then set POSTGRES_P
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose ps -a                      # migrate "Exited (0)"; postgres, api and worker "healthy"
 curl http://127.0.0.1:8080/health/live    # {"status":"Healthy","entries":{...}}
-curl http://127.0.0.1:8080/health/ready   # 503 while the database is unreachable
+curl http://127.0.0.1:8080/health/ready   # 503 while the database is unreachable or not migrated
 docker compose run --rm migrate create-owner --email you@example.com --name "Your Name" --workspace "My team"
 docker compose down                       # add -v to also delete the database and the cookie keys
 ```

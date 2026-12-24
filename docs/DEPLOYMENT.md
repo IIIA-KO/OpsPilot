@@ -1158,9 +1158,9 @@ It should not depend on every external service being available.
 
 Indicates whether the application can accept requests.
 
-It may verify critical dependencies such as PostgreSQL.
+It fails while PostgreSQL is unreachable or lacks migrations that this version needs.
 
-The Worker exposes the same `/health/live` and `/health/ready` endpoints through a minimal ASP.NET Core health-check host on an internal port that is not published outside the container network. Liveness fails when the job-polling loop stops advancing (decided 2026-12-20, `OPEN_DECISIONS.md` D-07).
+The Worker exposes the same `/health/live` and `/health/ready` endpoints through a minimal ASP.NET Core health-check host on an internal port that is not published outside the container network. Liveness fails when the job-polling loop has not advanced for two minutes plus the polling interval (`OPEN_DECISIONS.md` D-07). Long jobs and an unreachable database do not fail it. Compose only marks the container `unhealthy`; it does not restart it.
 
 ### 11.2 Application Logging
 

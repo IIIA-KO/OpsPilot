@@ -83,7 +83,7 @@ public sealed class SchemaTests : DatabaseTest
     }
 
     [Fact]
-    public async Task ReadinessCheck_ShouldReportHealthy_WhenDatabaseIsReachable()
+    public async Task ReadinessChecks_ShouldReportHealthy_WhenDatabaseIsMigrated()
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -95,7 +95,8 @@ public sealed class SchemaTests : DatabaseTest
             .CheckHealthAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(HealthStatus.Healthy, report.Status);
-        Assert.Contains("ready", Assert.Single(provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations).Tags);
+        Assert.Equal(["database", "migrations"], report.Entries.Keys.Order());
+        Assert.All(report.Entries.Values, entry => Assert.Contains("ready", entry.Tags));
     }
 
     [Fact]

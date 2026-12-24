@@ -21,7 +21,7 @@ public sealed class MigrationStartupTests : IClassFixture<MigrationStartupTests.
     [InlineData("Development", true)]
     [InlineData("Staging", false)]
     [InlineData("Production", false)]
-    public async Task Startup_ShouldMigrateOnlyInDevelopment(string environment, bool migrated)
+    public async Task Startup_ShouldMigrateOnlyInDevelopmentAndOtherwiseNotBeReady(string environment, bool migrated)
     {
         await using PostgresDatabase database = await PostgresDatabase.CreateAsync(
             migrate: false,
@@ -37,7 +37,7 @@ public sealed class MigrationStartupTests : IClassFixture<MigrationStartupTests.
 
         using HttpResponseMessage response = await browser.GetAsync("/health/ready");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(migrated ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable, response.StatusCode);
         await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using NpgsqlCommand command = connection.CreateCommand();

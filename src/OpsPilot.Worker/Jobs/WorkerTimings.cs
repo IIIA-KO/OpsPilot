@@ -14,4 +14,6 @@ internal sealed record WorkerTimings
     public TimeSpan MaintenanceInterval { get; init; } = TimeSpan.FromSeconds(30);
 
     public TimeSpan MaximumPollingBackoff { get; init; } = TimeSpan.FromSeconds(30);
+
+    public TimeSpan LoopStallTimeout { get; init; } = TimeSpan.FromMinutes(2);
 }

@@ -19,7 +19,7 @@ public sealed class HealthEndpointTests : IClassFixture<DatabaseApiFactory>
 
     [Theory]
     [InlineData("/health/live", "self")]
-    [InlineData("/health/ready", "self,database")]
+    [InlineData("/health/ready", "self,database,migrations")]
     public async Task Health_ShouldReportEachCheck_WhenHealthy(string path, string checks)
     {
         using HttpClient client = this._factory.CreateClient();

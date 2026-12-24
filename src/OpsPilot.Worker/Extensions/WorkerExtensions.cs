@@ -53,6 +53,7 @@ internal static class WorkerExtensions
             builder.Services.AddScoped<IInvestigationSteps, EmptyInvestigationSteps>();
             builder.Services.AddScoped<ProcessInvestigationHandler>();
             builder.Services.AddSingleton<JobRunner>();
+            builder.Services.AddSingleton<JobLoopHeartbeat>();
 
             builder.Services.AddHostedService<MaintenanceService>();
             builder.Services.AddHostedService<JobProcessingService>();

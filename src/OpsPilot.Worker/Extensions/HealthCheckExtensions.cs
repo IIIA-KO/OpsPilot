@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using OpsPilot.Hosting.Health;
 using OpsPilot.Infrastructure;
+using OpsPilot.Worker.Jobs;
 
 namespace OpsPilot.Worker.Extensions;
 
@@ -15,6 +16,7 @@ internal static class HealthCheckExtensions
         {
             builder.Services.AddHealthChecks()
                 .AddCheck("self", () => HealthCheckResult.Healthy(), [LiveTag])
+                .AddCheck<JobLoopHealthCheck>("job-loop", tags: [LiveTag])
                 .AddDatabaseCheck();
         }
     }

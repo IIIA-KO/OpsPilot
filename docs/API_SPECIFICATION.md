@@ -451,7 +451,7 @@ GET /health/ready
 
 Indicates whether the application is ready to accept requests.
 
-It may verify critical dependencies such as PostgreSQL.
+`database` fails while PostgreSQL is unreachable. `migrations` also fails while the database lacks migrations that this version needs.
 
 Example:
 
@@ -461,6 +461,12 @@ Example:
   "totalDuration": "00:00:00.0021000",
   "entries": {
     "database": {
+      "data": {},
+      "duration": "00:00:00.0020000",
+      "status": "Healthy",
+      "tags": ["ready"]
+    },
+    "migrations": {
       "data": {},
       "duration": "00:00:00.0020000",
       "status": "Healthy",

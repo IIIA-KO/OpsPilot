@@ -9,6 +9,7 @@ internal sealed partial class JobProcessingService : BackgroundService
     private readonly JobRunner _runner;
     private readonly JobOptions _options;
     private readonly WorkerTimings _timings;
+    private readonly JobLoopHeartbeat _heartbeat;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<JobProcessingService> _logger;
 
@@ -17,6 +18,7 @@ internal sealed partial class JobProcessingService : BackgroundService
         JobRunner runner,
         JobOptions options,
         WorkerTimings timings,
+        JobLoopHeartbeat heartbeat,
         TimeProvider timeProvider,
         ILogger<JobProcessingService> logger
     )
@@ -25,6 +27,7 @@ internal sealed partial class JobProcessingService : BackgroundService
         this._runner = runner;
         this._options = options;
         this._timings = timings;
+        this._heartbeat = heartbeat;
         this._timeProvider = timeProvider;
         this._logger = logger;
     }
@@ -39,12 +42,15 @@ internal sealed partial class JobProcessingService : BackgroundService
         int failures = 0;
         while (!stoppingToken.IsCancellationRequested)
         {
+            this._heartbeat.Beat();
             running.RemoveAll(task => task.IsCompleted);
             try
             {
                 if (running.Count >= this._options.MaximumConcurrentJobs)
                 {
-                    await Task.WhenAny(running).WaitAsync(stoppingToken);
+                    // Bounded, so that the loop keeps beating while long jobs fill every slot.
+                    Task slot = Task.WhenAny(running).WaitAsync(this.PollingDelay(0), this._timeProvider, stoppingToken);
+                    await slot.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                     continue;
                 }
 

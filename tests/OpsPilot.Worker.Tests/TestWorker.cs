@@ -36,7 +36,9 @@ internal sealed class TestWorker : IAsyncDisposable
         FakeSteps? steps = null,
         Dictionary<string, string?>? jobOptions = null,
         TimeSpan? gracePeriod = null,
-        Dictionary<string, string?>? extraSettings = null
+        Dictionary<string, string?>? extraSettings = null,
+        TimeSpan? stallTimeout = null,
+        Action<IServiceCollection>? configureServices = null
     )
     {
         steps ??= new FakeSteps();
@@ -71,6 +73,7 @@ internal sealed class TestWorker : IAsyncDisposable
             GracePeriod = gracePeriod ?? TimeSpan.FromSeconds(2),
             MaintenanceInterval = TimeSpan.FromMilliseconds(100),
             MaximumPollingBackoff = TimeSpan.FromMilliseconds(500),
+            LoopStallTimeout = stallTimeout ?? new WorkerTimings().LoopStallTimeout,
         };
         builder.Services.AddSingleton(timings);
         builder.Services.AddSingleton<IInvestigationSteps>(steps);
@@ -79,6 +82,8 @@ internal sealed class TestWorker : IAsyncDisposable
                 configuration.WriteRedactedJson(services.GetRequiredService<SensitiveDataRedactor>(), logs),
             preserveStaticLogger: true
         );
+
+        configureServices?.Invoke(builder.Services);
 
         WebApplication app = builder.Build();
         app.MapDefaultEndpoints();
