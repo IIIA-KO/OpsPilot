@@ -639,9 +639,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/config", "/tmp"]
-    command: caddy reverse-proxy --from opspilot.example.com --to api:8080
     ports: ["80:80", "443:443"]
-    volumes: ["caddy_data:/data"]
+    volumes: ["caddy_data:/data", "./Caddyfile:/etc/caddy/Caddyfile:ro"]
     deploy:
       resources:
         limits: { cpus: "1.0", memory: 256M, pids: 256 }
@@ -657,6 +656,18 @@ networks:
 volumes:
   caddy_data:
 ```
+
+The `Caddyfile` next to it:
+
+```text
+opspilot.example.com {
+	@health path /health /health/*
+	respond @health 404
+	reverse_proxy api:8080
+}
+```
+
+The health endpoints need no sign-in, and `/health/ready` queries the database on every call. Whatever proxy you use, keep `/health` unreachable from outside. Container health checks call the API directly and are not affected.
 
 Trust the proxy's own address, not a whole Docker network: every container in a trusted network could claim that its requests used HTTPS, and could fake client addresses. When the proxy's address changes, as with a cloud load balancer, trust only its own subnets and let a firewall admit nothing else to the API (ADR 0037).
 
@@ -1307,6 +1318,7 @@ Database persistence and backup requirements must be considered before schedulin
 - [ ] Encryption key is stored outside the database.
 - [ ] Credentials are encrypted at rest where applicable.
 - [ ] Reverse proxy trusts only configured proxy headers.
+- [ ] Reverse proxy does not pass on `/health`.
 - [ ] Database backups are configured.
 - [ ] Restore procedure has been tested.
 - [ ] Upgrade procedure is documented.
