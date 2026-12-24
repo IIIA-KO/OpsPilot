@@ -125,15 +125,96 @@ internal sealed class AccountWriter
         }
 
         await this._sessions.DeleteAllAsync(userId, cancellationToken);
-        this._audit.Add(new AuditEntry(AuditActorType.System, "Account.Disabled", AuditOutcome.Success)
-        {
-            ResourceType = "User",
-            ResourceId = userId,
-        });
+        this.AddAudit("Account.Disabled", userId);
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new Success();
+    }
+
+    public async Task<Result> EnableAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = this._timeProvider.GetUtcNow();
+        string stamp = Guid.NewGuid().ToString();
+
+        await using IDbContextTransaction transaction =
+            await this._context.Database.BeginTransactionAsync(cancellationToken);
+        int enabled = await this._context.Users.Where(x => x.Id == userId).ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(x => x.IsActive, true)
+                .SetProperty(x => x.AccessFailedCount, 0)
+                .SetProperty(x => x.LockoutEnd, (DateTimeOffset?)null)
+                .SetProperty(x => x.UpdatedAt, now)
+                .SetProperty(x => x.ConcurrencyStamp, stamp),
+            cancellationToken
+        );
+        if (enabled == 0)
+        {
+            return AccountErrors.NotFound;
+        }
+
+        this.AddAudit("Account.Enabled", userId);
+        await this._context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new Success();
+    }
+
+    public async Task<Result> ResetPasswordAsync(
+        Guid userId,
+        string newPassword,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(newPassword);
+
+        if (newPassword.Length > AccountLimits.PasswordMaxLength)
+        {
+            return AccountErrors.InvalidPassword;
+        }
+
+        await using IDbContextTransaction transaction =
+            await this._context.Database.BeginTransactionAsync(cancellationToken);
+        // User before sessions, the order that changing a password and disabling use.
+        UserRecord? user = (await this._context.Users
+            .FromSql($"SELECT * FROM users WHERE id = {userId} FOR NO KEY UPDATE")
+            .ToListAsync(cancellationToken)).SingleOrDefault();
+        if (user is null)
+        {
+            return AccountErrors.NotFound;
+        }
+
+        user.UpdatedAt = this._timeProvider.GetUtcNow();
+        user.AccessFailedCount = 0;
+        user.LockoutEnd = null;
+        IdentityResult result = await this._userManager.RemovePasswordAsync(user);
+        if (result.Succeeded)
+        {
+            result = await this._userManager.AddPasswordAsync(user, newPassword);
+        }
+
+        if (!result.Succeeded)
+        {
+            this._context.ChangeTracker.Clear();
+
+            return IdentityErrors.From(result, this._userManager.Options.Password.RequiredLength);
+        }
+
+        await this._sessions.DeleteAllAsync(userId, cancellationToken);
+        this.AddAudit("Account.PasswordReset", userId);
+        await this._context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new Success();
+    }
+
+    private void AddAudit(string action, Guid userId)
+    {
+        this._audit.Add(new AuditEntry(AuditActorType.System, action, AuditOutcome.Success)
+        {
+            ResourceType = "User",
+            ResourceId = userId,
+        });
     }
 
     // The workspace locks make two disables of its last two Owners run one after the other, so the second sees the first.

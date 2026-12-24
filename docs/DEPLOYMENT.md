@@ -684,9 +684,15 @@ Accounts are created on the server. The commands ask for the password, or read o
 docker compose run --rm migrate create-owner --email you@example.com --name "Your Name" --workspace "My team"
 docker compose run --rm migrate add-user --email new@example.com --name "New Person" --workspace my-team --role Member
 docker compose run --rm migrate disable-user --email old@example.com
+docker compose run --rm migrate enable-user --email old@example.com
+docker compose run --rm migrate reset-password --email you@example.com
 ```
 
 `disable-user` ends the account's sessions at once. It refuses to disable a workspace's last Owner unless `--allow-ownerless` is given.
+
+`enable-user` lets a disabled account sign in again with its old password. If that password may be known to someone else, run `reset-password` first.
+
+`reset-password` sets a new password, removes a sign-in lock and ends the account's sessions. A disabled account stays disabled.
 
 ### 7.10 Backup and Restore
 

@@ -15,6 +15,8 @@ internal static class OperatorCommands
     private const string CreateOwner = "create-owner";
     private const string AddUser = "add-user";
     private const string DisableUser = "disable-user";
+    private const string EnableUser = "enable-user";
+    private const string ResetPassword = "reset-password";
     private const string UndefinedTable = "42P01";
     private const string UndefinedColumn = "42703";
 
@@ -24,6 +26,8 @@ internal static class OperatorCommands
           create-owner --email <email> --name <name> --workspace <name> [--slug <slug>]
           add-user --email <email> --name <name> --workspace <slug> --role <Owner|Admin|Member|Viewer>
           disable-user --email <email> [--allow-ownerless]
+          enable-user --email <email>
+          reset-password --email <email>
         The password is asked for, or read as one line from standard input when it is redirected.
         """;
 
@@ -45,6 +49,8 @@ internal static class OperatorCommands
                 [CreateOwner, .. string[] rest] => await CreateOwnerAsync(services, rest, console, cancellationToken),
                 [AddUser, .. string[] rest] => await AddUserAsync(services, rest, console, cancellationToken),
                 [DisableUser, .. string[] rest] => await DisableUserAsync(services, rest, console, cancellationToken),
+                [EnableUser, .. string[] rest] => await EnableUserAsync(services, rest, console, cancellationToken),
+                [ResetPassword, .. string[] rest] => await ResetPasswordAsync(services, rest, console, cancellationToken),
                 _ => await MisusedAsync(console),
             };
         }
@@ -166,6 +172,60 @@ internal static class OperatorCommands
         return result switch
         {
             Success => await SucceededAsync(console, "The account is disabled and its sessions are deleted."),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> EnableUserAsync(
+        IServiceProvider services,
+        string[] args,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        if (CommandOptions.Parse(args, ["email"], [], []) is not { } options)
+        {
+            return await MisusedAsync(console);
+        }
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        Result result = await scope.ServiceProvider.GetRequiredService<IAccountProvisioning>()
+            .EnableAsync(options["email"], cancellationToken);
+
+        return result switch
+        {
+            Success => await SucceededAsync(console, "The account is enabled and can sign in with its old password."),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> ResetPasswordAsync(
+        IServiceProvider services,
+        string[] args,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        if (CommandOptions.Parse(args, ["email"], [], []) is not { } options)
+        {
+            return await MisusedAsync(console);
+        }
+
+        if (await console.ReadPasswordAsync(cancellationToken) is not { } password)
+        {
+            return Failed;
+        }
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        Result result = await scope.ServiceProvider.GetRequiredService<IAccountProvisioning>()
+            .ResetPasswordAsync(options["email"], password, cancellationToken);
+
+        return result switch
+        {
+            Success => await SucceededAsync(
+                console,
+                "The password is changed and the account's sessions are deleted. A disabled account stays disabled."
+            ),
             Error error => await FailedAsync(console, error),
         };
     }

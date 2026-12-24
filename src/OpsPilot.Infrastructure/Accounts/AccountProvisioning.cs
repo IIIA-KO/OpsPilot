@@ -126,25 +126,41 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         return await this.JoinAsync(transaction, userId, id, member.WorkspaceSlug, member.Role, cancellationToken);
     }
 
-    public async Task<Result> DisableAsync(string email, bool allowOwnerless, CancellationToken cancellationToken)
+    public async Task<Result> DisableAsync(string email, bool allowOwnerless, CancellationToken cancellationToken) =>
+        await this.FindIdAsync(email, cancellationToken) is { } userId
+            ? await this._accounts.DisableAsync(userId, allowOwnerless, cancellationToken)
+            : AccountErrors.NotFound;
+
+    public async Task<Result> EnableAsync(string email, CancellationToken cancellationToken) =>
+        await this.FindIdAsync(email, cancellationToken) is { } userId
+            ? await this._accounts.EnableAsync(userId, cancellationToken)
+            : AccountErrors.NotFound;
+
+    public async Task<Result> ResetPasswordAsync(
+        string email,
+        string newPassword,
+        CancellationToken cancellationToken
+    ) =>
+        await this.FindIdAsync(email, cancellationToken) is { } userId
+            ? await this._accounts.ResetPasswordAsync(userId, newPassword, cancellationToken)
+            : AccountErrors.NotFound;
+
+    private async Task<Guid?> FindIdAsync(string email, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(email);
 
         string address = email.Trim();
         if (address.Any(char.IsControl))
         {
-            return AccountErrors.NotFound;
+            return null;
         }
 
         string normalized = this._normalizer.NormalizeEmail(address)!;
-        Guid? userId = await this._context.Users
+
+        return await this._context.Users
             .Where(x => x.NormalizedEmail == normalized)
             .Select(x => (Guid?)x.Id)
             .SingleOrDefaultAsync(cancellationToken);
-
-        return userId is { } id
-            ? await this._accounts.DisableAsync(id, allowOwnerless, cancellationToken)
-            : AccountErrors.NotFound;
     }
 
     private async Task<Result<ProvisionedAccount>> JoinAsync(

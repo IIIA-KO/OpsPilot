@@ -217,7 +217,7 @@ Workspace creation and membership assignment must follow explicit application ru
 
 Registration is off by default and enabled with `Authentication:RegistrationEnabled`. A registered account has no workspace.
 
-An operator creates accounts with Worker commands, which need access to the server (`DEPLOYMENT.md` §7.9): `create-owner` creates an account with a new workspace, `add-user` an account in an existing one, and `disable-user` disables an account and deletes its sessions.
+An operator creates accounts with Worker commands, which need access to the server (`DEPLOYMENT.md` §7.9): `create-owner` creates an account with a new workspace, `add-user` an account in an existing one, `disable-user` disables an account and deletes its sessions, `enable-user` lets it sign in again, and `reset-password` replaces a forgotten password.
 
 ### 6.3 Duplicate accounts
 
@@ -296,7 +296,7 @@ Requirements:
 - Avoid revealing whether an email address belongs to an existing account.
 - Do not provide a fake successful reset workflow without actual token delivery.
 
-If email infrastructure is unavailable in the MVP, password reset may remain disabled.
+There is no email delivery yet, so users cannot reset a password themselves. An operator does it with `reset-password` (`DEPLOYMENT.md` §7.9), which needs no token: it sets the password, removes a sign-in lock, deletes all sessions and writes `Account.PasswordReset`. The requirements above apply to a future self-service reset.
 
 An administrator-managed recovery procedure may be documented for self-hosted installations, provided it does not bypass the application's security controls.
 
@@ -1019,7 +1019,7 @@ Decided in Phase 2.5: registration is off by default and creates no workspace; a
 Still open:
 
 1. Should email confirmation be mandatory? There is no email delivery yet.
-2. Should password reset be postponed until email delivery is implemented? Until then a forgotten password has no recovery path.
+2. Should self-service password reset be postponed until email delivery is implemented? Until then an operator resets it (§7.4).
 3. Should the hosted demo use pre-created accounts or restricted registration?
 4. Should the API and frontend always be hosted under the same origin?
 

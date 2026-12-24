@@ -11,6 +11,7 @@ namespace OpsPilot.Infrastructure.Tests;
 public sealed class AccountProvisioningTests : AccountTest
 {
     private const string SecondEmail = "dan@example.test";
+    private const string NewPassword = "another horse battery";
 
     [Fact]
     public async Task CreateOwnerAndAddUser_ShouldCreateAccountsMembershipsAndAuditRows()
@@ -143,6 +144,85 @@ public sealed class AccountProvisioningTests : AccountTest
     }
 
     [Fact]
+    public async Task Enable_ShouldUnlockAndActivateTheAccount()
+    {
+        Guid id = await this.AccountAsync();
+        await this.DisableAsync(Email, allowOwnerless: false);
+        await this.LockAsync(id);
+
+        Result result = await this.Host.RunAsync((IAccountProvisioning provisioning) =>
+            provisioning.EnableAsync($" {Email.ToUpperInvariant()} ", Token));
+
+        Assert.IsType<Success>(result.Value);
+        Assert.Equal(id, await this.VerifiedIdAsync());
+        AuditEventRecord audit = Assert.Single(await this.AuditAsync(), x => x.Action == "Account.Enabled");
+        Assert.Equal((AuditActorType.System, (Guid?)id), (audit.ActorType, audit.ResourceId));
+    }
+
+    [Fact]
+    public async Task ResetPassword_ShouldReplacePasswordUnlockAndEndEverySession()
+    {
+        Guid id = await this.AccountAsync();
+        string key = await this.SessionAsync(id);
+        NewSession verifiedBefore = await this.NewSessionAsync(id);
+        await this.LockAsync(id);
+
+        Result result = await this.ResetPasswordAsync(NewPassword);
+
+        Assert.IsType<Success>(result.Value);
+        Assert.Equal(id, await this.VerifiedIdAsync(NewPassword));
+        Assert.Equal(AccountErrors.InvalidCredentials, (await this.VerifyAsync()).Value);
+        Assert.Null(await this.FindAsync(key));
+        Assert.Null(await this.SignInAsync(verifiedBefore));
+        AuditEventRecord audit = Assert.Single(await this.AuditAsync(), x => x.Action == "Account.PasswordReset");
+        Assert.Equal((AuditActorType.System, (Guid?)id), (audit.ActorType, audit.ResourceId));
+        Assert.All(await this.RowsAsync("audit_events"), x => Assert.DoesNotContain(NewPassword, x));
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(AccountLimits.PasswordMaxLength + 1)]
+    public async Task ResetPassword_ShouldChangeNothing_WhenPasswordLengthIsNotAllowed(int length)
+    {
+        Guid id = await this.AccountAsync();
+        string key = await this.SessionAsync(id);
+        int audit = (await this.AuditAsync()).Length;
+
+        Result result = await this.ResetPasswordAsync(new string('p', length));
+
+        Assert.IsAssignableFrom<Error>(result.Value);
+        Assert.Equal(audit, (await this.AuditAsync()).Length);
+        Assert.NotNull(await this.FindAsync(key));
+        Assert.Equal(id, await this.VerifiedIdAsync());
+    }
+
+    [Fact]
+    public async Task ResetPassword_ShouldChangeNothing_WhenAuditRowsCannotBeSaved()
+    {
+        Guid id = await this.AccountAsync();
+        string key = await this.SessionAsync(id);
+        await this.RejectAuditRowsAsync();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => this.ResetPasswordAsync(NewPassword));
+
+        Assert.NotNull(await this.FindAsync(key));
+        Assert.Equal(id, await this.VerifiedIdAsync());
+    }
+
+    [Fact]
+    public async Task ResetPassword_ShouldKeepADisabledAccountDisabled()
+    {
+        Guid id = await this.AccountAsync();
+        await this.DisableAsync(Email, allowOwnerless: false);
+
+        Result result = await this.ResetPasswordAsync(NewPassword);
+
+        Assert.IsType<Success>(result.Value);
+        Assert.False((await this.UserAsync(id)).IsActive);
+        Assert.Equal(AccountErrors.InvalidCredentials, (await this.VerifyAsync(password: NewPassword)).Value);
+    }
+
+    [Fact]
     public async Task Register_ShouldCreateAccountAndAuditRowWithoutMembership()
     {
         var client = new ClientInfo(IPAddress.Loopback, "test-agent");
@@ -182,6 +262,16 @@ public sealed class AccountProvisioningTests : AccountTest
 
         Assert.Equal(AccountErrors.InvalidPassword, result.Value);
     }
+
+    private Task<Result> ResetPasswordAsync(string password) =>
+        this.Host.RunAsync((IAccountProvisioning provisioning) =>
+            provisioning.ResetPasswordAsync(Email, password, Token));
+
+    private Task<int> LockAsync(Guid id) =>
+        this.Host.QueryAsync(context => context.Users.Where(x => x.Id == id).ExecuteUpdateAsync(
+            setters => setters.SetProperty(x => x.LockoutEnd, this.Host.Clock.GetUtcNow().AddHours(1)),
+            Token
+        ));
 
     private Task<Result<Guid>> RegisterAsync(string email, ClientInfo? client) =>
         this.Host.RunAsync((IAccountService accounts) =>

@@ -63,6 +63,8 @@ Registration is off by default, so the first account comes from a command. It as
 dotnet run --project src/OpsPilot.Worker -- create-owner --email you@example.com --name "Your Name" --workspace "My team"
 dotnet run --project src/OpsPilot.Worker -- add-user --email new@example.com --name "New Person" --workspace my-team --role Member
 dotnet run --project src/OpsPilot.Worker -- disable-user --email old@example.com
+dotnet run --project src/OpsPilot.Worker -- enable-user --email old@example.com
+dotnet run --project src/OpsPilot.Worker -- reset-password --email you@example.com
 ```
 
 Signing in from a script (Development, plain HTTP):

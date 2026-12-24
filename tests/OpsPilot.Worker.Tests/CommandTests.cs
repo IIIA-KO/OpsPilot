@@ -87,6 +87,44 @@ public sealed class CommandTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EnableUser_ShouldLetADisabledAccountSignInAgain()
+    {
+        await this.RunAsync(Password, CreateOwner);
+        await this.RunAsync(null, "disable-user", "--email", "owner@example.test", "--allow-ownerless");
+        Assert.False(await this.CanSignInAsync("owner@example.test"));
+
+        CommandRun enabled = await this.RunAsync(null, "enable-user", "--email", "owner@example.test");
+
+        Assert.Equal(0, enabled.ExitCode);
+        Assert.True(await this.CanSignInAsync("owner@example.test"));
+    }
+
+    [Fact]
+    public async Task ResetPassword_ShouldReplaceTheForgottenPassword()
+    {
+        await this.RunAsync("a password they forgot", CreateOwner);
+        Assert.False(await this.CanSignInAsync("owner@example.test"));
+
+        CommandRun reset = await this.RunAsync(Password, "reset-password", "--email", "owner@example.test");
+
+        Assert.Equal(0, reset.ExitCode);
+        Assert.True(await this.CanSignInAsync("owner@example.test"));
+        this.AssertPasswordNowhere(reset);
+    }
+
+    [Theory]
+    [InlineData("enable-user")]
+    [InlineData("reset-password")]
+    public async Task Command_ShouldFail_WhenEmailIsUnknown(string command)
+    {
+        CommandRun run = await this.RunAsync(Password, command, "--email", "nobody@example.test");
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("The account does not exist.", run.Error);
+        Assert.Empty(run.Output);
+    }
+
+    [Fact]
     public async Task DisableUser_ShouldRefuseTheLastOwner_UnlessOwnerlessIsAllowed()
     {
         await this.RunAsync(Password, CreateOwner);
@@ -143,6 +181,9 @@ public sealed class CommandTests : IAsyncLifetime
     [InlineData("disable-user", "--email", "a@b.test", "--email", Canary)]
     [InlineData("disable-user", "--email", "a@b.test", "--allow-ownerless=" + Canary)]
     [InlineData("disable-user", "--email", "--allow-ownerless")]
+    [InlineData("enable-user")]
+    [InlineData("reset-password")]
+    [InlineData("reset-password", "--email", "a@b.test", "--password", Canary)]
     [InlineData(Canary)]
     public async Task Commands_ShouldPrintUsageWithoutValues_WhenArgumentsAreWrong(params string[] arguments)
     {
