@@ -6,9 +6,13 @@ internal sealed class ReverseProxyOptions
 {
     public const string SectionName = "ReverseProxy";
 
+    public int ForwardLimit { get; init; } = 1;
+
     public string[] TrustedProxies { get; init; } = [];
 
     public string[] TrustedNetworks { get; init; } = [];
+
+    public bool HasValidForwardLimit => this.ForwardLimit is >= 1 and <= 10;
 
     public bool HasValidProxies => this.TrustedProxies.All(x => IPAddress.TryParse(x, out _));
 

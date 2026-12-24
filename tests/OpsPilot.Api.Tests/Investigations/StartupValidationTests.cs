@@ -41,6 +41,8 @@ public sealed class StartupValidationTests
     [InlineData("--ReverseProxy:TrustedNetworks:0=10.0.0.0/99", "ReverseProxy:TrustedNetworks")]
     [InlineData("--ReverseProxy:TrustedNetworks:0=0.0.0.0/0", "ReverseProxy:TrustedNetworks")]
     [InlineData("--ReverseProxy:TrustedNetworks:0=::/0", "ReverseProxy:TrustedNetworks")]
+    [InlineData("--ReverseProxy:ForwardLimit=0", "ReverseProxy:ForwardLimit")]
+    [InlineData("--ReverseProxy:ForwardLimit=11", "ReverseProxy:ForwardLimit")]
     [InlineData("--ForwardedHeaders_Enabled=true", "ForwardedHeaders_Enabled")]
     [InlineData("--RateLimiting:Authentication:PermitLimit=0", "RateLimiting:Authentication")]
     [InlineData("--DataProtection:KeysPath=", "DataProtection:KeysPath")]

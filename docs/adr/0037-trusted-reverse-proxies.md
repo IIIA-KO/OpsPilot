@@ -33,4 +33,4 @@ Behind a proxy, the API sees every request as plain HTTP from the proxy's addres
   - Use `TrustedNetworks` only when the proxy's address changes, as with an AWS load balancer. Use its smallest subnets, run nothing else in them, and let a firewall or security group admit only the load balancer to the API.
   - Do not publish the API's port beyond the proxy.
 - The proxy must set `X-Forwarded-Proto` itself, not pass on a value from the client.
-- Only one proxy hop is read. Behind a CDN and a load balancer, the API sees the CDN's address as the client. Supporting that needs a setting for the number of hops.
+- One proxy is expected by default. Behind a CDN and a load balancer, set `ReverseProxy:ForwardLimit` to 2 and list both (added 2026-12-24). Reading stops at the first address that is not listed, so extra entries a client writes into the header are ignored.

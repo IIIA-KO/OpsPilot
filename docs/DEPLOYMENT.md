@@ -660,6 +660,8 @@ volumes:
 
 Trust the proxy's own address, not a whole Docker network: every container in a trusted network could claim that its requests used HTTPS, and could fake client addresses. When the proxy's address changes, as with a cloud load balancer, trust only its own subnets and let a firewall admit nothing else to the API (ADR 0037).
 
+When requests pass through more than one proxy, such as a CDN and a load balancer, set `ReverseProxy:ForwardLimit` to their number and list every one of them.
+
 ### 7.8 Database Migrations
 
 Database migrations must be version-controlled through EF Core migrations.

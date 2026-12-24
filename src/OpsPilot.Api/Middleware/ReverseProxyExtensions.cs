@@ -14,6 +14,10 @@ internal static class ReverseProxyExtensions
                 .AddOptions<ReverseProxyOptions>()
                 .BindConfiguration(ReverseProxyOptions.SectionName)
                 .Validate(
+                    options => options.HasValidForwardLimit,
+                    $"{ReverseProxyOptions.SectionName}:ForwardLimit must be between 1 and 10."
+                )
+                .Validate(
                     options => options.HasValidProxies,
                     $"{ReverseProxyOptions.SectionName}:TrustedProxies must hold IP addresses only."
                 )
@@ -32,6 +36,7 @@ internal static class ReverseProxyExtensions
                 .AddOptions<ForwardedHeadersOptions>()
                 .PostConfigure<IOptions<ReverseProxyOptions>>((options, proxy) =>
                 {
+                    options.ForwardLimit = proxy.Value.ForwardLimit;
                     options.KnownProxies.Clear();
                     options.KnownIPNetworks.Clear();
                     foreach (string address in proxy.Value.TrustedProxies)

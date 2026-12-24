@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.Api.Tests.Infrastructure;
 using OpsPilot.Testing;
@@ -71,6 +72,32 @@ public sealed class TransportSecurityTests : IClassFixture<InvestigationApiFacto
         Assert.Equal("198.51.100.7", seen.Address);
         Assert.Equal("opspilot.test", seen.Host);
         Assert.True(me.Headers.Contains("Strict-Transport-Security"));
+    }
+
+    [Theory]
+    [InlineData("1", "198.51.100.7, 10.0.0.2", "10.0.0.2")]
+    [InlineData("2", "198.51.100.7, 10.0.0.2", "198.51.100.7")]
+    [InlineData("2", "192.0.2.66, 198.51.100.7, 10.0.0.2", "198.51.100.7")]
+    [InlineData("2", "192.0.2.66, 198.51.100.7", "198.51.100.7")]
+    public async Task ForwardLimit_ShouldFindTheClientBehindTrustedProxiesOnly(string limit, string chain, string client)
+    {
+        var seen = new Seen();
+        using WebApplicationFactory<Program> factory = this.Behind(
+            seen,
+            ("ReverseProxy:TrustedProxies:0", Proxy),
+            ("ReverseProxy:TrustedProxies:1", "10.0.0.2")
+        );
+        using WebApplicationFactory<Program> limited = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["ReverseProxy:ForwardLimit"] = limit })));
+        using var browser = new Browser(limited, Plain);
+        Forward(browser, Proxy);
+        browser.Headers["X-Forwarded-For"] = chain;
+
+        using HttpResponseMessage response = await browser.GetAsync("/api/v1/auth/antiforgery");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(client, seen.Address);
     }
 
     [Theory]

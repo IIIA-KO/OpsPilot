@@ -321,6 +321,7 @@ Losing the directory signs every user out. Anyone who can read it can forge anti
 |---|---|---|
 | `ReverseProxy:TrustedProxies` | empty | IP addresses whose `X-Forwarded-For` and `X-Forwarded-Proto` headers are used |
 | `ReverseProxy:TrustedNetworks` | empty | The same, as CIDR ranges |
+| `ReverseProxy:ForwardLimit` | 1 | Number of proxies a request passes through, 1 to 10. Each of them must be in the lists above; reading stops at the first address that is not |
 
 Nothing is trusted by default, not even loopback. List only the proxy: a trusted sender can claim any client address and claim that a request used HTTPS. `X-Forwarded-Host` is never used.
 
