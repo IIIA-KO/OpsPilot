@@ -91,10 +91,7 @@ internal sealed class AccountProvisioning : IAccountProvisioning
     {
         ArgumentNullException.ThrowIfNull(member);
 
-        if (!Enum.IsDefined(member.Role))
-        {
-            throw new ArgumentException("The role is not a workspace role.", nameof(member));
-        }
+        RequireDefined(member.Role);
 
         if (!WorkspaceSlug.IsValid(member.WorkspaceSlug))
         {
@@ -124,6 +121,115 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         }
 
         return await this.JoinAsync(transaction, userId, id, member.WorkspaceSlug, member.Role, cancellationToken);
+    }
+
+    public async Task<Result> AddMemberAsync(
+        string email,
+        string workspaceSlug,
+        WorkspaceRole role,
+        CancellationToken cancellationToken
+    )
+    {
+        RequireDefined(role);
+
+        await using IDbContextTransaction transaction =
+            await this._context.Database.BeginTransactionAsync(cancellationToken);
+        Result<Membership> located = await this.LockAsync(email, workspaceSlug, cancellationToken);
+        if (located is not Membership target)
+        {
+            return (Error)located.Value!;
+        }
+
+        if (target.Record is not null)
+        {
+            return WorkspaceErrors.AlreadyMember;
+        }
+
+        this.AddMembership(target.UserId, target.WorkspaceId, role);
+        await this._context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new Success();
+    }
+
+    public async Task<Result> ChangeRoleAsync(
+        string email,
+        string workspaceSlug,
+        WorkspaceRole role,
+        CancellationToken cancellationToken
+    )
+    {
+        RequireDefined(role);
+
+        await using IDbContextTransaction transaction =
+            await this._context.Database.BeginTransactionAsync(cancellationToken);
+        Result<Membership> located = await this.LockAsync(email, workspaceSlug, cancellationToken);
+        if (located is not Membership target)
+        {
+            return (Error)located.Value!;
+        }
+
+        if (target.Record is not { } membership)
+        {
+            return WorkspaceErrors.MemberNotFound;
+        }
+
+        if (membership.Role == role)
+        {
+            return new Success();
+        }
+
+        if (await this.IsLastOwnerAsync(membership, cancellationToken))
+        {
+            return AccountErrors.LastOwner;
+        }
+
+        this.AddMembershipAudit(
+            "WorkspaceMembership.RoleChanged",
+            membership,
+            new() { ["previousRole"] = membership.Role.ToString(), ["role"] = role.ToString() }
+        );
+        membership.Role = role;
+        await this._context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new Success();
+    }
+
+    public async Task<Result> RemoveMemberAsync(
+        string email,
+        string workspaceSlug,
+        CancellationToken cancellationToken
+    )
+    {
+        await using IDbContextTransaction transaction =
+            await this._context.Database.BeginTransactionAsync(cancellationToken);
+        Result<Membership> located = await this.LockAsync(email, workspaceSlug, cancellationToken);
+        if (located is not Membership target)
+        {
+            return (Error)located.Value!;
+        }
+
+        if (target.Record is not { } membership)
+        {
+            return WorkspaceErrors.MemberNotFound;
+        }
+
+        if (await this.IsLastOwnerAsync(membership, cancellationToken))
+        {
+            return AccountErrors.LastOwner;
+        }
+
+        this.AddMembershipAudit(
+            "WorkspaceMembership.Removed",
+            membership,
+            new() { ["role"] = membership.Role.ToString() }
+        );
+        this._context.Memberships.Remove(membership);
+        await this._context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new Success();
     }
 
     public async Task<Result> DisableAsync(string email, bool allowOwnerless, CancellationToken cancellationToken) =>
@@ -172,24 +278,8 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         CancellationToken cancellationToken
     )
     {
-        DateTimeOffset now = this._timeProvider.GetUtcNow();
-        var membership = new MembershipRecord
-        {
-            Id = Guid.CreateVersion7(now),
-            UserId = userId,
-            WorkspaceId = workspaceId,
-            Role = role,
-            CreatedAt = now,
-        };
-        this._context.Memberships.Add(membership);
         this.AddAudit("Account.Created", "User", userId, null);
-        this.AddAudit(
-            "WorkspaceMembership.Created",
-            "WorkspaceMembership",
-            membership.Id,
-            workspaceId,
-            new Dictionary<string, string> { ["userId"] = userId.ToString(), ["role"] = role.ToString() }
-        );
+        this.AddMembership(userId, workspaceId, role);
 
         try
         {
@@ -208,6 +298,90 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         return new ProvisionedAccount(userId, workspaceId, slug);
     }
 
+    // User before workspace: disabling locks in the same order.
+    private async Task<Result<Membership>> LockAsync(
+        string email,
+        string workspaceSlug,
+        CancellationToken cancellationToken
+    )
+    {
+        if (await this.FindIdAsync(email, cancellationToken) is not { } userId)
+        {
+            return AccountErrors.NotFound;
+        }
+
+        if (!WorkspaceSlug.IsValid(workspaceSlug))
+        {
+            return WorkspaceErrors.NotFound;
+        }
+
+        await this._accounts.LockAsync(userId, cancellationToken);
+        List<Guid> workspaces = await this._context.Database
+            .SqlQuery<Guid>(
+                $"""
+                SELECT id AS "Value" FROM workspaces
+                WHERE slug = {workspaceSlug} AND is_active
+                FOR NO KEY UPDATE
+                """
+            )
+            .ToListAsync(cancellationToken);
+        if (workspaces is not [Guid workspaceId])
+        {
+            return WorkspaceErrors.NotFound;
+        }
+
+        MembershipRecord? record = await this._context.Memberships
+            .SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId && x.UserId == userId, cancellationToken);
+
+        return new Membership(userId, workspaceId, record);
+    }
+
+    private async Task<bool> IsLastOwnerAsync(MembershipRecord membership, CancellationToken cancellationToken)
+    {
+        if (membership.Role != WorkspaceRole.Owner)
+        {
+            return false;
+        }
+
+        List<Guid> owners = await (
+            from other in this._context.Memberships
+            join user in this._context.Users on other.UserId equals user.Id
+            where other.WorkspaceId == membership.WorkspaceId && other.Role == WorkspaceRole.Owner && user.IsActive
+            select user.Id
+        ).ToListAsync(cancellationToken);
+
+        return owners is [Guid only] && only == membership.UserId;
+    }
+
+    private void AddMembership(Guid userId, Guid workspaceId, WorkspaceRole role)
+    {
+        DateTimeOffset now = this._timeProvider.GetUtcNow();
+        var membership = new MembershipRecord
+        {
+            Id = Guid.CreateVersion7(now),
+            UserId = userId,
+            WorkspaceId = workspaceId,
+            Role = role,
+            CreatedAt = now,
+        };
+        this._context.Memberships.Add(membership);
+        this.AddMembershipAudit("WorkspaceMembership.Created", membership, new() { ["role"] = role.ToString() });
+    }
+
+    private void AddMembershipAudit(string action, MembershipRecord membership, Dictionary<string, string> metadata)
+    {
+        metadata["userId"] = membership.UserId.ToString();
+        this.AddAudit(action, "WorkspaceMembership", membership.Id, membership.WorkspaceId, metadata);
+    }
+
+    private static void RequireDefined(WorkspaceRole role)
+    {
+        if (!Enum.IsDefined(role))
+        {
+            throw new ArgumentOutOfRangeException(nameof(role), role, "The role is not a workspace role.");
+        }
+    }
+
     private void AddAudit(
         string action,
         string resourceType,
@@ -224,4 +398,6 @@ internal sealed class AccountProvisioning : IAccountProvisioning
             Metadata = metadata,
         });
     }
+
+    private sealed record Membership(Guid UserId, Guid WorkspaceId, MembershipRecord? Record);
 }

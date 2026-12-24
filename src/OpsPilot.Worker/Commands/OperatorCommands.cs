@@ -14,6 +14,9 @@ internal static class OperatorCommands
 
     private const string CreateOwner = "create-owner";
     private const string AddUser = "add-user";
+    private const string AddMember = "add-member";
+    private const string ChangeRole = "change-role";
+    private const string RemoveMember = "remove-member";
     private const string DisableUser = "disable-user";
     private const string EnableUser = "enable-user";
     private const string ResetPassword = "reset-password";
@@ -25,6 +28,9 @@ internal static class OperatorCommands
           migrate
           create-owner --email <email> --name <name> --workspace <name> [--slug <slug>]
           add-user --email <email> --name <name> --workspace <slug> --role <Owner|Admin|Member|Viewer>
+          add-member --email <email> --workspace <slug> --role <Owner|Admin|Member|Viewer>
+          change-role --email <email> --workspace <slug> --role <Owner|Admin|Member|Viewer>
+          remove-member --email <email> --workspace <slug>
           disable-user --email <email> [--allow-ownerless]
           enable-user --email <email>
           reset-password --email <email>
@@ -48,6 +54,9 @@ internal static class OperatorCommands
             {
                 [CreateOwner, .. string[] rest] => await CreateOwnerAsync(services, rest, console, cancellationToken),
                 [AddUser, .. string[] rest] => await AddUserAsync(services, rest, console, cancellationToken),
+                [AddMember, .. string[] rest] => await AddMemberAsync(services, rest, console, cancellationToken),
+                [ChangeRole, .. string[] rest] => await ChangeRoleAsync(services, rest, console, cancellationToken),
+                [RemoveMember, .. string[] rest] => await RemoveMemberAsync(services, rest, console, cancellationToken),
                 [DisableUser, .. string[] rest] => await DisableUserAsync(services, rest, console, cancellationToken),
                 [EnableUser, .. string[] rest] => await EnableUserAsync(services, rest, console, cancellationToken),
                 [ResetPassword, .. string[] rest] => await ResetPasswordAsync(services, rest, console, cancellationToken),
@@ -122,7 +131,7 @@ internal static class OperatorCommands
     )
     {
         if (CommandOptions.Parse(args, ["email", "name", "workspace", "role"], [], []) is not { } options
-            || !Enum.GetNames<WorkspaceRole>().Contains(options["role"], StringComparer.OrdinalIgnoreCase))
+            || ParseRole(options["role"]) is not { } role)
         {
             return await MisusedAsync(console);
         }
@@ -137,7 +146,7 @@ internal static class OperatorCommands
             options["name"],
             password,
             options["workspace"],
-            Enum.Parse<WorkspaceRole>(options["role"], ignoreCase: true)
+            role
         );
         await using AsyncServiceScope scope = services.CreateAsyncScope();
         Result<ProvisionedAccount> result = await scope.ServiceProvider.GetRequiredService<IAccountProvisioning>()
@@ -149,6 +158,77 @@ internal static class OperatorCommands
                 console,
                 $"Created the account in the workspace '{account.WorkspaceSlug}' as {member.Role}."
             ),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> AddMemberAsync(
+        IServiceProvider services,
+        string[] args,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        if (CommandOptions.Parse(args, ["email", "workspace", "role"], [], []) is not { } options
+            || ParseRole(options["role"]) is not { } role)
+        {
+            return await MisusedAsync(console);
+        }
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        Result result = await scope.ServiceProvider.GetRequiredService<IAccountProvisioning>()
+            .AddMemberAsync(options["email"], options["workspace"], role, cancellationToken);
+
+        return result switch
+        {
+            Success => await SucceededAsync(console, $"Added the account to the workspace as {role}."),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> ChangeRoleAsync(
+        IServiceProvider services,
+        string[] args,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        if (CommandOptions.Parse(args, ["email", "workspace", "role"], [], []) is not { } options
+            || ParseRole(options["role"]) is not { } role)
+        {
+            return await MisusedAsync(console);
+        }
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        Result result = await scope.ServiceProvider.GetRequiredService<IAccountProvisioning>()
+            .ChangeRoleAsync(options["email"], options["workspace"], role, cancellationToken);
+
+        return result switch
+        {
+            Success => await SucceededAsync(console, $"The account's role in the workspace is {role}."),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> RemoveMemberAsync(
+        IServiceProvider services,
+        string[] args,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        if (CommandOptions.Parse(args, ["email", "workspace"], [], []) is not { } options)
+        {
+            return await MisusedAsync(console);
+        }
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        Result result = await scope.ServiceProvider.GetRequiredService<IAccountProvisioning>()
+            .RemoveMemberAsync(options["email"], options["workspace"], cancellationToken);
+
+        return result switch
+        {
+            Success => await SucceededAsync(console, "Removed the account from the workspace. The account still exists."),
             Error error => await FailedAsync(console, error),
         };
     }
@@ -229,6 +309,12 @@ internal static class OperatorCommands
             Error error => await FailedAsync(console, error),
         };
     }
+
+    // Enum.TryParse alone would also accept numbers.
+    private static WorkspaceRole? ParseRole(string value) =>
+        Enum.GetNames<WorkspaceRole>().Contains(value, StringComparer.OrdinalIgnoreCase)
+            ? Enum.Parse<WorkspaceRole>(value, ignoreCase: true)
+            : null;
 
     private static async Task<int> SucceededAsync(CommandConsole console, string message)
     {

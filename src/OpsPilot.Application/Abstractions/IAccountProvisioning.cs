@@ -27,6 +27,22 @@ public interface IAccountProvisioning
 
     Task<Result<ProvisionedAccount>> AddUserAsync(NewMember member, CancellationToken cancellationToken);
 
+    Task<Result> AddMemberAsync(
+        string email,
+        string workspaceSlug,
+        WorkspaceRole role,
+        CancellationToken cancellationToken
+    );
+
+    Task<Result> ChangeRoleAsync(
+        string email,
+        string workspaceSlug,
+        WorkspaceRole role,
+        CancellationToken cancellationToken
+    );
+
+    Task<Result> RemoveMemberAsync(string email, string workspaceSlug, CancellationToken cancellationToken);
+
     Task<Result> DisableAsync(string email, bool allowOwnerless, CancellationToken cancellationToken);
 
     Task<Result> EnableAsync(string email, CancellationToken cancellationToken);

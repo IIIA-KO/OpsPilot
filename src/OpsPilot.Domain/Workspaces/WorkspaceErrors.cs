@@ -16,6 +16,12 @@ public static class WorkspaceErrors
         "The slug must be at most 100 characters of a-z, 0-9 and single hyphens between them. Give one explicitly if the name has no such characters."
     );
 
+    public static readonly Error AlreadyMember =
+        Error.Conflict("Workspaces.AlreadyMember", "The account is already a member of the workspace.");
+
+    public static readonly Error MemberNotFound =
+        Error.NotFound("Workspaces.MemberNotFound", "The account is not a member of the workspace.");
+
     public static readonly Error SlugTaken =
         Error.Conflict("Workspaces.SlugTaken", "A workspace with this slug already exists.");
 }

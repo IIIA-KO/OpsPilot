@@ -87,6 +87,27 @@ public sealed class CommandTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MemberCommands_ShouldAddChangeAndRemoveAnExistingAccount()
+    {
+        await this.RunAsync(Password, CreateOwner);
+        await this.RunAsync(
+            Password,
+            "create-owner", "--email", "other@example.test", "--name", "Other", "--workspace", "Second"
+        );
+        string[] target = ["--email", "other@example.test", "--workspace", "platform-team"];
+
+        CommandRun added = await this.RunAsync(null, ["add-member", .. target, "--role", "viewer"]);
+        CommandRun changed = await this.RunAsync(null, ["change-role", .. target, "--role", "Admin"]);
+        CommandRun removed = await this.RunAsync(null, ["remove-member", .. target]);
+        CommandRun missing = await this.RunAsync(null, ["remove-member", .. target]);
+
+        Assert.Equal((0, 0, 0, 1), (added.ExitCode, changed.ExitCode, removed.ExitCode, missing.ExitCode));
+        Assert.Contains("as Viewer", added.Output);
+        Assert.Contains("is Admin", changed.Output);
+        Assert.Contains("not a member", missing.Error);
+    }
+
+    [Fact]
     public async Task EnableUser_ShouldLetADisabledAccountSignInAgain()
     {
         await this.RunAsync(Password, CreateOwner);
@@ -181,6 +202,10 @@ public sealed class CommandTests : IAsyncLifetime
     [InlineData("disable-user", "--email", "a@b.test", "--email", Canary)]
     [InlineData("disable-user", "--email", "a@b.test", "--allow-ownerless=" + Canary)]
     [InlineData("disable-user", "--email", "--allow-ownerless")]
+    [InlineData("add-member", "--email", "a@b.test", "--workspace", "w")]
+    [InlineData("add-member", "--email", "a@b.test", "--workspace", "w", "--role", Canary)]
+    [InlineData("change-role", "--email", "a@b.test", "--workspace", "w", "--role", "1")]
+    [InlineData("remove-member", "--email", "a@b.test")]
     [InlineData("enable-user")]
     [InlineData("reset-password")]
     [InlineData("reset-password", "--email", "a@b.test", "--password", Canary)]

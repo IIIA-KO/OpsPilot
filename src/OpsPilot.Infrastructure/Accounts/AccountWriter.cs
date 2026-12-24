@@ -106,6 +106,8 @@ internal sealed class AccountWriter
 
         await using IDbContextTransaction transaction =
             await this._context.Database.BeginTransactionAsync(cancellationToken);
+        // Before the workspaces, so that nobody makes this account an Owner between the check and the commit.
+        await this.LockAsync(userId, cancellationToken);
         bool lastOwner = await this.LockAndFindLastOwnershipAsync(userId, cancellationToken);
         if (lastOwner && !allowOwnerless)
         {
@@ -207,6 +209,12 @@ internal sealed class AccountWriter
 
         return new Success();
     }
+
+    public Task<int> LockAsync(Guid userId, CancellationToken cancellationToken) =>
+        this._context.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM users WHERE id = {userId} FOR NO KEY UPDATE",
+            cancellationToken
+        );
 
     private void AddAudit(string action, Guid userId)
     {

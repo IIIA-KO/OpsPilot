@@ -908,7 +908,7 @@ Initial values:
 - `Authentication.Failed`
 - `Authorization.Denied`
 
-Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`; `WorkspaceMembership.Created`; `Investigation.Created`, `Investigation.Cancelled`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
+Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `Investigation.Cancelled`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
 
 ### Rules
 

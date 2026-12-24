@@ -67,7 +67,7 @@ public abstract class AccountTest : DatabaseTest
     private protected async Task<Guid> VerifiedIdAsync(string password = Password) =>
         Assert.IsType<VerifiedCredentials>((await this.VerifyAsync(password: password)).Value).UserId;
 
-    private protected async Task WaitUntilBlockedAsync(Task other)
+    private protected async Task WaitUntilBlockedAsync(Task other, int waiting = 1)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
@@ -77,7 +77,7 @@ public abstract class AccountTest : DatabaseTest
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
             connection
         );
-        while ((long)(await command.ExecuteScalarAsync(timeout.Token))! == 0)
+        while ((long)(await command.ExecuteScalarAsync(timeout.Token))! < waiting)
         {
             Assert.False(other.IsCompleted, "The other operation finished without waiting for the lock.");
             await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);

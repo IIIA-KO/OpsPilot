@@ -217,7 +217,7 @@ Workspace creation and membership assignment must follow explicit application ru
 
 Registration is off by default and enabled with `Authentication:RegistrationEnabled`. A registered account has no workspace.
 
-An operator creates accounts with Worker commands, which need access to the server (`DEPLOYMENT.md` §7.9): `create-owner` creates an account with a new workspace, `add-user` an account in an existing one, `disable-user` disables an account and deletes its sessions, `enable-user` lets it sign in again, and `reset-password` replaces a forgotten password.
+An operator creates accounts with Worker commands, which need access to the server (`DEPLOYMENT.md` §7.9): `create-owner` creates an account with a new workspace, `add-user` an account in an existing one, `add-member` adds an existing account to another workspace, `change-role` and `remove-member` change that access, `disable-user` disables an account and deletes its sessions, `enable-user` lets it sign in again, and `reset-password` replaces a forgotten password.
 
 ### 6.3 Duplicate accounts
 
@@ -665,7 +665,7 @@ Prevent:
 - Unauthorized ownership transfer.
 - Modifying another workspace's membership.
 
-If multiple owners are supported later, ownership rules must be updated explicitly.
+A workspace can have several Owners. Until there are endpoints for it, only operator commands change membership (§6.2). Changes that could remove an Owner take turns on the workspace row, so two at once cannot remove the last one.
 
 ## 12. ASP.NET Core Implementation Guidance
 

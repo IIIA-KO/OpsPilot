@@ -696,10 +696,15 @@ Accounts are created on the server. The commands ask for the password, or read o
 ```bash
 docker compose run --rm migrate create-owner --email you@example.com --name "Your Name" --workspace "My team"
 docker compose run --rm migrate add-user --email new@example.com --name "New Person" --workspace my-team --role Member
+docker compose run --rm migrate add-member --email you@example.com --workspace other-team --role Admin
+docker compose run --rm migrate change-role --email new@example.com --workspace my-team --role Viewer
+docker compose run --rm migrate remove-member --email new@example.com --workspace my-team
 docker compose run --rm migrate disable-user --email old@example.com
 docker compose run --rm migrate enable-user --email old@example.com
 docker compose run --rm migrate reset-password --email you@example.com
 ```
+
+`add-user` creates an account; `add-member` gives an existing account access to one more workspace. `change-role` and `remove-member` take effect on the next request, and refuse to take away a workspace's last active Owner. A removed member's unfinished investigations are cancelled when the Worker next picks them up.
 
 `disable-user` ends the account's sessions at once. It refuses to disable a workspace's last Owner unless `--allow-ownerless` is given.
 

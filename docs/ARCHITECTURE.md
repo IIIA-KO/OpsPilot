@@ -278,7 +278,7 @@ Responsibilities:
 - Handling cancellation.
 - Recording execution failures.
 - Applying retry policies.
-- Running one-off operator commands from the same image: `migrate`, `create-owner`, `add-user`, `disable-user`, `enable-user`, `reset-password`.
+- Running one-off operator commands from the same image: `migrate`, `create-owner`, `add-user`, `add-member`, `change-role`, `remove-member`, `disable-user`, `enable-user`, `reset-password`.
 
 The Worker must use the same Application and Infrastructure capabilities as the API.
 
