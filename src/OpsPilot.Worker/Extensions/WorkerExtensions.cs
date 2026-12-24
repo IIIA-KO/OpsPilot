@@ -41,6 +41,15 @@ internal static class WorkerExtensions
                 .ValidateOnStart();
             builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<JobOptions>>().Value);
 
+            builder.Services
+                .AddOptions<RetentionOptions>()
+                .BindConfiguration(RetentionOptions.SectionName)
+                .Validate(
+                    options => options.IsValid,
+                    $"{RetentionOptions.SectionName} needs FinishedJobsDays and AuditEventsDays between 1 and 3650."
+                )
+                .ValidateOnStart();
+
             WorkerTimings timings = new();
             builder.Services.AddSingleton(timings);
             builder.Services.Configure<HostOptions>(options =>

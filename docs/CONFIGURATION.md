@@ -721,7 +721,16 @@ Validate:
 
 Shutdown timings are fixed in code, because they must fit the 30-second Compose `stop_grace_period`: running jobs get 15 seconds to finish, then they are released to the queue.
 
-### 13.4 Operational Considerations
+### 13.4 Retention
+
+| Setting | Default | Description |
+|---|---|---|
+| `Retention:FinishedJobsDays` | 30 | Days after which the Worker deletes completed, failed and cancelled jobs, 1 to 3650. The investigations stay |
+| `Retention:AuditEventsDays` | 365 | Days after which the Worker deletes audit events, 1 to 3650 |
+
+There is no value that keeps them forever. Export audit events that you must keep longer.
+
+### 13.5 Operational Considerations
 
 The Worker must not claim more jobs than it can process.
 
@@ -1365,6 +1374,7 @@ Before releasing a deployment, verify:
 - [ ] Lease duration is valid.
 - [ ] Heartbeat interval is valid.
 - [ ] Retry limits are configured.
+- [ ] Retention periods meet your audit requirements.
 
 ### Deployment
 

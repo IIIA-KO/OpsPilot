@@ -27,5 +27,6 @@ internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEv
         builder.Property(x => x.Metadata).HasColumnType("jsonb");
         builder.Property(x => x.UserAgent).HasMaxLength(UserAgentMaxLength);
         builder.HasIndex(x => new { x.WorkspaceId, x.CreatedAt }).IsDescending(false, true);
+        builder.HasIndex(x => x.CreatedAt);
     }
 }

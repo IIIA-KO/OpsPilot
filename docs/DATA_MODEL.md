@@ -1414,9 +1414,11 @@ Recommended initial indexes:
 | investigation_results | investigation_id + version | Result history |
 | background_jobs | status + available_at | Job polling |
 | background_jobs | locked_until | Expired lease recovery |
+| background_jobs | completed_at, finished jobs only | Cleanup |
 | idempotency_records | Unique workspace + user + operation + key | Duplicate request prevention |
 | idempotency_records | expires_at | Cleanup |
 | audit_events | workspace_id + created_at DESC | Audit history |
+| audit_events | created_at | Cleanup |
 
 ### 9.1 Job Queue Index
 
@@ -1680,7 +1682,7 @@ Before implementing hard deletion, determine whether audit requirements or custo
 
 ### 12.5 Background Jobs
 
-Completed, failed, and cancelled jobs may be removed after a configurable retention period.
+The Worker removes completed, failed and cancelled jobs after `Retention:FinishedJobsDays` (30 by default).
 
 Retain enough information for operational troubleshooting.
 
@@ -1692,7 +1694,7 @@ Cleanup must not remove records before their expiration time.
 
 ### 12.7 Audit Events
 
-Audit events should follow a configurable retention period.
+The Worker removes audit events after `Retention:AuditEventsDays` (365 by default, D-64).
 
 They should not be automatically deleted whenever a related workspace or user is removed, so `audit_events` has no foreign keys to those tables (D-38).
 

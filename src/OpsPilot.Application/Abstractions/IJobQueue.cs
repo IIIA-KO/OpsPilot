@@ -29,4 +29,6 @@ public interface IJobQueue
     Task<bool> ReleaseAsync(ClaimedJob job, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task<int> SweepExhaustedAsync(DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<int> RemoveFinishedAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 }

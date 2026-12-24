@@ -12,6 +12,7 @@ internal sealed class JobQueue : IJobQueue
 {
     private const int MaximumConflictRetries = 5;
     private const int SweepBatchSize = 100;
+    private const int CleanupBatchSize = 1000;
 
     private readonly OpsPilotDbContext _context;
 
@@ -166,6 +167,16 @@ internal sealed class JobQueue : IJobQueue
         }
 
         return swept;
+    }
+
+    public Task<int> RemoveFinishedAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        return this._context.Jobs
+            .Where(x => x.Status != BackgroundJobStatus.Pending && x.Status != BackgroundJobStatus.Processing)
+            .Where(x => x.CompletedAt < cutoff)
+            .OrderBy(x => x.CompletedAt)
+            .Take(CleanupBatchSize)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     private IQueryable<BackgroundJob> Leased(ClaimedJob job)

@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222210440_AuthenticationPersistence";
+    public override string LastMigrationId => "20261224133623_RetentionIndexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -218,6 +218,10 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_background_jobs");
 
+                b.HasIndex("CompletedAt")
+                    .HasDatabaseName("ix_background_jobs_finished")
+                    .HasFilter("completed_at IS NOT NULL");
+
                 b.HasIndex("InitiatedByUserId")
                     .HasDatabaseName("ix_background_jobs_initiated_by_user_id");
 
@@ -307,6 +311,9 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_audit_events");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_audit_events_created_at");
 
                 b.HasIndex("WorkspaceId", "CreatedAt")
                     .IsDescending(false, true)

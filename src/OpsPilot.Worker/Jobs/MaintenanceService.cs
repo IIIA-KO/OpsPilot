@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
 
 namespace OpsPilot.Worker.Jobs;
@@ -6,18 +7,21 @@ internal sealed partial class MaintenanceService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly WorkerTimings _timings;
+    private readonly RetentionOptions _retention;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MaintenanceService> _logger;
 
     public MaintenanceService(
         IServiceScopeFactory scopeFactory,
         WorkerTimings timings,
+        IOptions<RetentionOptions> retention,
         TimeProvider timeProvider,
         ILogger<MaintenanceService> logger
     )
     {
         this._scopeFactory = scopeFactory;
         this._timings = timings;
+        this._retention = retention.Value;
         this._timeProvider = timeProvider;
         this._logger = logger;
     }
@@ -39,6 +43,16 @@ internal sealed partial class MaintenanceService : BackgroundService
             await this.RunAsync<ISessionStore>(
                 "session cleanup",
                 (store, _) => store.RemoveExpiredAsync(stoppingToken),
+                stoppingToken
+            );
+            await this.RunAsync<IJobQueue>(
+                "finished job cleanup",
+                (queue, now) => queue.RemoveFinishedAsync(now.AddDays(-this._retention.FinishedJobsDays), stoppingToken),
+                stoppingToken
+            );
+            await this.RunAsync<IAuditCleanup>(
+                "audit event cleanup",
+                (audit, now) => audit.RemoveOlderThanAsync(now.AddDays(-this._retention.AuditEventsDays), stoppingToken),
                 stoppingToken
             );
 

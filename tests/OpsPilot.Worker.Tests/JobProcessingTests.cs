@@ -145,6 +145,48 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
+    public async Task Maintenance_ShouldRemoveOnlyFinishedJobsAndAuditEventsPastTheirRetention()
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await using (await TestWorker.StartAsync(database))
+        {
+            foreach (string _ in (string[])["old", "recent"])
+            {
+                await database.WaitForStatusAsync(await database.CreateInvestigationAsync(), "Completed");
+            }
+        }
+
+        Guid waiting = await database.CreateInvestigationAsync();
+        await database.ExecuteAsync(
+            """
+            UPDATE background_jobs SET available_at = now() + interval '1 day', created_at = now() - interval '9 days'
+            WHERE status = 'Pending';
+            UPDATE background_jobs SET completed_at = now() - interval '6 days' WHERE status = 'Completed';
+            UPDATE background_jobs SET completed_at = now() - interval '8 days'
+            WHERE id = (SELECT min(id::text)::uuid FROM background_jobs WHERE status = 'Completed');
+            DELETE FROM audit_events;
+            INSERT INTO audit_events (id, actor_type, action, outcome, created_at)
+            SELECT gen_random_uuid(), 'System', 'Test.' || days, 'Success', now() - make_interval(days => days)
+            FROM unnest(ARRAY[19, 21]) AS days;
+            """
+        );
+
+        await using TestWorker worker = await TestWorker.StartAsync(
+            database,
+            extraSettings: new() { ["Retention:FinishedJobsDays"] = "7", ["Retention:AuditEventsDays"] = "20" }
+        );
+
+        await Wait.UntilAsync(
+            async () => await database.CountAsync("SELECT count(*) FROM background_jobs") == 2
+                && await database.CountAsync("SELECT count(*) FROM audit_events") == 1,
+            "the old job and the old audit event are removed"
+        );
+        Assert.Equal("Pending", (await database.JobAsync(waiting)).Status);
+        Assert.Equal(1L, await database.CountAsync("SELECT count(*) FROM audit_events WHERE action = 'Test.19'"));
+        Assert.Equal(3L, await database.CountAsync("SELECT count(*) FROM investigations"));
+    }
+
+    [Fact]
     public async Task Worker_ShouldRetryAndFailWithRedactedDiagnostics_WhenFailureIsTransient()
     {
         await using TestDatabase database = await TestDatabase.CreateAsync();

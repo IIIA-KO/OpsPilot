@@ -81,6 +81,7 @@ public static class PersistenceExtensions
 
             services.TryAddScoped<ISessionStore, SessionStore>();
             services.TryAddScoped<IAuditWriter, AuditWriter>();
+            services.TryAddScoped<IAuditCleanup, AuditCleanup>();
         }
     }
 

@@ -120,5 +120,8 @@ public sealed class JobLoopHealthTests
 
         public Task<int> SweepExhaustedAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
             Task.FromResult(0);
+
+        public Task<int> RemoveFinishedAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
     }
 }

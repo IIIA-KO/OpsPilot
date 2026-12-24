@@ -48,5 +48,8 @@ internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<Back
         builder.HasIndex(x => x.LockedUntil)
             .HasDatabaseName("ix_background_jobs_expired_leases")
             .HasFilter("status = 'Processing'");
+        builder.HasIndex(x => x.CompletedAt)
+            .HasDatabaseName("ix_background_jobs_finished")
+            .HasFilter("completed_at IS NOT NULL");
     }
 }

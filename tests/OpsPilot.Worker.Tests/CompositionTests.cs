@@ -1,10 +1,25 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
 
 namespace OpsPilot.Worker.Tests;
 
 public sealed class CompositionTests
 {
+    [Theory]
+    [InlineData("Retention:FinishedJobsDays", "0")]
+    [InlineData("Retention:AuditEventsDays", "-1")]
+    [InlineData("Retention:AuditEventsDays", "3651")]
+    public async Task Worker_ShouldNotStart_WhenARetentionPeriodIsInvalid(string setting, string value)
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+
+        OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => TestWorker.StartAsync(database, extraSettings: new() { [setting] = value }));
+
+        Assert.Contains("Retention", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Worker_ShouldStartAndResolveItsServices_WhenALockoutSettingIsInvalid()
     {
