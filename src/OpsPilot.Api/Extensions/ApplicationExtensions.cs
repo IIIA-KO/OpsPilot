@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using OpsPilot.Api.Endpoints;
@@ -27,9 +28,16 @@ internal static class ApplicationExtensions
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddApiProblemDetails();
             builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
-            builder.Services.AddOpenApi(options => options
-                .AddDocumentTransformer<CookieAuthenticationTransformer>()
-                .AddOperationTransformer<CookieAuthenticationTransformer>());
+            builder.Services.AddOpenApi(options =>
+            {
+                options.AddDocumentTransformer<CookieAuthenticationTransformer>();
+                options.AddOperationTransformer<CookieAuthenticationTransformer>();
+                // Every endpoint nests its own Request, and the default name would merge them into one schema.
+                options.CreateSchemaReferenceId = type =>
+                    OpenApiOptions.CreateDefaultSchemaReferenceId(type) is { } name && type.Type.DeclaringType is { } endpoint
+                        ? $"{endpoint.Name}{name}"
+                        : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+            });
 
             builder.AddDefaultHealthChecks();
 

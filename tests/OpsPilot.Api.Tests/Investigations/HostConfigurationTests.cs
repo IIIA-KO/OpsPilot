@@ -44,6 +44,24 @@ public sealed class HostConfigurationTests : IClassFixture<ApiFactory>
         Assert.True(paths.GetProperty("/api/v1/auth/me").GetProperty("get").TryGetProperty("security", out _));
     }
 
+    [Theory]
+    [InlineData("/api/v1/auth/login", "email", "password")]
+    [InlineData("/api/v1/auth/register", "displayName", "email", "password")]
+    [InlineData("/api/v1/auth/change-password", "currentPassword", "newPassword")]
+    [InlineData("/api/v1/workspaces/{workspaceId}/investigations", "description", "timeRange", "title")]
+    public async Task OpenApiDocument_ShouldDescribeEachRequestBody(string path, params string[] expected)
+    {
+        using HttpClient client = this._factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development")).CreateClient();
+
+        using HttpResponseMessage response = await client.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        JsonElement document = await ApiJson.ReadAsync(response);
+
+        string reference = document.GetProperty("paths").GetProperty(path).GetProperty("post").GetProperty("requestBody")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString()!;
+        JsonElement schema = document.GetProperty("components").GetProperty("schemas").GetProperty(reference.Split('/')[^1]);
+        Assert.Equal(expected, schema.GetProperty("properties").EnumerateObject().Select(x => x.Name).Order());
+    }
+
     [Fact]
     public async Task OpenApiDocument_ShouldNotBeServed_WhenEnvironmentIsProduction()
     {
