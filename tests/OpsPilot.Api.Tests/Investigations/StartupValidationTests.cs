@@ -15,6 +15,7 @@ public sealed class StartupValidationTests
     [InlineData("--Investigations:MaximumTimeRangeHours=0", "Investigations")]
     [InlineData("--Investigations:DefaultPageSize=500", "Investigations")]
     [InlineData("--RateLimiting:InvestigationCreation:PermitLimit=0", "RateLimiting:InvestigationCreation")]
+    [InlineData("--RateLimiting:InvestigationCancellation:PermitLimit=0", "RateLimiting:InvestigationCancellation")]
     [InlineData("--BackgroundJobs:MaximumAttempts=0", "BackgroundJobs")]
     public async Task Startup_ShouldFail_WhenLimitsAreInvalid(string setting, string section)
     {

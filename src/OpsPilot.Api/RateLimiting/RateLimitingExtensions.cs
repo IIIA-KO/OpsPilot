@@ -10,6 +10,7 @@ namespace OpsPilot.Api.RateLimiting;
 internal static class RateLimitingExtensions
 {
     public const string InvestigationCreationPolicy = "investigation-creation";
+    public const string InvestigationCancellationPolicy = "investigation-cancellation";
     public const string AnonymousAuthenticationPolicy = "authentication";
     public const string PasswordChangePolicy = "password-change";
 
@@ -25,6 +26,10 @@ internal static class RateLimitingExtensions
                 .Validate(
                     options => IsValid(options.InvestigationCreation),
                     $"{RateLimitingOptions.SectionName}:InvestigationCreation needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.InvestigationCancellation),
+                    $"{RateLimitingOptions.SectionName}:InvestigationCancellation needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
                 .Validate(
                     options => IsValid(options.Authentication),
@@ -48,6 +53,8 @@ internal static class RateLimitingExtensions
 
                 rateLimiter.AddPolicy(InvestigationCreationPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.InvestigationCreation));
+                rateLimiter.AddPolicy(InvestigationCancellationPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.InvestigationCancellation));
                 rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>
                     FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Authentication));
                 rateLimiter.AddPolicy(PasswordChangePolicy, context =>

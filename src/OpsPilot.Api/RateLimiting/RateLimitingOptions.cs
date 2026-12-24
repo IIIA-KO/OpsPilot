@@ -6,6 +6,8 @@ internal sealed class RateLimitingOptions
 
     public FixedWindowLimit InvestigationCreation { get; init; } = new();
 
+    public FixedWindowLimit InvestigationCancellation { get; init; } = new() { PermitLimit = 30 };
+
     public FixedWindowLimit Authentication { get; init; } = new();
 }
 

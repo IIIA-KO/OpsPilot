@@ -1094,6 +1094,8 @@ A Member can cancel only an investigation they created; an Owner or Admin can ca
 
 If the investigation has already completed, failed or been cancelled, return `409 Conflict` with `Investigations.CannotBeCancelled`. Repeating the request while cancellation is pending succeeds.
 
+Cancelling has its own rate limit per user (`429`, `General.RateLimitExceeded`), separate from creating.
+
 Cancellation must be propagated to background processing.
 
 ### 13.4.1 Retry investigation

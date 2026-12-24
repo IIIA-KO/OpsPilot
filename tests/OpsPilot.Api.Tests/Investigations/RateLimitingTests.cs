@@ -35,6 +35,26 @@ public sealed class RateLimitingTests : IClassFixture<RateLimitedInvestigationAp
     }
 
     [Fact]
+    public async Task Cancel_ShouldHaveALimitOfItsOwn()
+    {
+        using HttpClient vic = this._factory.ClientFor(InvestigationApiFactory.Vic);
+        for (int i = 0; i < 2; i++)
+        {
+            using HttpResponseMessage allowed =
+                await ApiJson.CancelAsync(vic, InvestigationApiFactory.WorkspaceOne, Guid.NewGuid());
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, allowed.StatusCode);
+        }
+
+        using HttpResponseMessage limited =
+            await ApiJson.CancelAsync(vic, InvestigationApiFactory.WorkspaceOne, Guid.NewGuid());
+        using HttpResponseMessage creation = await ApiJson.CreateAsync(vic, InvestigationApiFactory.WorkspaceOne);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.NotNull(limited.Headers.RetryAfter);
+        Assert.Equal(HttpStatusCode.Forbidden, creation.StatusCode);
+    }
+
+    [Fact]
     public async Task Retry_ShouldShareCreationLimit()
     {
         using HttpClient mia = this._factory.ClientFor(InvestigationApiFactory.Mia);

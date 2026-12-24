@@ -16,6 +16,8 @@ public class InvestigationApiFactory : DatabaseApiFactory
 
     protected virtual int InvestigationCreationPermitLimit => 1000;
 
+    protected virtual int InvestigationCancellationPermitLimit => 1000;
+
     public override async ValueTask InitializeAsync()
     {
         await base.InitializeAsync();
@@ -68,6 +70,8 @@ public class InvestigationApiFactory : DatabaseApiFactory
         settings["RateLimiting:InvestigationCreation:PermitLimit"] =
             this.InvestigationCreationPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
         settings["RateLimiting:InvestigationCreation:WindowSeconds"] = "60";
+        settings["RateLimiting:InvestigationCancellation:PermitLimit"] =
+            this.InvestigationCancellationPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         return settings;
     }
@@ -76,4 +80,6 @@ public class InvestigationApiFactory : DatabaseApiFactory
 public sealed class RateLimitedInvestigationApiFactory : InvestigationApiFactory
 {
     protected override int InvestigationCreationPermitLimit => 2;
+
+    protected override int InvestigationCancellationPermitLimit => 2;
 }

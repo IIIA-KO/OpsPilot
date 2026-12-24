@@ -1,5 +1,6 @@
 using OpsPilot.Api.ApiResults;
 using OpsPilot.Api.Endpoints;
+using OpsPilot.Api.RateLimiting;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CancelInvestigation;
 using OpsPilot.Domain;
@@ -11,6 +12,7 @@ internal sealed class CancelInvestigation : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("workspaces/{workspaceId:guid}/investigations/{investigationId:guid}/cancel", HandleAsync)
+            .RequireRateLimiting(RateLimitingExtensions.InvestigationCancellationPolicy)
             .WithTags(Tags.Investigations)
             .WithName("CancelInvestigation")
             .WithSummary("Request cancellation of your own investigation, or of any one as an Owner or Admin.")
@@ -18,7 +20,8 @@ internal sealed class CancelInvestigation : IEndpoint
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
     }
 
     private static async Task<IResult> HandleAsync(

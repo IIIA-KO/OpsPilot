@@ -965,6 +965,8 @@ Rate limiting must not rely exclusively on IP addresses when a more appropriate 
 
 Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `WindowSeconds`, `QueueLimit`), a fixed window per authenticated user. Rejections return `429` Problem Details (`General.RateLimitExceeded`) with `Retry-After`. Invalid values fail startup.
 
+`RateLimiting:InvestigationCancellation` (default 30 requests per 60 seconds) limits cancelling per user. It is separate from creation, so that a user who has used up the creation limit can still cancel.
+
 ---
 
 ## 19. Frontend Configuration
