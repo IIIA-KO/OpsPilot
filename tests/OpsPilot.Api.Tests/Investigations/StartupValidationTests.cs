@@ -47,6 +47,7 @@ public sealed class StartupValidationTests
     [InlineData("--DataProtection:Certificate:Path=/nonexistent/keys.pfx", "DataProtection:Certificate")]
     [InlineData("--DataProtection:Certificate=/run/keys.pfx", "DataProtection:Certificate")]
     [InlineData("--DataProtection:PreviousCertificates:0=/run/keys.pfx", "DataProtection:PreviousCertificates")]
+    [InlineData("--Authentication:Lockout:KnownDeviceDays=0", "KnownDeviceDays")]
     [InlineData("--DataProtection:Certificate:Password=forgotten-path", "DataProtection:Certificate")]
     [InlineData("--DataProtection:PreviousCertificates:0:Path=/nonexistent/keys.pfx", "DataProtection:PreviousCertificates")]
     [InlineData("--ForwardedHeaders_Enabled=true", "ForwardedHeaders_Enabled")]

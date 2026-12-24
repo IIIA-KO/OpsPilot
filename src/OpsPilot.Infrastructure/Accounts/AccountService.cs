@@ -79,6 +79,7 @@ internal sealed class AccountService : IAccountService
     public async Task<Result<VerifiedCredentials>> VerifyCredentialsAsync(
         string email,
         string password,
+        string? deviceKey,
         ClientInfo? client,
         CancellationToken cancellationToken
     )
@@ -90,6 +91,11 @@ internal sealed class AccountService : IAccountService
         string dummyHash = this._dummyHash.Get(hasher);
         UserRecord? user = await this.FindByEmailAsync(email.Trim(), cancellationToken);
 
+        DateTimeOffset now = this._timeProvider.GetUtcNow();
+        Guid? deviceId = deviceKey is null
+            ? null
+            : await this.FindDeviceAsync(deviceKey, user?.Id ?? Guid.Empty, now, cancellationToken);
+
         // An unknown, disabled, locked or password-less account costs one hash and as many commands as a wrong password.
         PasswordVerificationResult verification = hasher.VerifyHashedPassword(
             user ?? new UserRecord(),
@@ -97,12 +103,11 @@ internal sealed class AccountService : IAccountService
             password
         );
 
-        DateTimeOffset now = this._timeProvider.GetUtcNow();
         string? failure = user switch
         {
             null => "UnknownAccount",
             { IsActive: false } => "Disabled",
-            _ when user.LockoutEnd > now => "LockedOut",
+            _ when deviceId is null && user.LockoutEnd > now => "LockedOut",
             { PasswordHash: null } => "NoPassword",
             _ when verification == PasswordVerificationResult.Failed => "WrongPassword",
             _ => null,
@@ -111,7 +116,14 @@ internal sealed class AccountService : IAccountService
         using CancellationTokenSource recording = DetachedToken.Create(this._timeProvider);
         if (user is not null && failure is null)
         {
-            if (await this.ClearFailuresAsync(user.Id, now, recording.Token))
+            // A known device leaves the account's own count alone: clearing it would hand a guesser new attempts.
+            bool admitted = deviceId is { } known && await this.ClearDeviceFailuresAsync(known, recording.Token);
+            if (!admitted && (deviceId is not { } used || !await this.DeviceExistsAsync(used, recording.Token)))
+            {
+                admitted = await this.ClearFailuresAsync(user.Id, now, recording.Token);
+            }
+
+            if (admitted)
             {
                 if (verification == PasswordVerificationResult.SuccessRehashNeeded)
                 {
@@ -127,7 +139,17 @@ internal sealed class AccountService : IAccountService
         await using IDbContextTransaction transaction =
             await this._context.Database.BeginTransactionAsync(recording.Token);
         // Matches no row unless the password was wrong.
-        await this.CountFailureAsync(failure == "WrongPassword" ? user!.Id : Guid.Empty, now, recording.Token);
+        Guid guessedId = failure == "WrongPassword" ? user!.Id : Guid.Empty;
+        // User before device: a password reset locks in the same order.
+        await this._accounts.LockAsync(guessedId, recording.Token);
+        bool countedOnDevice = deviceId is { } device
+            && guessedId != Guid.Empty
+            && await this.CountDeviceFailureAsync(device, recording.Token);
+        if (!countedOnDevice)
+        {
+            await this.CountFailureAsync(guessedId, now, recording.Token);
+        }
+
         this.AddFailure("Authentication.Failed", user?.Id, null, failure!, client);
         await this._context.SaveChangesAsync(recording.Token);
         await transaction.CommitAsync(recording.Token);
@@ -184,6 +206,8 @@ internal sealed class AccountService : IAccountService
                 recording.Token
             );
             await this._sessions.DeleteOthersAsync(userId, keptSessionId, recording.Token);
+            await KnownDevices.DeleteAllAsync(this._context, userId, recording.Token);
+            IssuedDevice device = KnownDevices.Add(this._context, userId, now, this._lockout.KnownDeviceLifetime);
             this._audit.Add(new AuditEntry(AuditActorType.User, "Authentication.PasswordChanged", AuditOutcome.Success)
             {
                 ActorUserId = userId,
@@ -194,7 +218,7 @@ internal sealed class AccountService : IAccountService
             await this._context.SaveChangesAsync(recording.Token);
             await transaction.CommitAsync(recording.Token);
 
-            return new IssuedSession(key, session.ExpiresAt);
+            return new IssuedSession(key, session.ExpiresAt, device);
         }
 
         this._context.ChangeTracker.Clear();
@@ -287,6 +311,44 @@ internal sealed class AccountService : IAccountService
                     .SetProperty(x => x.AccessFailedCount, x => x.AccessFailedCount + 1 >= maximum ? 0 : x.AccessFailedCount + 1),
                 cancellationToken
             );
+    }
+
+    // Used up at the limit, after which the account's own lock applies to this browser too.
+    private Task<Guid?> FindDeviceAsync(string key, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        byte[] hash = SessionKeys.Hash(key);
+
+        return this._context.KnownDevices
+            .Where(x => x.KeyHash == hash && x.UserId == userId && x.ExpiresAt > now)
+            .Where(x => x.FailedPasswordChecks < this._lockout.MaxFailedAccessAttempts)
+            .Select(x => (Guid?)x.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    private async Task<bool> ClearDeviceFailuresAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        int cleared = await this._context.KnownDevices
+            .Where(x => x.Id == deviceId && x.FailedPasswordChecks < this._lockout.MaxFailedAccessAttempts)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.FailedPasswordChecks, 0), cancellationToken);
+
+        return cleared == 1;
+    }
+
+    private Task<bool> DeviceExistsAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        return this._context.KnownDevices.AnyAsync(x => x.Id == deviceId, cancellationToken);
+    }
+
+    private async Task<bool> CountDeviceFailureAsync(Guid deviceId, CancellationToken cancellationToken)
+    {
+        int counted = await this._context.KnownDevices
+            .Where(x => x.Id == deviceId && x.FailedPasswordChecks < this._lockout.MaxFailedAccessAttempts)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(x => x.FailedPasswordChecks, x => x.FailedPasswordChecks + 1),
+                cancellationToken
+            );
+
+        return counted == 1;
     }
 
     private Task<int> RehashAsync(UserRecord user, string password, CancellationToken cancellationToken)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Infrastructure.Persistence;
 using OpsPilot.Infrastructure.Persistence.Records;
@@ -12,16 +13,19 @@ internal sealed class SessionStore : ISessionStore
 
     private readonly OpsPilotDbContext _context;
     private readonly DbContextOptions<OpsPilotDbContext> _contextOptions;
+    private readonly AccountLockoutOptions _lockout;
     private readonly TimeProvider _timeProvider;
 
     public SessionStore(
         OpsPilotDbContext context,
         DbContextOptions<OpsPilotDbContext> contextOptions,
+        IOptions<AccountLockoutOptions> lockout,
         TimeProvider timeProvider
     )
     {
         this._context = context;
         this._contextOptions = contextOptions;
+        this._lockout = lockout.Value;
         this._timeProvider = timeProvider;
     }
 
@@ -54,7 +58,13 @@ internal sealed class SessionStore : ISessionStore
             this.Audit(context, "Authentication.SignedOut", AuditOutcome.Success, replaced, replaced, "Replaced", client);
         }
 
+        if (session.DeviceKey is not null)
+        {
+            await KnownDevices.DeleteByKeyAsync(context, session.DeviceKey, recording.Token);
+        }
+
         DateTimeOffset now = this._timeProvider.GetUtcNow();
+        IssuedDevice device = KnownDevices.Add(context, session.UserId, now, this._lockout.KnownDeviceLifetime);
         string key = SessionKeys.New();
         DateTimeOffset expiresAt = session.ExpiresAt < session.AbsoluteExpiresAt
             ? session.ExpiresAt
@@ -72,7 +82,7 @@ internal sealed class SessionStore : ISessionStore
         await context.SaveChangesAsync(recording.Token);
         await transaction.CommitAsync(recording.Token);
 
-        return new IssuedSession(key, expiresAt);
+        return new IssuedSession(key, expiresAt, device);
     }
 
     public Task<ActiveSession?> FindActiveAsync(string key, CancellationToken cancellationToken)
@@ -128,11 +138,13 @@ internal sealed class SessionStore : ISessionStore
         return this._context.UserSessions.Where(x => x.UserId == userId).ExecuteDeleteAsync(cancellationToken);
     }
 
-    public Task<int> RemoveExpiredAsync(CancellationToken cancellationToken)
+    public async Task<int> RemoveExpiredAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset now = this._timeProvider.GetUtcNow();
+        int sessions = await this._context.UserSessions.Where(x => x.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
+        int devices = await this._context.KnownDevices.Where(x => x.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
 
-        return this._context.UserSessions.Where(x => x.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
+        return sessions + devices;
     }
 
     // FOR SHARE waits for a running password change or disable, then tests the row that it committed.

@@ -1139,6 +1139,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0035 | Audit event retention | First phase that implements it |
 | 0036 | Seven domain states, five public API statuses (D-26) | Phase 1 |
 | 0037 | HTTPS through a customer-chosen reverse proxy | Phase 2.5 |
+| 0038 | Known browsers can sign in while an account is locked | Phase 2.5 |
 
 Merged duplicates: AI_DESIGN "AI provider abstraction and SDK selection" is part of 0006; INTEGRATIONS_DESIGN "Provider abstraction design" is part of 0005; DATA_MODEL "PostgreSQL-backed job queue implementation" is part of 0004. The ADR tables in AI_DESIGN §19, INTEGRATIONS_DESIGN and DATA_MODEL use these numbers.
 

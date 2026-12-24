@@ -26,6 +26,8 @@ internal sealed class OpsPilotDbContext : DbContext
 
     public DbSet<UserSessionRecord> UserSessions => this.Set<UserSessionRecord>();
 
+    public DbSet<KnownDeviceRecord> KnownDevices => this.Set<KnownDeviceRecord>();
+
     public DbSet<AuditEventRecord> AuditEvents => this.Set<AuditEventRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

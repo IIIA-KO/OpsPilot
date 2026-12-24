@@ -6,6 +6,7 @@ internal static class CookieSecurity
 {
     public const string AuthenticationName = "OpsPilot.Auth";
     public const string AntiforgeryName = "OpsPilot.Csrf";
+    public const string DeviceName = "OpsPilot.Device";
     public const string AntiforgeryHeader = "X-CSRF-TOKEN";
 
     // Derived from the environment only, so no setting can weaken a cookie.

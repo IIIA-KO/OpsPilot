@@ -17,5 +17,12 @@ public sealed class AccountLockoutOptions
 
     public int LockoutMinutes { get; set; } = 15;
 
-    public bool IsValid => this.MaxFailedAccessAttempts is >= 1 and <= 100 && this.LockoutMinutes is >= 1 and <= 1440;
+    public int KnownDeviceDays { get; set; } = 90;
+
+    public TimeSpan KnownDeviceLifetime => TimeSpan.FromDays(this.KnownDeviceDays);
+
+    public bool IsValid =>
+        this.MaxFailedAccessAttempts is >= 1 and <= 100
+        && this.LockoutMinutes is >= 1 and <= 1440
+        && this.KnownDeviceDays is >= 1 and <= 365;
 }

@@ -133,11 +133,13 @@ public sealed class TransportSecurityTests : IClassFixture<InvestigationApiFacto
         });
         using var browser = new Browser(factory);
 
-        (string auth, string csrf) = await this.SetCookiesAsync(browser);
+        (string auth, string csrf, string device) = await this.SetCookiesAsync(browser);
 
-        foreach ((string cookie, string name) in new[] { (auth, Browser.AuthCookie), (csrf, Browser.CsrfCookie) })
+        (string, string)[] cookies =
+            [(auth, Browser.AuthCookie), (csrf, Browser.CsrfCookie), (device, Browser.DeviceCookie)];
+        foreach ((string cookie, string name) in cookies)
         {
-            string[] parts = cookie.Split("; ");
+            string[] parts = Attributes(cookie);
             Assert.StartsWith($"{name}=", parts[0], StringComparison.Ordinal);
             Assert.Equal(["httponly", "path=/", "samesite=lax", "secure"], parts.Skip(1).Order());
         }
@@ -152,14 +154,16 @@ public sealed class TransportSecurityTests : IClassFixture<InvestigationApiFacto
             builder.UseEnvironment("Development"));
         using var browser = new Browser(factory, address);
 
-        (string auth, string csrf) = await this.SetCookiesAsync(browser);
+        (string auth, string csrf, string device) = await this.SetCookiesAsync(browser);
 
         string[] expected = secure
             ? ["httponly", "path=/", "samesite=lax", "secure"]
             : ["httponly", "path=/", "samesite=lax"];
-        foreach ((string cookie, string name) in new[] { (auth, "OpsPilot.Auth"), (csrf, "OpsPilot.Csrf") })
+        (string, string)[] cookies =
+            [(auth, "OpsPilot.Auth"), (csrf, "OpsPilot.Csrf"), (device, "OpsPilot.Device")];
+        foreach ((string cookie, string name) in cookies)
         {
-            string[] parts = cookie.Split("; ");
+            string[] parts = Attributes(cookie);
             Assert.StartsWith($"{name}=", parts[0], StringComparison.Ordinal);
             Assert.Equal(expected, parts.Skip(1).Order());
         }
@@ -180,7 +184,10 @@ public sealed class TransportSecurityTests : IClassFixture<InvestigationApiFacto
         browser.Headers["X-Forwarded-For"] = "198.51.100.7";
     }
 
-    private async Task<(string Auth, string Csrf)> SetCookiesAsync(Browser browser)
+    private static string[] Attributes(string cookie) =>
+        [.. cookie.Split("; ").Where(x => !x.StartsWith("expires=", StringComparison.OrdinalIgnoreCase))];
+
+    private async Task<(string Auth, string Csrf, string Device)> SetCookiesAsync(Browser browser)
     {
         using HttpResponseMessage token = await browser.GetAsync("/api/v1/auth/antiforgery");
         string csrf = Assert.Single(token.Headers.GetValues("Set-Cookie"));
@@ -188,7 +195,12 @@ public sealed class TransportSecurityTests : IClassFixture<InvestigationApiFacto
         using HttpResponseMessage login = await browser.LoginAsync(TestAccounts.Email(id));
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
 
-        return (Assert.Single(login.Headers.GetValues("Set-Cookie")), csrf);
+        string[] cookies = [.. login.Headers.GetValues("Set-Cookie")];
+        Assert.Equal(2, cookies.Length);
+        string device = Assert.Single(cookies, x => x.Contains("OpsPilot.Device=", StringComparison.Ordinal));
+        Assert.Contains("expires=", device, StringComparison.OrdinalIgnoreCase);
+
+        return (Assert.Single(cookies, x => x != device), csrf, device);
     }
 
     private WebApplicationFactory<Program> Behind(Seen seen, params (string Key, string Value)[] settings) =>

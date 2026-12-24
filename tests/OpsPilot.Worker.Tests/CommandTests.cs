@@ -286,7 +286,7 @@ public sealed class CommandTests : IAsyncLifetime
             .BuildServiceProvider();
         await using AsyncServiceScope scope = api.CreateAsyncScope();
         Result<VerifiedCredentials> result = await scope.ServiceProvider.GetRequiredService<IAccountService>()
-            .VerifyCredentialsAsync(email, Password, null, Token);
+            .VerifyCredentialsAsync(email, Password, null, null, Token);
 
         return result.Value is VerifiedCredentials;
     }

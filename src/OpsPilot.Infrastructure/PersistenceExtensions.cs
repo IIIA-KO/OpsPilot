@@ -94,7 +94,7 @@ public static class PersistenceExtensions
                     provider.GetService<IConfiguration>()?.GetSection(AccountLockoutOptions.SectionName).Bind(options))
                 .Validate(
                     options => options.IsValid,
-                    $"{AccountLockoutOptions.SectionName} needs MaxFailedAccessAttempts between 1 and 100 and LockoutMinutes between 1 and 1440."
+                    $"{AccountLockoutOptions.SectionName} needs MaxFailedAccessAttempts between 1 and 100, LockoutMinutes between 1 and 1440 and KnownDeviceDays between 1 and 365."
                 )
                 .ValidateOnStart();
 

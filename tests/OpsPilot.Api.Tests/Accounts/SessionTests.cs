@@ -26,6 +26,27 @@ public sealed class SessionTests : IClassFixture<InvestigationApiFactory>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Login_ShouldWorkFromABrowserUsedBefore_WhileTheAccountIsLocked()
+    {
+        Guid id = await this._factory.AddUserAsync();
+        using var known = new Browser(this._factory);
+        await known.SignInAsync(id);
+        using HttpResponseMessage logout = await known.PostAsync("/api/v1/auth/logout");
+        using var stranger = new Browser(this._factory);
+        for (int guess = 0; guess < 5; guess++)
+        {
+            using HttpResponseMessage wrong = await stranger.LoginAsync(TestAccounts.Email(id), "not the password");
+        }
+
+        using HttpResponseMessage refused = await stranger.LoginAsync(TestAccounts.Email(id));
+        using HttpResponseMessage admitted = await known.LoginAsync(TestAccounts.Email(id));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.False(stranger.Cookies.ContainsKey(Browser.DeviceCookie));
+        Assert.Equal(HttpStatusCode.OK, admitted.StatusCode);
+    }
+
+    [Fact]
     public async Task Login_ShouldReturnProfileWithWorkspacesAndSetCookie_WhenCredentialsAreValid()
     {
         Guid id = await this._factory.AddUserAsync(InvestigationApiFactory.WorkspaceOne, WorkspaceRole.Viewer);

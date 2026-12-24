@@ -520,7 +520,7 @@ POST /api/v1/auth/login
 { "email": "engineer@example.com", "password": "..." }
 ```
 
-Response: `200 OK` with the body of §10.4, and the session cookie.
+Response: `200 OK` with the body of §10.4, the session cookie and a device cookie, which lets this browser sign in while wrong passwords from elsewhere keep the account locked (ADR 0038).
 
 A missing or over-long field returns `400` with `General.Validation`. Every other failure returns the same `401` with `Accounts.InvalidCredentials`: unknown email, wrong password, disabled or locked account. Signing in always starts a new session and ends the one the browser held before.
 

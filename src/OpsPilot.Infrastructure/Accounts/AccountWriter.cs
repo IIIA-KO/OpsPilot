@@ -127,6 +127,7 @@ internal sealed class AccountWriter
         }
 
         await this._sessions.DeleteAllAsync(userId, cancellationToken);
+        await KnownDevices.DeleteAllAsync(this._context, userId, cancellationToken);
         this.AddAudit("Account.Disabled", userId);
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -203,6 +204,7 @@ internal sealed class AccountWriter
         }
 
         await this._sessions.DeleteAllAsync(userId, cancellationToken);
+        await KnownDevices.DeleteAllAsync(this._context, userId, cancellationToken);
         this.AddAudit("Account.PasswordReset", userId);
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

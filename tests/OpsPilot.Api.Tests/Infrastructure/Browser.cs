@@ -14,6 +14,8 @@ internal sealed class Browser : IDisposable
     public const string AuthCookie = "__Host-OpsPilot.Auth";
     public const string CsrfCookie = "__Host-OpsPilot.Csrf";
 
+    public const string DeviceCookie = "__Host-OpsPilot.Device";
+
     private readonly HttpClient _client;
 
     public Browser(WebApplicationFactory<Program> factory, string baseAddress = "https://localhost")

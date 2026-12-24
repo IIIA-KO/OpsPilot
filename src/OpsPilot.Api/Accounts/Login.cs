@@ -48,6 +48,7 @@ internal sealed class Login : IEndpoint
         Result<VerifiedCredentials> verified = await accounts.VerifyCredentialsAsync(
             email,
             password,
+            context.DeviceKey,
             context.ClientInfo,
             cancellationToken
         );
@@ -64,7 +65,10 @@ internal sealed class Login : IEndpoint
                 credentials.SecurityStamp,
                 now + cookie.IdleLifetime,
                 now + cookie.AbsoluteLifetime
-            ),
+            )
+            {
+                DeviceKey = context.DeviceKey,
+            },
             await context.GetSessionKeyAsync(),
             context.ClientInfo,
             cancellationToken
@@ -81,6 +85,7 @@ internal sealed class Login : IEndpoint
         }
 
         await context.SignInSessionAsync(session.Key, now, session.ExpiresAt);
+        context.RememberDevice(session.Device);
 
         return Results.Ok(AccountResponse.From(profile));
     }

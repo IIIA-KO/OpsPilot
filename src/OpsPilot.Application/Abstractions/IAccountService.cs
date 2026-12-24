@@ -27,6 +27,7 @@ public interface IAccountService
     Task<Result<VerifiedCredentials>> VerifyCredentialsAsync(
         string email,
         string password,
+        string? deviceKey,
         ClientInfo? client,
         CancellationToken cancellationToken
     );

@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224133623_RetentionIndexes";
+    public override string LastMigrationId => "20261224133728_KnownDevices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -390,6 +390,50 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.KnownDeviceRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<int>("FailedPasswordChecks")
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("failed_password_checks");
+
+                b.Property<byte[]>("KeyHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("key_hash");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_known_devices");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_known_devices_expires_at");
+
+                b.HasIndex("KeyHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_known_devices_key_hash");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_known_devices_user_id");
+
+                b.ToTable("known_devices");
+            });
+
         modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.MembershipRecord", b =>
             {
                 b.Property<Guid>("Id")
@@ -693,6 +737,16 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_idempotency_records_workspaces_workspace_id");
+            });
+
+        modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.KnownDeviceRecord", b =>
+            {
+                b.HasOne("OpsPilot.Infrastructure.Persistence.Records.UserRecord", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_known_devices_users_user_id");
             });
 
         modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.MembershipRecord", b =>

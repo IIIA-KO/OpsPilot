@@ -300,8 +300,9 @@ OpsPilot uses ASP.NET Core Identity with cookie authentication (`AUTHENTICATION_
 | `Authentication:Cookie:SlidingExpiration` | `true` | Whether activity extends the session |
 | `Authentication:Cookie:AbsoluteExpirationHours` | 12 | Maximum session age, which activity never extends, 1 to 720 |
 | `Authentication:Password:RequiredLength` | 12 | Minimum password length, 8 to 128. There are no composition rules |
-| `Authentication:Lockout:MaxFailedAccessAttempts` | 5 | Wrong passwords before sign-in to the account is locked, and wrong current passwords before a session ends during a password change, 1 to 100 |
+| `Authentication:Lockout:MaxFailedAccessAttempts` | 5 | Wrong passwords before sign-in to the account is locked, wrong passwords that a known browser may send despite that lock, and wrong current passwords before a session ends during a password change, 1 to 100 |
 | `Authentication:Lockout:LockoutMinutes` | 15 | How long a lock lasts, 1 to 1440 |
+| `Authentication:Lockout:KnownDeviceDays` | 90 | How long after its last sign-in a browser may still ignore a lock, 1 to 365 (ADR 0038) |
 
 The operator commands create accounts, so they read the password length too. In Compose, set it on `api` and on `migrate`, the service that runs the commands.
 

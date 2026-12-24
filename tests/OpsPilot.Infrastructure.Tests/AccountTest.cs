@@ -20,7 +20,7 @@ public abstract class AccountTest : DatabaseTest
     private protected async Task<Guid> AccountAsync() => Assert.IsType<Guid>((await this.CreateAccountAsync()).Value);
 
     private protected Task<Result<VerifiedCredentials>> VerifyAsync(string email = Email, string password = Password) =>
-        this.Host.RunAsync((IAccountService accounts) => accounts.VerifyCredentialsAsync(email, password, null, Token));
+        this.Host.RunAsync((IAccountService accounts) => accounts.VerifyCredentialsAsync(email, password, null, null, Token));
 
     // Inserted directly, so that arranging a session adds no audit row.
     private protected async Task<string> SessionAsync(Guid userId, TimeSpan? lifetime = null, TimeSpan? absolute = null)

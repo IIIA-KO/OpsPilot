@@ -852,6 +852,21 @@ One signed-in browser. The cookie holds only a random session key, so deleting t
 - Too many wrong current passwords delete the session.
 - The Worker removes expired sessions.
 
+### KnownDevice
+
+A browser that has signed in to an account before, so that a lock caused by someone else does not stop it (ADR 0038). The cookie holds a random key.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| Id | UUID | Yes | Primary key |
+| KeyHash | BYTEA | Yes | SHA-256 hash of the device key, unique; the key itself is never stored |
+| UserId | UUID | Yes | The only account it counts for |
+| CreatedAt | TIMESTAMPTZ | Yes | Time of the sign-in that issued it |
+| ExpiresAt | TIMESTAMPTZ | Yes | 90 days later by default |
+| FailedPasswordChecks | INTEGER | Yes | Wrong passwords sent with this key since the last correct one |
+
+Each sign-in replaces the browser's key. Resetting the password and disabling the account delete all of the user's devices, a password change all but the current one. The Worker removes expired ones.
+
 ---
 
 ## 5.11 AuditEvent
@@ -1363,6 +1378,17 @@ CREATE TABLE user_sessions (
 );
 ```
 
+```sql
+CREATE TABLE known_devices (
+    id UUID PRIMARY KEY,
+    key_hash BYTEA NOT NULL UNIQUE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    failed_password_checks INTEGER NOT NULL DEFAULT 0
+);
+```
+
 ### 8.11 Audit Events
 
 ```sql
@@ -1404,6 +1430,7 @@ Recommended initial indexes:
 | user_sessions | Unique key_hash | Session lookup on every request |
 | user_sessions | user_id | Revocation |
 | user_sessions | expires_at | Cleanup |
+| known_devices | Unique key_hash; user_id; expires_at | Lookup at sign-in; revocation; cleanup |
 | workspaces | Unique slug | Workspace lookup |
 | workspace_memberships | Unique workspace_id + user_id | Membership lookup |
 | integrations | Unique workspace_id + name | Integration lookup |

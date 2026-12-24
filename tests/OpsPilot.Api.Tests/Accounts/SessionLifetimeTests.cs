@@ -139,7 +139,10 @@ public sealed class SessionLifetimeTests : IClassFixture<InvestigationApiFactory
             new { currentPassword = TestAccounts.Password, newPassword = "a replacement password" });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        Assert.Single(
+            response.Headers.GetValues("Set-Cookie"),
+            x => x.StartsWith($"{Browser.AuthCookie}=", StringComparison.Ordinal)
+        );
         string? newKey = SessionTicket.Key(Tickets.Read(factory, browser.Cookies[Browser.AuthCookie]).Properties);
         Assert.NotEqual(oldKey, newKey);
         using HttpResponseMessage me = await browser.MeAsync();

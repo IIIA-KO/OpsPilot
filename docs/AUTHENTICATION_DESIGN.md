@@ -318,7 +318,7 @@ Recommended properties:
 | Expiration | Configurable |
 | Sliding expiration | Configurable |
 
-The cookies are named `__Host-OpsPilot.Auth` and `__Host-OpsPilot.Csrf`, which makes the browser insist on `Secure`, `Path=/` and no `Domain`. Local development uses plain HTTP, so there the prefix is dropped (D-36). The environment decides this; no setting can weaken it.
+The cookies are named `__Host-OpsPilot.Auth`, `__Host-OpsPilot.Csrf` and `__Host-OpsPilot.Device` (a browser that has signed in before, §15.2), which makes the browser insist on `Secure`, `Path=/` and no `Domain`. Local development uses plain HTTP, so there the prefix is dropped (D-36). The environment decides this; no setting can weaken it.
 
 The cookie must not be accessible through JavaScript.
 
@@ -833,7 +833,9 @@ Apply:
 
 Avoid permanent account lockout behavior that could allow attackers to deny service to legitimate users.
 
-The lock is temporary (`CONFIGURATION.md` §7.1) and does not affect sessions that already exist. Someone who keeps guessing can still keep new sign-ins to an account locked.
+The lock is temporary (`CONFIGURATION.md` §7.1) and does not affect sessions that already exist. Someone who keeps guessing can still keep an account locked for browsers it has not used before.
+
+A browser that has signed in to the account before is exempt: it holds a device cookie with a random key, valid for 90 days by default and for that account only. It has its own limit of wrong passwords, after which the account lock applies to it too. The device cookie never replaces the password. Reasons and limits: ADR 0038.
 
 ### 15.3 Session security
 

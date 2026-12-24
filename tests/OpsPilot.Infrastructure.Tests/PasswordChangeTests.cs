@@ -117,7 +117,7 @@ public sealed class PasswordChangeTests : AccountTest
         this.Host.Hasher.AfterVerify = _ => request.Cancel();
 
         await this.Host.RunAsync((IAccountService accounts) =>
-            accounts.VerifyCredentialsAsync(email, Wrong, null, request.Token));
+            accounts.VerifyCredentialsAsync(email, Wrong, null, null, request.Token));
 
         Assert.Equal(email == Email ? 1 : 0, (await this.UserAsync(id)).AccessFailedCount);
         Assert.Equal("Authentication.Failed", Assert.Single(await this.AuditAsync()).Action);
