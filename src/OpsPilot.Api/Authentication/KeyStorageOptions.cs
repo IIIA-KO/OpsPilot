@@ -6,6 +6,10 @@ internal sealed class KeyStorageOptions
 
     public string? KeysPath { get; set; }
 
+    public KeyCertificateOptions? Certificate { get; set; }
+
+    public KeyCertificateOptions[] PreviousCertificates { get; set; } = [];
+
     public bool IsWritable
     {
         get
@@ -34,4 +38,11 @@ internal sealed class KeyStorageOptions
             }
         }
     }
+}
+
+internal sealed class KeyCertificateOptions
+{
+    public string? Path { get; set; }
+
+    public string? Password { get; set; }
 }

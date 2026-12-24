@@ -312,8 +312,18 @@ There is no setting for the cookie's `Secure`, `HttpOnly` or `SameSite` attribut
 | Setting | Default | Description |
 |---|---|---|
 | `DataProtection:KeysPath` | none; `.keys` in the API project in Development | Directory for the keys that protect cookies. Outside Development it is required and must already exist, be writable and survive restarts |
+| `DataProtection:Certificate:Path`, `:Password` | none | PKCS#12 file with an RSA certificate and its private key, and the file's password. New key files are encrypted with it |
+| `DataProtection:PreviousCertificates:0:Path`, `:Password` | none | Earlier certificates, which can still decrypt key files written with them |
 
 Losing the directory signs every user out. Anyone who can read it can forge antiforgery tokens and cookies, though a forged cookie still needs the key of a stored session. Restrict access to it and never commit it.
+
+Without a certificate the key files are plain text, and ASP.NET Core logs a warning about it. With one, a copy of the directory alone is useless. Three things to know:
+
+- Keep the certificate away from the keys directory and its backups, for example as a Docker secret.
+- Key files written before the certificate was set stay plain text. To replace them, stop the API, delete the files and start it again; everyone has to sign in again.
+- When you replace the certificate, move the old one to `PreviousCertificates` for at least 90 days, the life of a key, plus the maximum session age. Without it the old keys cannot be read and everyone is signed out.
+
+A certificate that cannot be used stops startup. Its expiry date is not checked.
 
 ### 7.3 Reverse proxy
 
@@ -1347,6 +1357,7 @@ Before releasing a deployment, verify:
 
 - [ ] The API is reachable over HTTPS only, and `ReverseProxy` lists the proxy and nothing else.
 - [ ] `DataProtection:KeysPath` is on persistent storage with restricted access.
+- [ ] `DataProtection:Certificate` is set and stored elsewhere, or plain-text key files are accepted.
 - [ ] Registration is off, or on by intent.
 - [ ] Session lifetimes fit the deployment.
 

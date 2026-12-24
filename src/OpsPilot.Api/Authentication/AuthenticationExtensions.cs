@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Infrastructure;
@@ -44,6 +45,9 @@ internal static class AuthenticationExtensions
 
         private void ConfigureKeyStorage()
         {
+            // Data Protection accepts decryption certificates only while services are being registered.
+            var certificates = KeyCertificates.Load(builder.Configuration.GetSection(KeyStorageOptions.SectionName));
+
             builder.Services
                 .AddOptions<KeyStorageOptions>()
                 .BindConfiguration(KeyStorageOptions.SectionName)
@@ -70,13 +74,24 @@ internal static class AuthenticationExtensions
                     options => options.IsWritable,
                     $"{KeyStorageOptions.SectionName}:KeysPath must name an existing, writable directory."
                 )
+                .Validate(
+                    _ => certificates.AreValid,
+                    $"{KeyStorageOptions.SectionName}:Certificate and {KeyStorageOptions.SectionName}:PreviousCertificates must name readable PKCS#12 files that hold an RSA certificate with its private key."
+                )
                 .ValidateOnStart();
 
-            builder.Services.AddDataProtection().SetApplicationName("OpsPilot");
+            builder.Services.AddDataProtection()
+                .SetApplicationName("OpsPilot")
+                .UnprotectKeysWithAnyCertificate(certificates.All);
             builder.Services
                 .AddOptions<KeyManagementOptions>()
                 .Configure<IOptions<KeyStorageOptions>, ILoggerFactory>((options, storage, loggers) =>
-                    options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(storage.Value.KeysPath!), loggers));
+                {
+                    options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(storage.Value.KeysPath!), loggers);
+                    options.XmlEncryptor = certificates.Current is null
+                        ? null
+                        : new CertificateXmlEncryptor(certificates.Current, loggers);
+                });
         }
 
         private void ConfigureSessionCookie()
