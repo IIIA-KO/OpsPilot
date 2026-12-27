@@ -23,6 +23,7 @@
     <Project Path="tests/OpsPilot.Api.Tests/OpsPilot.Api.Tests.csproj" />
     <Project Path="tests/OpsPilot.Domain.Tests/OpsPilot.Domain.Tests.csproj" />
     <Project Path="tests/OpsPilot.Infrastructure.Tests/OpsPilot.Infrastructure.Tests.csproj" />
+    <Project Path="tests/OpsPilot.Integrations.Tests/OpsPilot.Integrations.Tests.csproj" />
     <Project Path="tests/OpsPilot.Testing/OpsPilot.Testing.csproj" />
     <Project Path="tests/OpsPilot.Worker.Tests/OpsPilot.Worker.Tests.csproj" />
   </Folder>

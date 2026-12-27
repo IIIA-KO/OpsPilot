@@ -12,12 +12,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OpsPilot.Api.Tests" />
     <InternalsVisibleTo Include="OpsPilot.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="OpsPilot.Integrations.Tests" />
     <InternalsVisibleTo Include="OpsPilot.Worker.Tests" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OpsPilot.Application\OpsPilot.Application.csproj" />
+    <ProjectReference Include="..\OpsPilot.Integrations.Abstractions\OpsPilot.Integrations.Abstractions.csproj" />
   </ItemGroup>
 
 </Project>
