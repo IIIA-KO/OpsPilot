@@ -408,13 +408,14 @@ flowchart BT
     AIProvider --> AIAbstractions
     API --> Application
     API --> Infrastructure
+    API --> Adapters
     Worker --> Application
     Worker --> Infrastructure
     Worker --> Adapters
     Worker --> AIProvider
 ```
 
-Provider contracts and their models (`IMetricsProvider`, `ILogsProvider`, `IAIProvider`, `InvestigationContext`, `InvestigationAnalysis`) live in the abstraction projects, not in Application. Prometheus, Loki and AI provider implementations reference only their abstraction project; they never reference Application (decided 2026-12-20, `OPEN_DECISIONS.md` D-01).
+Provider contracts and their models (`IMetricsProvider`, `ILogsProvider`, `IAIProvider`, `InvestigationContext`, `InvestigationAnalysis`) live in the abstraction projects, not in Application. Prometheus, Loki and AI provider implementations reference only their abstraction project; they never reference Application (decided 2026-12-20, `OPEN_DECISIONS.md` D-01). The API references the adapters only for the connection test (ADR 0026); investigations query providers in the Worker.
 
 ### 6.1. Mandatory Rules
 
@@ -1106,7 +1107,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0002 | API and Worker as separate processes | Phase 0 |
 | 0003 | PostgreSQL as primary database | Phase 2 |
 | 0004 | Database-backed job queue for MVP | Phase 2 |
-| 0005 | Provider-specific telemetry adapters | First phase that implements it |
+| 0005 | Telemetry adapters and how they query | Phase 3 |
 | 0006 | AI provider abstraction | First phase that implements it |
 | 0007 | Self-hosted Data Plane independence | First phase that implements it |
 | 0008 | Docker Compose as first deployment target | First phase that implements it |
@@ -1121,17 +1122,17 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0017 | Prompt versioning strategy | First phase that implements it |
 | 0018 | AI evaluation framework | First phase that implements it |
 | 0019 | OpenAI-compatible AI provider with configurable base URL; local models (D-19) | First phase that implements it |
-| 0020 | Prometheus query strategy | First phase that implements it |
-| 0021 | Loki query strategy | First phase that implements it |
-| 0022 | Integration authentication methods | First phase that implements it |
-| 0023 | SSRF and endpoint validation | First phase that implements it |
-| 0024 | Telemetry normalization contracts | First phase that implements it |
+| 0020 | Prometheus query strategy | Part of 0005 |
+| 0021 | Loki query strategy | Part of 0005 |
+| 0022 | Integration authentication methods | Part of 0030 |
+| 0023 | Checking the addresses users enter (SSRF) | Phase 3 |
+| 0024 | Telemetry normalization contracts | Part of 0005 |
 | 0025 | Evidence collection limits | First phase that implements it |
-| 0026 | Integration health check behavior | First phase that implements it |
+| 0026 | The connection test runs in the API | Phase 3 |
 | 0027 | UUID generation strategy | First phase that implements it |
 | 0028 | Cookie authentication with server-side sessions (D-40) | Before Phase 2.5 |
 | 0029 | Workspace authorization model: concealed workspaces (D-35) | Phase 1 |
-| 0030 | Integration credential encryption | First phase that implements it |
+| 0030 | Encrypting integration credentials | Phase 3 |
 | 0031 | JSONB serialization strategy | First phase that implements it |
 | 0032 | Evidence retention and size limits | First phase that implements it |
 | 0033 | Investigation result versioning | First phase that implements it |

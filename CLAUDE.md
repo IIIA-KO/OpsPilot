@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis (facts, hypotheses, next steps). OpsPilot never changes the systems it observes. Self-hosted with Docker Compose; a public demo runs on AWS with synthetic telemetry only.
 
-**Current state:** Phases 0, 1, 2 and 2.5 are implemented: the solution, investigations, background jobs, authentication, tests and Docker Compose. Investigation steps are still empty. Next step: Phase 3 of `docs/IMPLEMENTATION_PLAN.md` (Prometheus and Loki).
+**Current state:** Phases 0, 1, 2, 2.5 and 3 are implemented: the solution, investigations, background jobs, authentication, Prometheus and Loki integrations, tests and Docker Compose. Investigation steps are still empty. Next step: Phase 4 of `docs/IMPLEMENTATION_PLAN.md` (evidence collection).
 
 ## Stack
 
@@ -18,13 +18,14 @@ AI-assisted incident investigation for engineering teams. An engineer opens an i
 ```
 src/OpsPilot.{Domain,Application,Infrastructure,Api,Worker}
 src/Shared/                                                (compiled into Api and Worker)
-src/OpsPilot.Integrations.{Abstractions,Prometheus,Loki}   (planned, Phase 3)
+src/OpsPilot.Integrations.{Abstractions,Prometheus,Loki}
 src/OpsPilot.AI.{Abstractions,Provider}                    (planned, Phase 5)
 frontend/opspilot-web/
 tests/OpsPilot.*.Tests/
 docker-compose.yml, docker-compose.dev.yml
 deploy/docker/
-deploy/{demo,terraform}/                                   (planned)
+deploy/demo/                                               (synthetic telemetry, Compose profile demo)
+deploy/terraform/                                          (planned)
 docs/   (specifications, OPEN_DECISIONS.md, adr/)
 ```
 

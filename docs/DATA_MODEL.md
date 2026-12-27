@@ -304,6 +304,7 @@ An integration stores connection metadata and references encrypted credentials.
 | LastValidatedAt | TIMESTAMPTZ | No | Last successful validation |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 | UpdatedAt | TIMESTAMPTZ | Yes | Last modification timestamp |
+| DeletedAt | TIMESTAMPTZ | No | Set when an integration that investigations refer to is deleted (§12.3) |
 
 ### ProviderType
 
@@ -369,9 +370,8 @@ Examples:
 
 ```json
 {
-  "defaultTimeoutSeconds": 15,
-  "maxQueryRangeHours": 24,
-  "maxReturnedItems": 500
+  "timeoutSeconds": 15,
+  "serviceLabel": "job"
 }
 ```
 
@@ -407,7 +407,6 @@ An investigation contains evidence, processing state, and one or more analysis r
 | Id | UUID | Yes | Primary key |
 | WorkspaceId | UUID | Yes | Owning workspace |
 | CreatedByUserId | UUID | Yes | User who created the investigation |
-| IntegrationId | UUID | No | Integration used as the primary source |
 | Title | VARCHAR(200) | Yes | Investigation title |
 | Description | VARCHAR(2000) | No | User-provided context |
 | IncidentStartedAt | TIMESTAMPTZ | Yes | Incident range start |
@@ -421,9 +420,7 @@ An investigation contains evidence, processing state, and one or more analysis r
 | FailureCode | VARCHAR(100) | No | Safe failure code, set only while `Failed` |
 | FailureMessage | VARCHAR(500) | No | Safe, user-facing failure description |
 
-`IntegrationId` may be nullable because an investigation can eventually use multiple integrations.
-
-The initial implementation may require one integration per investigation for simplicity.
+The selected integrations are rows in `investigation_integrations` (D-28), at least one per investigation.
 
 If multiple integrations are needed later, introduce an explicit many-to-many association rather than encoding multiple IDs in a JSON field.
 
@@ -915,8 +912,10 @@ Initial values:
 - `WorkspaceMembership.Removed`
 - `Integration.Created`
 - `Integration.Updated`
+- `Integration.CredentialsReplaced`
+- `Integration.Enabled`
+- `Integration.Disabled`
 - `Integration.Deleted`
-- `Integration.ValidationFailed`
 - `Investigation.Created`
 - `Investigation.Cancelled`
 - `Investigation.Completed`
@@ -1131,9 +1130,7 @@ CREATE TABLE integrations (
     last_validated_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-
-    CONSTRAINT uq_integration_name
-        UNIQUE (workspace_id, name),
+    deleted_at TIMESTAMPTZ,
 
     CONSTRAINT ck_integration_status
         CHECK (status IN ('Pending', 'Active', 'Disabled', 'Error')),
@@ -1141,13 +1138,17 @@ CREATE TABLE integrations (
     CONSTRAINT ck_integration_provider
         CHECK (provider_type IN ('Prometheus', 'Loki'))
 );
+
+CREATE UNIQUE INDEX uq_integration_name
+    ON integrations (workspace_id, name)
+    WHERE deleted_at IS NULL;
 ```
 
 Provider values may expand when additional adapters are implemented.
 
 If no credentials are required, both encrypted credential fields may be null.
 
-If encrypted credentials exist, an encryption key version must also exist.
+If encrypted credentials exist, an encryption key version must also exist (`ck_integration_credentials`).
 
 ### 8.5 Investigations
 
@@ -1156,7 +1157,6 @@ CREATE TABLE investigations (
     id UUID PRIMARY KEY,
     workspace_id UUID NOT NULL REFERENCES workspaces(id),
     created_by_user_id UUID NOT NULL REFERENCES users(id),
-    integration_id UUID,
     title VARCHAR(200) NOT NULL,
     description VARCHAR(2000),
     incident_started_at TIMESTAMPTZ NOT NULL,
@@ -1189,15 +1189,23 @@ CREATE TABLE investigations (
         ),
 
     CONSTRAINT uq_investigation_workspace_id
-        UNIQUE (workspace_id, id),
+        UNIQUE (workspace_id, id)
+);
 
-    CONSTRAINT fk_investigation_integration
-        FOREIGN KEY (workspace_id, integration_id)
+CREATE TABLE investigation_integrations (
+    investigation_id UUID NOT NULL,
+    integration_id UUID NOT NULL,
+    workspace_id UUID NOT NULL,
+
+    PRIMARY KEY (investigation_id, integration_id),
+    FOREIGN KEY (workspace_id, investigation_id)
+        REFERENCES investigations(workspace_id, id),
+    FOREIGN KEY (workspace_id, integration_id)
         REFERENCES integrations(workspace_id, id)
 );
 ```
 
-The composite foreign key requires a matching unique constraint on `integrations(workspace_id, id)`.
+The composite foreign key to integrations requires a matching unique constraint on `integrations(workspace_id, id)`.
 
 Add that constraint to the integrations table:
 
@@ -1693,7 +1701,7 @@ Use a controlled deletion workflow.
 
 ### 12.3 Integrations
 
-An integration that investigations refer to is disabled, not removed as a row (D-38). Deleting an integration should:
+An integration that investigations refer to is disabled and gets `deleted_at`, but its row is not removed (D-38). A row with `deleted_at` cannot be read, enabled or selected through the API, does not count toward the limit and does not hold its name. Deleting an integration should:
 
 - Remove or invalidate its credentials.
 - Prevent future queries through that integration.

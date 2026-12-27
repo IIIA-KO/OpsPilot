@@ -16,7 +16,7 @@ ARCHITECTURE.md §6 is the single dependency graph.
 - Provider contracts and their models (`IMetricsProvider`, `ILogsProvider`, `IAIProvider`, `InvestigationContext`, `InvestigationAnalysis`) live in `OpsPilot.Integrations.Abstractions` and `OpsPilot.AI.Abstractions`, which reference only Domain.
 - Prometheus, Loki and AI provider adapters reference only their abstraction project, never Application.
 - Infrastructure implements Application and integration interfaces.
-- Api and Worker are composition roots and never reference each other.
+- Api and Worker are composition roots and never reference each other. Both may reference the Prometheus and Loki adapters; the API uses them only for the connection test (amended 2026-12-25, ADR 0026).
 - Application contracts expose no infrastructure- or provider-specific types.
 
 Projects are created only when they contain real code (D-03): Phase 0 creates Domain, Application, Infrastructure, Api and Worker; `Integrations.*` arrive in Phase 3 and `AI.*` in Phase 5.

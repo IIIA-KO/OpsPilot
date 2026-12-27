@@ -642,6 +642,7 @@ Conceptual permissions may include:
 | View workspace | Yes | Yes | Yes | Yes |
 | Manage workspace settings | Yes | Yes | No | No |
 | Manage members | Yes | Yes | No | No |
+| View the integration list (no addresses) | Yes | Yes | Yes | Yes |
 | Manage and test integrations | Yes | Yes | No | No |
 | Create investigations | Yes | Yes | Yes | No |
 | View investigations | Yes | Yes | Yes | Yes |

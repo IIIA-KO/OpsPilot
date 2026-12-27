@@ -276,13 +276,16 @@ Only expose user information required by the client.
   "id": "integration-123",
   "name": "Production Prometheus",
   "provider": "prometheus",
-  "status": "configured",
+  "status": "active",
   "authenticationConfigured": true,
+  "lastValidatedAt": "2026-12-20T14:35:00Z",
   "createdAt": "2026-12-20T14:30:00Z"
 }
 ```
 
-The integration summary must never contain credentials.
+Statuses (D-27): `pending` (not tested since the last change), `active` (the last test succeeded), `error` (the last test failed), `disabled`.
+
+The integration summary must never contain credentials. It does not contain the base URL either, because every member can read the list.
 
 ### 7.4 Investigation status
 
@@ -406,7 +409,8 @@ Examples:
 - `Investigations.AlreadyRunning`
 - `Investigations.CannotBeCancelled`
 - `Integrations.Unavailable`
-- `Integrations.AuthenticationFailed`
+- `Integrations.Unauthorized`
+- `Integrations.Busy`
 - `AI.ProviderUnavailable`
 - `AI.ResponseInvalid`
 
@@ -674,7 +678,8 @@ Initial supported providers:
 
 - Prometheus.
 - Loki.
-- AI provider.
+
+The AI provider is deployment configuration, not an integration (D-27).
 
 Additional providers may be introduced later.
 
@@ -697,8 +702,9 @@ Response: `200 OK`
       "id": "integration-123",
       "name": "Production Prometheus",
       "provider": "prometheus",
-      "status": "configured",
+      "status": "active",
       "authenticationConfigured": true,
+      "lastValidatedAt": "2026-12-20T14:35:00Z",
       "createdAt": "2026-12-20T14:30:00Z"
     }
   ]
@@ -725,7 +731,8 @@ Prometheus request:
   "provider": "prometheus",
   "configuration": {
     "baseUrl": "https://prometheus.example.internal",
-    "timeoutSeconds": 15
+    "timeoutSeconds": 15,
+    "serviceLabel": "job"
   },
   "credentials": {
     "type": "bearerToken",
@@ -751,7 +758,16 @@ Loki request:
 }
 ```
 
-The `credentials` property is optional when authentication is not required.
+Properties:
+
+| Property | Required | Description |
+|---|---|---|
+| name | Yes | At most 150 characters, unique in the workspace |
+| provider | Yes | `prometheus` or `loki`; cannot be changed later |
+| configuration.baseUrl | Yes | `http` or `https`, without user name, password, query or fragment (`SECURITY.md` §9.0) |
+| configuration.timeoutSeconds | No | Default and maximum: `CONFIGURATION.md` §12 |
+| configuration.serviceLabel | No | The label that holds the service name in this system. Default `service` (D-44) |
+| credentials | No | `{"type":"bearerToken","value"}`, `{"type":"basic","userName","password"}` or `{"type":"none"}` |
 
 Response: `201 Created`
 
@@ -760,8 +776,9 @@ Response: `201 Created`
   "id": "integration-123",
   "name": "Production Prometheus",
   "provider": "prometheus",
-  "status": "configured",
+  "status": "pending",
   "authenticationConfigured": true,
+  "lastValidatedAt": null,
   "createdAt": "2026-12-20T14:30:00Z"
 }
 ```
@@ -776,7 +793,7 @@ GET /api/v1/workspaces/{workspaceId}/integrations/{integrationId}
 
 Authentication: Required.
 
-Authorization: Workspace integration access required.
+Authorization: Owner or Admin (D-34). The address of an internal system is not shown to other members.
 
 Response: `200 OK`
 
@@ -789,8 +806,9 @@ Response: `200 OK`
     "baseUrl": "https://prometheus.example.internal",
     "timeoutSeconds": 15
   },
-  "status": "configured",
+  "status": "active",
   "authenticationConfigured": true,
+  "lastValidatedAt": "2026-12-20T14:35:00Z",
   "createdAt": "2026-12-20T14:30:00Z"
 }
 ```
@@ -817,7 +835,7 @@ Request:
 }
 ```
 
-Credentials are not changed unless an explicit credential update is requested.
+Omitted optional values return to their defaults. The stored credentials stay unless the request contains `credentials`. When the scheme, host or port changes and credentials are stored, `credentials` is required; otherwise the answer is `400` with `Integrations.CredentialsRequired`.
 
 Response: `200 OK`
 
@@ -858,9 +876,7 @@ Authorization: Permission to manage workspace integrations required.
 
 Response: `204 No Content`
 
-Deletion behavior must account for investigations currently using the integration.
-
-The application must not silently corrupt active investigation processing.
+An integration that no investigation uses is removed. One that is in use loses its credentials and is marked as deleted, but its row stays, so that old investigations remain readable (D-38). In both cases the API answers `404` for it afterwards, it cannot be enabled again, and its name is free.
 
 ### 12.7 Test integration connection
 
@@ -888,12 +904,30 @@ Failure response:
 {
   "status": "failed",
   "testedAt": "2026-12-20T14:30:00Z",
-  "errorCode": "INTEGRATION_UNAVAILABLE",
+  "durationMs": 12,
+  "errorCode": "Integrations.Unavailable",
   "message": "The integration could not be reached."
 }
 ```
 
-The response must not expose credentials or internal network details.
+In a successful response `errorCode` and `message` are `null`. The test runs inside the request (ADR 0026). A disabled integration answers `409` with `Integrations.Disabled`.
+
+The response must not expose credentials or internal network details. An unknown, unreachable or blocked address always gives `Integrations.Unavailable`. `Integrations.Busy` means that OpsPilot had no free request slot: nothing was sent, and the stored status does not change.
+
+### 12.8 Disable and enable integration
+
+```http
+POST /api/v1/workspaces/{workspaceId}/integrations/{integrationId}/disable
+POST /api/v1/workspaces/{workspaceId}/integrations/{integrationId}/enable
+```
+
+Authentication: Required.
+
+Authorization: Owner or Admin (D-34).
+
+Response: `200 OK` with the integration summary. Repeating a request changes nothing.
+
+A disabled integration keeps its credentials, but it cannot be tested or chosen for a new investigation. Enabling returns it to `pending`.
 
 ## 13. Investigation Endpoints
 
@@ -989,7 +1023,7 @@ Properties:
 | title | Yes | Human-readable investigation title |
 | description | No | Additional context |
 | timeRange | Yes | Investigation time range |
-| integrationIds | Yes, from Phase 3 | Selected integrations (D-28; ignored before integrations exist in Phase 3) |
+| integrationIds | Yes | Selected integrations (D-28): at least one, all from this workspace and not disabled |
 | context | No | Optional service and environment metadata (D-60; ignored until decided) |
 
 Validation rules:
@@ -1636,7 +1670,7 @@ The following decisions should be finalized during implementation:
 
 - Exact authentication mechanism for the MVP.
 - Whether workspace membership management is included in the first release.
-- Whether integration connection tests execute synchronously or through background jobs.
+- ~~Whether integration connection tests execute synchronously or through background jobs.~~ Synchronously, in the API (ADR 0026).
 - Whether investigation progress includes numeric percentages.
 - Whether investigation deletion is supported in the MVP.
 - Exact pagination defaults and limits.

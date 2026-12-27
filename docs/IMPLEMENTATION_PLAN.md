@@ -443,12 +443,12 @@ The application must retrieve telemetry through provider-specific adapters witho
 
 ### 3.1. Integration Contracts
 
-- [ ] Define metrics query contracts.
-- [ ] Define logs query contracts.
-- [ ] Define normalized query results.
-- [ ] Define provider capability metadata.
-- [ ] Define provider error categories.
-- [ ] Define timeout and cancellation behavior.
+- [x] Define metrics query contracts.
+- [x] Define logs query contracts.
+- [x] Define normalized query results.
+- [x] Define provider capability metadata.
+- [x] Define provider error categories.
+- [x] Define timeout and cancellation behavior.
 
 Avoid building an overly generic query language.
 
@@ -456,46 +456,46 @@ Each provider should expose only capabilities it actually supports.
 
 ### 3.2. Prometheus Adapter
 
-- [ ] Implement Prometheus HTTP client.
-- [ ] Implement instant query support.
-- [ ] Implement range query support.
-- [ ] Parse Prometheus responses.
-- [ ] Handle HTTP errors.
-- [ ] Handle malformed responses.
-- [ ] Apply timeouts.
-- [ ] Apply response limits.
-- [ ] Implement connection testing.
+- [x] Implement Prometheus HTTP client.
+- [x] Implement instant query support.
+- [x] Implement range query support.
+- [x] Parse Prometheus responses.
+- [x] Handle HTTP errors.
+- [x] Handle malformed responses.
+- [x] Apply timeouts.
+- [x] Apply response limits.
+- [x] Implement connection testing.
 
 ### 3.3. Loki Adapter
 
-- [ ] Implement Loki HTTP client.
-- [ ] Implement log range queries.
-- [ ] Parse Loki stream responses.
-- [ ] Preserve timestamps and labels.
-- [ ] Handle provider errors.
-- [ ] Apply timeouts.
-- [ ] Apply result limits.
-- [ ] Implement connection testing.
+- [x] Implement Loki HTTP client.
+- [x] Implement log range queries.
+- [x] Parse Loki stream responses.
+- [x] Preserve timestamps and labels.
+- [x] Handle provider errors.
+- [x] Apply timeouts.
+- [x] Apply result limits.
+- [x] Implement connection testing.
 
 ### 3.4. Integration Configuration
 
-- [ ] Define integration configuration model.
-- [ ] Implement create and update operations.
-- [ ] Store credential references securely.
-- [ ] Encrypt stored integration credentials with authenticated encryption; keys live outside the database (moved from §9.2, D-18).
-- [ ] Validate configured endpoints against SSRF: scheme, port, resolved addresses (IPv4 and IPv6), metadata ranges, redirects (moved from §9.3, D-18).
-- [ ] Redact credentials and auth headers from logs and errors (moved from §9.2, D-18).
-- [ ] Implement connection testing.
-- [ ] Implement enable/disable functionality.
-- [ ] Ensure secrets are never returned by API endpoints.
+- [x] Define integration configuration model.
+- [x] Implement create and update operations.
+- [x] Store credential references securely.
+- [x] Encrypt stored integration credentials with authenticated encryption; keys live outside the database (moved from §9.2, D-18).
+- [x] Validate configured endpoints against SSRF: scheme, port, resolved addresses (IPv4 and IPv6), metadata ranges, redirects (moved from §9.3, D-18).
+- [x] Redact credentials and auth headers from logs and errors (moved from §9.2, D-18).
+- [x] Implement connection testing.
+- [x] Implement enable/disable functionality.
+- [x] Ensure secrets are never returned by API endpoints.
 
 ### 3.5. Development Environment
 
-- [ ] Add Prometheus to Docker Compose.
-- [ ] Add Loki to Docker Compose.
-- [ ] Configure synthetic metrics.
-- [ ] Configure synthetic log generation.
-- [ ] Document local integration setup.
+- [x] Add Prometheus to Docker Compose.
+- [x] Add Loki to Docker Compose.
+- [x] Configure synthetic metrics.
+- [x] Configure synthetic log generation.
+- [x] Document local integration setup.
 
 ## Expected Deliverables
 
@@ -507,14 +507,14 @@ Each provider should expose only capabilities it actually supports.
 
 ## Acceptance Criteria
 
-- [ ] Prometheus can be queried from OpsPilot.
-- [ ] Loki can be queried from OpsPilot.
-- [ ] Query results are mapped to internal models.
-- [ ] Provider failures are represented consistently.
-- [ ] Queries support cancellation.
-- [ ] Query limits are enforced.
-- [ ] Invalid credentials produce useful errors.
-- [ ] Secrets never appear in API responses or logs.
+- [x] Prometheus can be queried from OpsPilot.
+- [x] Loki can be queried from OpsPilot.
+- [x] Query results are mapped to internal models.
+- [x] Provider failures are represented consistently.
+- [x] Queries support cancellation.
+- [x] Query limits are enforced.
+- [x] Invalid credentials produce useful errors.
+- [x] Secrets never appear in API responses or logs.
 
 ## Tests
 

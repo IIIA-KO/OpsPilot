@@ -212,14 +212,16 @@ Only explicitly implemented providers should be available.
 ```mermaid
 stateDiagram-v2
     [*] --> Pending
-    Pending --> Active
-    Pending --> Error
-    Active --> Disabled
-    Active --> Error
-    Error --> Active
-    Error --> Disabled
-    Disabled --> Active
-    Disabled --> [*]
+    Pending --> Active: test succeeded
+    Pending --> Error: test failed
+    Active --> Error: test failed
+    Error --> Active: test succeeded
+    Active --> Pending: address or credentials changed
+    Error --> Pending: address or credentials changed
+    Pending --> Disabled: disable
+    Active --> Disabled: disable
+    Error --> Disabled: disable
+    Disabled --> Pending: enable
 ```
 
 The lifecycle describes integration availability.

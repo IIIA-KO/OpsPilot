@@ -168,7 +168,7 @@ Examples:
 | Database | API and Worker |
 | Authentication | API; the Worker's operator commands read the password length |
 | AI provider | Worker |
-| Integration execution | Worker |
+| Integration limits, endpoint allowlist, credential encryption | API (connection test); also the Worker from Phase 4 |
 | Background job processing | Worker |
 | Logging | API and Worker |
 | Frontend API URL | Frontend build/runtime configuration |
@@ -606,9 +606,14 @@ Example:
   "Integrations": {
     "DefaultTimeoutSeconds": 30,
     "MaximumTimeoutSeconds": 120,
+    "ConnectionTestTimeoutSeconds": 10,
     "MaximumConcurrentRequests": 10,
     "MaximumResponseBytes": 5242880,
-    "MaximumRedirects": 0
+    "MaximumPerWorkspace": 50,
+    "MaximumQueryRangeHours": 24,
+    "MaximumSeries": 200,
+    "MaximumSamplesPerSeries": 1000,
+    "MaximumLogEntries": 500
   }
 }
 ```
@@ -619,9 +624,16 @@ Example:
 |---|---|---|
 | DefaultTimeoutSeconds | Integer | Default provider request timeout |
 | MaximumTimeoutSeconds | Integer | Maximum allowed provider timeout |
-| MaximumConcurrentRequests | Integer | Global request concurrency limit |
+| ConnectionTestTimeoutSeconds | Integer | Longest connection test, even when the integration allows more |
+| MaximumConcurrentRequests | Integer | Provider requests at the same time, per process and shared by all workspaces |
 | MaximumResponseBytes | Integer | Maximum provider response size |
-| MaximumRedirects | Integer | Allowed HTTP redirects |
+| MaximumPerWorkspace | Integer | Integrations per workspace. Simultaneous requests can exceed it slightly |
+| MaximumQueryRangeHours | Integer | Longest time range of one query |
+| MaximumSeries | Integer | Series per metric result; more are cut and marked |
+| MaximumSamplesPerSeries | Integer | Samples per series |
+| MaximumLogEntries | Integer | Entries per log result; more are cut and marked |
+
+Invalid values fail startup. Redirects are never followed, so there is no setting for them (D-23).
 
 ### 12.3 Provider-Specific Settings
 
@@ -766,9 +778,14 @@ Proposed structure:
 ```json
 {
   "Security": {
-    "CredentialEncryptionKey": "",
-    "EnableSensitiveDataRedaction": true,
-    "AllowPrivateIntegrationEndpoints": false
+    "CredentialEncryption": {
+      "KeyVersion": "1",
+      "PreviousKeys": {}
+    },
+    "IntegrationEndpoints": {
+      "AllowedNetworks": ["10.20.0.0/16"],
+      "AllowedHosts": ["prometheus"]
+    }
   }
 }
 ```
@@ -777,10 +794,13 @@ Proposed structure:
 
 | Setting | Type | Description |
 |---|---|---|
-| CredentialEncryptionKey | Secret | Key material used by the credential encryption mechanism |
+| CredentialEncryption:Key | Secret | 32 random bytes in base64 (`openssl rand -base64 32`). Without it the API starts but refuses to store credentials |
+| CredentialEncryption:KeyVersion | String | Name of the current key, stored with each credential. Letters and digits, default `1` |
+| CredentialEncryption:PreviousKeys | Map | Older keys by version, only for reading |
 | EnableSensitiveDataRedaction | Boolean | Not implemented: redaction is always on and cannot be disabled (D-20) |
 | Redaction:AdditionalPatterns | String array | Operator regular expressions added to the built-in `SensitiveDataRedactor` rules; a named group `secret` masks only that group. Invalid patterns fail startup |
-| AllowPrivateIntegrationEndpoints | Boolean | Controls access to private network endpoints |
+| IntegrationEndpoints:AllowedNetworks | String array | Private networks (CIDR) that integrations may use |
+| IntegrationEndpoints:AllowedHosts | String array | Host names that may have a private address |
 
 ### 14.3 Credential Encryption
 
@@ -795,7 +815,7 @@ Key material must:
 - Support controlled rotation.
 - Never appear in logs or API responses.
 
-The exact key representation and encryption algorithm must be defined by the security implementation.
+The algorithm and the way to change a key are in ADR 0030. The API also reads settings from files in `/run/secrets`: the file `Security__CredentialEncryption__Key` holds the key.
 
 ### 14.4 Private Endpoint Access
 
@@ -805,7 +825,7 @@ Enabling private endpoints can expose the application to SSRF and internal netwo
 
 If private endpoints are supported in a self-hosted deployment, the configuration must not bypass other endpoint validation controls.
 
-Private ranges are allowed only through one global, operator-controlled allowlist of CIDR ranges or hostnames in deployment configuration (`SECURITY.md` §9.0, D-23). The hosted demo uses the same mechanism, listing only its own internal telemetry hostnames (D-24). There is no mode switch that skips validation.
+Private ranges are allowed only through one global, operator-controlled allowlist of CIDR ranges or hostnames in deployment configuration (`SECURITY.md` §9.0, D-23). The hosted demo uses the same mechanism, listing only its own internal telemetry hostnames (D-24). There is no mode switch that skips validation. The keys are `Security:IntegrationEndpoints:AllowedNetworks` and `AllowedHosts`; both are empty by default. Loopback, link-local and metadata addresses stay blocked even when listed (ADR 0023).
 
 ### 14.5 Fail-Closed Behavior
 
@@ -987,6 +1007,8 @@ Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `
 
 `RateLimiting:InvestigationCancellation` (default 30 requests per 60 seconds) limits cancelling per user. It is separate from creation, so that a user who has used up the creation limit can still cancel.
 
+`RateLimiting:IntegrationManagement` (default 30 requests per 60 seconds) limits integration changes per user, and `RateLimiting:IntegrationTest` (default 10 per 60 seconds) limits connection tests.
+
 ---
 
 ## 19. Frontend Configuration
@@ -1043,7 +1065,6 @@ Example:
 
 ```dotenv
 POSTGRES_PASSWORD=CHANGE_ME
-CREDENTIAL_ENCRYPTION_KEY=CHANGE_ME
 AI_PROVIDER_API_KEY=CHANGE_ME
 ```
 
@@ -1058,9 +1079,10 @@ Example:
 ```yaml
 environment:
   ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING}
-  Security__CredentialEncryptionKey: ${CREDENTIAL_ENCRYPTION_KEY}
   AiProvider__ApiKey: ${AI_PROVIDER_API_KEY}
 ```
+
+The credential encryption key is a file, not a variable: `secrets/credential_encryption_key`, mounted as a Docker secret (ADR 0030).
 
 Avoid maintaining duplicate configuration values when one environment variable can be reused.
 
@@ -1304,8 +1326,7 @@ It is not intended to contain production secrets.
     "DefaultTimeoutSeconds": 30,
     "MaximumTimeoutSeconds": 120,
     "MaximumConcurrentRequests": 10,
-    "MaximumResponseBytes": 5242880,
-    "MaximumRedirects": 0
+    "MaximumResponseBytes": 5242880
   },
   "BackgroundJobs": {
     "PollingIntervalMilliseconds": 1000,
@@ -1318,8 +1339,10 @@ It is not intended to contain production secrets.
     "ExecutionTimeLimitSeconds": 600
   },
   "Security": {
-    "EnableSensitiveDataRedaction": true,
-    "AllowPrivateIntegrationEndpoints": false
+    "IntegrationEndpoints": {
+      "AllowedNetworks": [],
+      "AllowedHosts": []
+    }
   },
   "Telemetry": {
     "EnableOpenTelemetry": false,
