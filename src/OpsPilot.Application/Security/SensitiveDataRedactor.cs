@@ -22,8 +22,10 @@ public sealed partial class SensitiveDataRedactor
         this._patterns =
         [
             PrivateKeyBlock(),
+            SecretArray(),
             AuthorizationHeader(),
             AuthorizationScheme(),
+            CookieHeader(),
             QuotedKeyValueSecret(),
             KeyValueSecret(),
             UriCredentials(),
@@ -49,7 +51,10 @@ public sealed partial class SensitiveDataRedactor
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return SensitiveName().IsMatch(name.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal));
+        return SensitiveName().IsMatch(name.Replace("_", "", StringComparison.Ordinal)
+            .Replace("-", "", StringComparison.Ordinal)
+            .Replace(".", "", StringComparison.Ordinal)
+            .Replace("\0", "", StringComparison.Ordinal));
     }
 
     private static Regex CreateOperatorPattern(string pattern)
@@ -76,14 +81,21 @@ public sealed partial class SensitiveDataRedactor
     }
 
     [GeneratedRegex(
-        @"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----",
+        @"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]{0,30}PRIVATE KEY-----|(?:\\.|[^""\\])*)",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 250
     )]
     private static partial Regex PrivateKeyBlock();
 
     [GeneratedRegex(
-        """\b(?:proxy-)?authorization(?:\\?["'])?\s*[:=]\s*(?:\\?["'])?(?<secret>(?!\[REDACTED\])[^"'\r\n\\]+)""",
+        $"""(?:{SecretKeys}|authorization|cookie)(?>(?:\\?["'])?\s*[:=]\s*\[\s*\\?["'])(?<secret>(?!\[REDACTED\])[^\]\r\n]*?)\\?["']\s*\]""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 250
+    )]
+    private static partial Regex SecretArray();
+
+    [GeneratedRegex(
+        """(?<![a-z0-9])authorization(?>(?:\\?["'])?\s*[:=]\s*(?:\[(?!REDACTED\])\s*)?(?:\\?["'])?)(?<secret>(?!\[REDACTED\])(?:\\.|[^"\r\n\\]|"(?!\s*(?:[}\]:]|$|,(?!\s*\w+=))))+)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 250
     )]
@@ -97,21 +109,28 @@ public sealed partial class SensitiveDataRedactor
     private static partial Regex AuthorizationScheme();
 
     [GeneratedRegex(
-        $"""(?:{SecretKeys})(?:\\?["'])?\s*[:=]\s*(?<quote>\\?["'])(?<secret>(?!\[REDACTED\])(?:\\[\\/bfnrtu]|[^"'\\])+)\k<quote>""",
+        """(?<![a-z0-9])cookie(?>(?:\\?["'])?\s*[:=]\s*(?:\[(?!REDACTED\])\s*)?(?:\\?["'])?)(?<secret>(?!\[REDACTED\])(?:\\.|[^"\r\n\\]|"(?!\s*(?:[}\]:]|$|,(?!\s*\w+=))))+)""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 250
+    )]
+    private static partial Regex CookieHeader();
+
+    [GeneratedRegex(
+        $"""(?:{SecretKeys})(?:\\?["'])?\s*[:=]\s*(?:\[\s*)?(?<quote>\\?["'])(?<secret>(?!\[REDACTED\])(?:\\[\\/bfnrtu]|[^"'\\])+)\k<quote>""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 250
     )]
     private static partial Regex QuotedKeyValueSecret();
 
     [GeneratedRegex(
-        $"""(?:{SecretKeys})(?:\\?["'])?\s*[:=]\s*(?<secret>(?!\[REDACTED\])(?:\\[\\/bfnrtu"]|[^"'\s;,&\\])+)""",
+        $"""(?:{SecretKeys})(?>(?:\\?["'])?\s*[:=]\s*(?:\[(?!REDACTED\])\s*)?)(?<secret>(?!\[REDACTED\])(?:\\[\\/bfnrtu"]|[^"'\s;,&\\])+)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 250
     )]
     private static partial Regex KeyValueSecret();
 
     [GeneratedRegex(
-        @"\b[a-z][a-z0-9+.\-]*://[^/\s:@""\\]+:(?<secret>[^@\s/""\\]+)@",
+        @"\b[a-z][a-z0-9+.\-]{0,30}://[^/\s:@""\\]*:(?<secret>[^@\s/""\\]+)@",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 250
     )]
@@ -124,7 +143,7 @@ public sealed partial class SensitiveDataRedactor
     private static partial Regex AwsAccessKey();
 
     [GeneratedRegex(
-        "(?:password|passwd|pwd|secret|accesskey|secretkey|apikey|token|privatekey|connectionstring|credentials?|authorization|signature|cookie)$",
+        "(?:password|passwd|pwd|secret|accesskey|secretkey|apikey|token|privatekey|connectionstring|credentials?|authorization|signature|cookie|session|sessionid)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 250
     )]

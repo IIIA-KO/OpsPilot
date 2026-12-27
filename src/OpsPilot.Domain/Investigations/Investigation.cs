@@ -4,6 +4,7 @@ public sealed class Investigation
 {
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
+    public const int ServiceNameMaxLength = 200;
     public const int MaximumIntegrations = 10;
 
     private readonly List<InvestigationIntegration> _integrations = [];
@@ -19,6 +20,7 @@ public sealed class Investigation
         string? description,
         TimeRange timeRange,
         IEnumerable<Guid> integrationIds,
+        string? serviceName,
         DateTimeOffset now
     )
     {
@@ -28,6 +30,7 @@ public sealed class Investigation
         this.Title = title;
         this.Description = description;
         this.TimeRange = timeRange;
+        this.ServiceName = serviceName;
         this.Status = InvestigationStatus.Queued;
         this.CreatedAt = now;
         this.UpdatedAt = now;
@@ -45,6 +48,8 @@ public sealed class Investigation
     public string? Description { get; }
 
     public TimeRange TimeRange { get; }
+
+    public string? ServiceName { get; }
 
     public InvestigationStatus Status { get; private set; }
 
@@ -71,7 +76,8 @@ public sealed class Investigation
         DateTimeOffset? to,
         IReadOnlyCollection<Guid>? integrationIds,
         TimeSpan maximumTimeRange,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? serviceName = null
     )
     {
         List<Error> errors = [];
@@ -97,12 +103,26 @@ public sealed class Investigation
             errors.Add(InvestigationErrors.InvalidText);
         }
 
+        string? trimmedServiceName = string.IsNullOrWhiteSpace(serviceName) ? null : serviceName.Trim();
+        if (trimmedServiceName?.Length > ServiceNameMaxLength)
+        {
+            errors.Add(InvestigationErrors.ServiceNameTooLong);
+        }
+        else if (trimmedServiceName?.Any(char.IsControl) == true)
+        {
+            errors.Add(InvestigationErrors.InvalidServiceName);
+        }
+
         Result<TimeRange> timeRange = from is { } start && to is { } end
             ? TimeRange.Create(start, end, maximumTimeRange)
             : InvestigationErrors.TimeRangeRequired;
         if (timeRange is Error timeRangeError)
         {
             errors.Add(timeRangeError);
+        }
+        else if (from > now)
+        {
+            errors.Add(InvestigationErrors.TimeRangeInFuture);
         }
 
         Guid[] integrations = [.. (integrationIds ?? []).Distinct().Order()];
@@ -127,6 +147,7 @@ public sealed class Investigation
             trimmedDescription,
             validTimeRange,
             integrations,
+            trimmedServiceName,
             now
         );
     }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Integrations;
 using OpsPilot.Infrastructure.Integrations;
 using OpsPilot.Integrations.Abstractions;
 
@@ -47,6 +48,7 @@ public static class IntegrationExtensions
             services.TryAddSingleton<ICredentialProtector, CredentialProtector>();
             services.TryAddSingleton<IIntegrationHttpClient, IntegrationHttpClient>();
             services.TryAddSingleton<IntegrationProviderRegistry>();
+            services.TryAddSingleton<IntegrationConnector>();
 
             return services;
         }

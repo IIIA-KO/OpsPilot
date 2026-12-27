@@ -542,24 +542,24 @@ This phase creates the foundation for meaningful AI analysis.
 
 ### 4.1. Evidence Model
 
-- [ ] Define evidence identifiers.
-- [ ] Define evidence source types.
-- [ ] Define evidence timestamps.
-- [ ] Define evidence categories.
-- [ ] Define evidence metadata.
-- [ ] Define provenance information.
-- [ ] Define evidence size constraints.
+- [x] Define evidence identifiers.
+- [x] Define evidence source types.
+- [x] Define evidence timestamps.
+- [x] Define evidence categories.
+- [x] Define evidence metadata.
+- [x] Define provenance information.
+- [x] Define evidence size constraints.
 
 ### 4.2. Collection Pipeline
 
-- [ ] Retrieve metrics for the investigation time range.
-- [ ] Retrieve logs for the investigation time range.
-- [ ] Associate evidence with the investigation.
-- [ ] Normalize timestamps.
-- [ ] Redact every evidence item with the shared `SensitiveDataRedactor` before it is persisted or added to AI context; always on (D-20).
-- [ ] Preserve source metadata.
-- [ ] Handle partial provider failures.
-- [ ] Track collection errors.
+- [x] Retrieve metrics for the investigation time range.
+- [x] Retrieve logs for the investigation time range.
+- [x] Associate evidence with the investigation.
+- [x] Normalize timestamps.
+- [x] Redact every evidence item with the shared `SensitiveDataRedactor` before it is persisted or added to AI context; always on (D-20).
+- [x] Preserve source metadata.
+- [x] Handle partial provider failures.
+- [x] Track collection errors.
 
 ### 4.3. Data Limits
 
@@ -574,20 +574,20 @@ Implement configurable limits for:
 
 ### 4.4. Evidence Storage
 
-- [ ] Persist evidence metadata.
-- [ ] Persist bounded evidence content.
-- [ ] Preserve provider references where available.
-- [ ] Implement retention rules.
-- [ ] Avoid storing complete telemetry streams.
+- [x] Persist evidence metadata.
+- [x] Persist bounded evidence content.
+- [x] Preserve provider references where available.
+- [x] Implement retention rules.
+- [x] Avoid storing complete telemetry streams.
 
 ### 4.5. Investigation Context
 
-- [ ] Build an internal investigation context.
-- [ ] Include relevant evidence.
-- [ ] Include source information.
-- [ ] Include collection errors.
-- [ ] Include known limitations.
-- [ ] Ensure context size is bounded.
+- [x] Build an internal investigation context.
+- [x] Include relevant evidence.
+- [x] Include source information.
+- [x] Include collection errors.
+- [x] Include known limitations.
+- [x] Ensure context size is bounded.
 
 ## Expected Deliverables
 
@@ -598,13 +598,13 @@ Implement configurable limits for:
 
 ## Acceptance Criteria
 
-- [ ] An investigation can collect logs and metrics.
-- [ ] Evidence retains source provenance.
-- [ ] Partial results are supported.
-- [ ] Evidence limits are enforced.
-- [ ] Collection errors are persisted.
-- [ ] Context generation is deterministic for the same input.
-- [ ] No unlimited telemetry data is stored.
+- [x] An investigation can collect logs and metrics.
+- [x] Evidence retains source provenance.
+- [x] Partial results are supported.
+- [x] Evidence limits are enforced.
+- [x] Collection errors are persisted.
+- [x] Context generation is deterministic for the same input.
+- [x] No unlimited telemetry data is stored.
 
 ## Tests
 

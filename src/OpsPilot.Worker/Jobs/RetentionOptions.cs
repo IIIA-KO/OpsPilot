@@ -10,6 +10,10 @@ internal sealed class RetentionOptions
 
     public int AuditEventsDays { get; init; } = 365;
 
+    public int EvidenceDays { get; init; } = 90;
+
     public bool IsValid =>
-        this.FinishedJobsDays is >= 1 and <= MaximumDays && this.AuditEventsDays is >= 1 and <= MaximumDays;
+        this.FinishedJobsDays is >= 1 and <= MaximumDays
+        && this.AuditEventsDays is >= 1 and <= MaximumDays
+        && this.EvidenceDays is >= 1 and <= MaximumDays;
 }

@@ -265,6 +265,24 @@ public sealed class LokiProviderTests : ProviderContractTests
     protected override string HealthyAnswer => """{"status":"success"}""";
 
     [Fact]
+    public async Task QueryRange_ShouldRejectAnswer_WhenItHasMoreEntriesThanAskedFor()
+    {
+        this.Client.Json = """
+            {"status":"success","data":{"resultType":"streams","result":[
+              {"stream":{"service":"api"},"values":[["1","a"],["2","b"]]},
+              {"stream":{"service":"db"},"values":[["3","c"],["4","d"]]}]}}
+            """;
+
+        Result<LogQueryResult> result = await this._provider.QueryRangeAsync(
+            this.Connection,
+            new LogQuery("{service=\"api\"}", new QueryTimeRange(End.AddHours(-1), End), 2),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(ProviderErrors.QueryLimitExceeded, result.Value);
+    }
+
+    [Fact]
     public async Task QueryRange_ShouldMergeStreamsByTimeAndMarkCutResult()
     {
         this.Client.Json = """

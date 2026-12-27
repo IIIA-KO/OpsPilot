@@ -12,7 +12,7 @@ OpsPilot reads metrics from Prometheus and logs from Loki. Their query languages
 - `OpsPilot.Integrations.Abstractions` holds `IMetricsProvider`, `ILogsProvider` and the result types: series with samples, and log entries. Each adapter is a project of its own and turns the provider's JSON into these types.
 - `IntegrationProviderRegistry` finds an adapter by provider and capability. Asking for logs from Prometheus is an error, never an empty result.
 - Adapters only read: Prometheus `query` and `query_range`, Loki `query_range` and `labels`.
-- The caller passes a finished query. Phase 4 adds the templates that build them; the AI never writes one (D-44).
+- The caller asks for a signal, such as the error rate; the adapter builds the query from its own templates (since Phase 4, D-65). The AI never writes one (D-44).
 - Every answer has a size limit in bytes and in items. The adapter asks the provider for one item more than allowed, so it can tell a full result from a cut one and set `IsTruncated`.
 - Every failure becomes one of the errors in `ProviderErrors`. The provider's own text is never passed on: it can contain internal names or secrets.
 - Adapters do not retry. The caller asks `ProviderErrors.IsTransient` and decides, so that retries never nest.

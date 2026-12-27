@@ -28,7 +28,7 @@ internal sealed record InvestigationRow(string Status, string? FailureCode, stri
 
 internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
 {
-    private static readonly Guid WorkspaceId = Guid.Parse("0193f0a0-0000-7000-8000-0000000002a1");
+    public static readonly Guid WorkspaceId = Guid.Parse("0193f0a0-0000-7000-8000-0000000002a1");
 
     private readonly PostgresDatabase _database;
     private readonly ServiceProvider _services;
@@ -66,7 +66,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
         return database;
     }
 
-    public async Task<Guid> CreateInvestigationAsync(string? idempotencyKey = null)
+    public async Task<Guid> CreateInvestigationAsync(string? idempotencyKey = null, params Guid[] otherIntegrationIds)
     {
         await using AsyncServiceScope scope = this._services.CreateAsyncScope();
         DateTimeOffset now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
@@ -76,7 +76,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
             null,
             now.AddHours(-1),
             now,
-            [TestIntegrations.IdFor(WorkspaceId)],
+            [TestIntegrations.IdFor(WorkspaceId), .. otherIntegrationIds],
             idempotencyKey
         );
         Result<InvestigationDetails> result = await scope.ServiceProvider.GetRequiredService<CreateInvestigationHandler>()

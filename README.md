@@ -119,7 +119,7 @@ The `demo` profile adds Prometheus, Loki and a small generator that produces inv
 
 These are the names inside the Compose network. `localhost` never works as a base URL, so an API started with `dotnet run` cannot use them (`docs/adr/0023-integration-endpoint-validation.md`).
 
-For your own Prometheus on a private address, list its host name or network in `Security__IntegrationEndpoints__AllowedHosts__0` or `Security__IntegrationEndpoints__AllowedNetworks__0`. An API started with `dotnet run` needs `Security__CredentialEncryption__Key` before it can store credentials.
+For your own Prometheus on a private address, list its host name or network in `Security__IntegrationEndpoints__AllowedHosts__0` or `Security__IntegrationEndpoints__AllowedNetworks__0`. These settings, and `Security__CredentialEncryption__Key`, must be the same for the API and the Worker: the API tests the connection, the Worker collects the evidence. Set them yourself when you start the two with `dotnet run`.
 
 ## Contributing
 

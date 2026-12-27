@@ -1,0 +1,24 @@
+using OpsPilot.Domain.Evidence;
+
+namespace OpsPilot.Application.Abstractions;
+
+public interface IEvidenceRepository
+{
+    Task<IReadOnlyList<EvidenceCollection>> ListCollectionsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    );
+
+    Task<IReadOnlyList<EvidenceItem>> ListItemsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    );
+
+    void Add(EvidenceCollection collection, IEnumerable<EvidenceItem> items);
+
+    void Replace(EvidenceCollection collection, IEnumerable<EvidenceItem> items);
+
+    Task<int> RemoveOfFinishedInvestigationsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
+}

@@ -116,7 +116,7 @@ public sealed class ProcessInvestigationHandler
             bool collecting = write.Status == InvestigationStatus.CollectingEvidence;
 
             Result step = collecting
-                ? await this._steps.CollectEvidenceAsync(details, execution)
+                ? await this._steps.CollectEvidenceAsync(details, job, execution)
                 : await this._steps.AnalyzeAsync(details, execution);
             execution.ThrowIfCancellationRequested();
 
@@ -175,7 +175,11 @@ public sealed class ProcessInvestigationHandler
         }
 
         JobError error = this.Diagnostics(timedOut ? ExecutionTimeoutCode : TransientFailureCode, exception);
-        TimeSpan delay = RetryBackoff.Delay(job.Attempts, this._options);
+        TimeSpan delay = RetryBackoff.Delay(
+            job.Attempts,
+            this._options,
+            (exception as TransientJobException)?.RetryAfter
+        );
         JobWriteResult write = await this.WriteAsync(
             job,
             (investigation, now) => ProcessingDecisions.TransientFailure(investigation, job, error, delay, now),

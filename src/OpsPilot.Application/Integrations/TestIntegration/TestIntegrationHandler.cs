@@ -9,7 +9,7 @@ public sealed class TestIntegrationHandler
 {
     private readonly IntegrationChanges _changes;
     private readonly IIntegrationRepository _repository;
-    private readonly ICredentialProtector _protector;
+    private readonly IntegrationConnector _connector;
     private readonly IntegrationProviderRegistry _providers;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IntegrationLimits _limits;
@@ -18,7 +18,7 @@ public sealed class TestIntegrationHandler
     public TestIntegrationHandler(
         IntegrationChanges changes,
         IIntegrationRepository repository,
-        ICredentialProtector protector,
+        IntegrationConnector connector,
         IntegrationProviderRegistry providers,
         IUnitOfWork unitOfWork,
         IntegrationLimits limits,
@@ -27,7 +27,7 @@ public sealed class TestIntegrationHandler
     {
         this._changes = changes;
         this._repository = repository;
-        this._protector = protector;
+        this._connector = connector;
         this._providers = providers;
         this._unitOfWork = unitOfWork;
         this._limits = limits;
@@ -82,36 +82,22 @@ public sealed class TestIntegrationHandler
 
     private async Task<Result> CheckAsync(Integration integration, CancellationToken cancellationToken)
     {
-        IntegrationCredentials? credentials = null;
-        if (integration.Credentials is { } stored)
-        {
-            Result<IntegrationCredentials> opened = this._protector.Unprotect(
-                new CredentialOwner(integration.WorkspaceId, integration.Id, integration.BaseUrl),
-                stored
-            );
-            if (opened is Error openError)
-            {
-                return openError;
-            }
-
-            credentials = (IntegrationCredentials)opened.Value!;
-        }
-
-        Result<IIntegrationProvider> found = this._providers.Get<IIntegrationProvider>(integration.ProviderType);
-        if (found is Error missing)
-        {
-            return missing;
-        }
-
-        int timeoutSeconds = Math.Min(integration.Settings.TimeoutSeconds, this._limits.ConnectionTestTimeoutSeconds);
-        var connection = new IntegrationConnection(
-            integration.Id,
-            integration.ProviderType,
-            new Uri(integration.BaseUrl, UriKind.Absolute),
-            TimeSpan.FromSeconds(timeoutSeconds),
-            credentials
+        Result<IntegrationConnection> opened = this._connector.Connect(
+            integration,
+            this._limits.ConnectionTestTimeoutSeconds
         );
+        if (opened is Error error)
+        {
+            return error;
+        }
 
-        return await ((IIntegrationProvider)found.Value!).CheckHealthAsync(connection, cancellationToken);
+        return this._providers.Get<IIntegrationProvider>(integration.ProviderType) switch
+        {
+            IIntegrationProvider provider => await provider.CheckHealthAsync(
+                (IntegrationConnection)opened.Value!,
+                cancellationToken
+            ),
+            Error missing => missing,
+        };
     }
 }

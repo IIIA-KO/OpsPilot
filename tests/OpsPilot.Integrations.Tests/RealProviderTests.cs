@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Evidence;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Integrations.Abstractions;
 using OpsPilot.Integrations.Loki;
@@ -18,6 +20,24 @@ public sealed class RealProviders : IAsyncLifetime
     // The bcrypt hash of Password, which Prometheus needs in its web configuration.
     public const string PasswordHash = "$2y$04$reSD.cd7MasMLzHayd6TtuZFj6AfMqY0BX19mJ4rGgU2ujRJqR58K";
 
+    // Rules write counters that grow with time, so no second container is needed to produce metrics.
+    // "both" reports under both naming schemes, "healthy" has no failures, "otel" uses only the OpenTelemetry names.
+    private const string Rules = """
+        groups:
+        - name: telemetry
+          interval: 1s
+          rules:
+          - {record: http_requests_total, expr: vector(time() - 1.7e9), labels: {service: both, status: "200"}}
+          - {record: http_requests_total, expr: vector((time() - 1.7e9) / 2), labels: {service: both, status: "503"}}
+          - {record: http_requests_total, expr: vector(time() - 1.7e9), labels: {service: healthy, status: "200"}}
+          - {record: http_server_request_duration_seconds_count, expr: vector((time() - 1.7e9) * 9), labels: {service: both, http_response_status_code: "500"}}
+          - {record: http_server_request_duration_seconds_count, expr: vector(time() - 1.7e9), labels: {service: otel, http_response_status_code: "500"}}
+          - {record: http_server_request_duration_seconds_bucket, expr: vector(time() - 1.7e9), labels: {service: otel, le: "1"}}
+          - {record: http_server_request_duration_seconds_bucket, expr: vector(time() - 1.7e9), labels: {service: otel, le: "+Inf"}}
+          - {record: http_request_duration_seconds_bucket, expr: vector(time() - 1.7e9), labels: {service: both, le: "0.5"}}
+          - {record: http_request_duration_seconds_bucket, expr: vector(time() - 1.7e9), labels: {service: both, le: "+Inf"}}
+        """;
+
     private readonly IContainer _prometheus = new ContainerBuilder("prom/prometheus:v3.17.0")
         .WithPortBinding(9090, assignRandomHostPort: true)
         .WithResourceMapping(
@@ -27,9 +47,11 @@ public sealed class RealProviders : IAsyncLifetime
                 - job_name: self
                   basic_auth: {username: reader, password: {{Password}}}
                   static_configs: [{targets: ['localhost:9090']}]
+                rule_files: [/etc/prometheus/rules.yml]
                 """),
             FilePath.Of("/etc/prometheus/prometheus.yml")
         )
+        .WithResourceMapping(Encoding.UTF8.GetBytes(Rules), FilePath.Of("/etc/prometheus/rules.yml"))
         .WithResourceMapping(
             Encoding.UTF8.GetBytes($"basic_auth_users:\n  reader: {PasswordHash}\n"),
             FilePath.Of("/etc/prometheus/web.yml")
@@ -138,6 +160,83 @@ public sealed class RealProviderTests : IClassFixture<RealProviders>, IDisposabl
         Assert.True(result.IsTruncated);
     }
 
+    [Theory]
+    [InlineData(EvidenceSignal.RequestRate, "both=http_requests_total:some healthy=http_requests_total:some otel=http_server_request_duration_seconds_count:some")]
+    [InlineData(EvidenceSignal.ErrorRate, "both=http_requests_total:some healthy=http_requests_total:none otel=http_server_request_duration_seconds_count:some")]
+    [InlineData(EvidenceSignal.Latency, "both=http_request_duration_seconds:0.475 otel=http_server_request_duration_seconds:0.95")]
+    public async Task Prometheus_ShouldReturnOneSeriesPerService_WhenNamingSchemesDiffer(EvidenceSignal signal, string expected)
+    {
+        MetricSignalResult result = await this.MetricsAsync(
+            signal,
+            null,
+            result => string.Join(' ', result.Series.Select(Describe).Order(StringComparer.Ordinal)) == expected
+        );
+
+        Assert.False(result.IsTruncated);
+        Assert.All(result.Series, x => Assert.Equal(["service"], x.Labels.Keys));
+    }
+
+    [Theory]
+    [InlineData(EvidenceSignal.RequestRate)]
+    [InlineData(EvidenceSignal.ErrorRate)]
+    public async Task Prometheus_ShouldReturnOnlyTheNamedService(EvidenceSignal signal)
+    {
+        MetricSignalResult result = await this.MetricsAsync(signal, "healthy", result => result.Series.Count > 0);
+        MetricSignalResult unknown = await this.MetricsAsync(signal, "quote\" and \\ slash", _ => true);
+
+        Assert.Equal("healthy", Assert.Single(result.Series).Labels["service"]);
+        Assert.Empty(unknown.Series);
+    }
+
+    [Fact]
+    public async Task Loki_ShouldReturnOnlyErrorLogs()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Uri address = this._providers.Loki;
+        var provider = new LokiProvider(this._transport.Client, new IntegrationLimits(), TimeProvider.System);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        using var http = new HttpClient();
+        using HttpResponseMessage pushed = await http.PostAsJsonAsync(
+            new Uri(address, "/loki/api/v1/push"),
+            new
+            {
+                streams = new object[]
+                {
+                    new { stream = new { app = "labelled", level = "error" }, values = Line(now, "it broke") },
+                    new { stream = new { app = "labelled", level = "info" }, values = Line(now, "no error here") },
+                    new { stream = new { app = "plain" }, values = Line(now, "Unhandled exception in checkout") },
+                    new { stream = new { app = "plain" }, values = Line(now.AddMilliseconds(1), "level=info msg=\"0 errors, error budget fine\"") },
+                    new { stream = new { app = "quiet" }, values = Line(now, "all fine") },
+                },
+            },
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.NoContent, pushed.StatusCode);
+
+        async Task<LogSignalResult> CollectAsync(string? service) =>
+            Assert.IsType<LogSignalResult>((await provider.CollectAsync(
+                TestTransport.Connection(address, provider: IntegrationProviderType.Loki),
+                new SignalQuery(EvidenceSignal.ErrorLogs, "app", service, new QueryTimeRange(now.AddMinutes(-5), DateTimeOffset.UtcNow)),
+                10,
+                cancellationToken
+            )).Value);
+
+        LogSignalResult labelled = await PollAsync(() => CollectAsync("labelled"), result => result.Entries.Count > 0);
+        LogSignalResult plain = await PollAsync(() => CollectAsync("plain"), result => result.Entries.Count > 0);
+        LogSignalResult every = await CollectAsync(null);
+
+        Assert.Equal("it broke", Assert.Single(labelled.Entries).Message);
+        LogEntry unlabelled = Assert.Single(plain.Entries);
+        Assert.Equal("Unhandled exception in checkout", unlabelled.Message);
+        Assert.DoesNotContain("opspilot_word", unlabelled.Labels.Keys);
+        Assert.Equal(
+            ["Unhandled exception in checkout", "it broke"],
+            every.Entries.Select(x => x.Message).Order(StringComparer.Ordinal)
+        );
+        Assert.Empty((await CollectAsync("quiet")).Entries);
+        Assert.Empty((await CollectAsync("quote\" and \\ slash")).Entries);
+    }
+
     [Fact]
     public async Task Loki_ShouldReturnPushedLinesInOrder()
     {
@@ -177,6 +276,42 @@ public sealed class RealProviderTests : IClassFixture<RealProviders>, IDisposabl
         Assert.True(cut.IsTruncated);
         Assert.Equal(ProviderErrors.QueryRejected, Assert.IsType<Error>(rejected.Value));
     }
+
+    private async Task<MetricSignalResult> MetricsAsync(
+        EvidenceSignal signal,
+        string? service,
+        Func<MetricSignalResult, bool> isReady
+    )
+    {
+        var provider = new PrometheusProvider(this._transport.Client, new IntegrationLimits(), TimeProvider.System);
+
+        return await PollAsync(
+            async () =>
+            {
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                return Assert.IsType<MetricSignalResult>((await provider.CollectAsync(
+                    this.Prometheus(Password),
+                    new SignalQuery(signal, "service", service, new QueryTimeRange(now.AddSeconds(-15), now)),
+                    TestContext.Current.CancellationToken
+                )).Value);
+            },
+            isReady
+        );
+    }
+
+    // A rate needs five minutes of samples to reach its real value. A latency is a ratio, so it is exact at once.
+    private static string Describe(MetricSeries series)
+    {
+        double value = series.Samples.Where(x => double.IsFinite(x.Value)).Select(x => x.Value).DefaultIfEmpty().Max();
+        string text = series.MetricName?.EndsWith("_seconds", StringComparison.Ordinal) == true
+            ? Math.Round(value, 3).ToString(CultureInfo.InvariantCulture)
+            : value > 0 ? "some" : "none";
+
+        return $"{series.Labels["service"]}={series.MetricName}:{text}";
+    }
+
+    private static string[][] Line(DateTimeOffset time, string text) =>
+        [[$"{time.ToUnixTimeMilliseconds()}000000", text]];
 
     private IntegrationConnection Prometheus(string password) =>
         TestTransport.Connection(

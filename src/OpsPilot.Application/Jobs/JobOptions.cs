@@ -10,6 +10,8 @@ public sealed class JobOptions
 
     public int MaximumConcurrentJobs { get; init; } = 3;
 
+    public int MaximumConcurrentJobsPerWorkspace { get; init; } = 2;
+
     public int LeaseDurationSeconds { get; init; } = 120;
 
     public int HeartbeatIntervalSeconds { get; init; } = 10;
@@ -25,6 +27,7 @@ public sealed class JobOptions
     public bool IsValid =>
         this.PollingIntervalMilliseconds is > 0 and <= MaximumSeconds * 1000
         && this.MaximumConcurrentJobs > 0
+        && this.MaximumConcurrentJobsPerWorkspace > 0
         && this.HeartbeatIntervalSeconds > 0
         && this.LeaseDurationSeconds > this.HeartbeatIntervalSeconds
         && this.LeaseDurationSeconds <= MaximumSeconds

@@ -1,0 +1,96 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using OpsPilot.Application.Abstractions;
+using OpsPilot.Domain.Evidence;
+
+namespace OpsPilot.Infrastructure.Persistence;
+
+internal sealed class EvidenceRepository : IEvidenceRepository
+{
+    private const int CleanupBatchSize = 100;
+
+    private readonly OpsPilotDbContext _context;
+
+    public EvidenceRepository(OpsPilotDbContext context)
+    {
+        this._context = context;
+    }
+
+    public async Task<IReadOnlyList<EvidenceCollection>> ListCollectionsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await this._context.EvidenceCollections
+            .AsNoTracking()
+            .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EvidenceItem>> ListItemsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await this._context.Evidence
+            .AsNoTracking()
+            .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public void Add(EvidenceCollection collection, IEnumerable<EvidenceItem> items)
+    {
+        this._context.EvidenceCollections.Add(collection);
+        this._context.Evidence.AddRange(items);
+    }
+
+    public void Replace(EvidenceCollection collection, IEnumerable<EvidenceItem> items)
+    {
+        this._context.EvidenceCollections.Update(collection);
+        this._context.Evidence.AddRange(items);
+    }
+
+    // The row locks make a retry of an old investigation wait, so that it never finds only half of its evidence.
+    public async Task<int> RemoveOfFinishedInvestigationsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction transaction =
+            await this._context.Database.BeginTransactionAsync(cancellationToken);
+
+        List<FinishedInvestigation> finished = await this._context.Database.SqlQuery<FinishedInvestigation>($"""
+            SELECT i.workspace_id, i.id
+            FROM investigations AS i
+            WHERE i.status IN ('Completed', 'Failed', 'Cancelled')
+                AND i.updated_at < {cutoff}
+                AND (
+                    EXISTS (
+                        SELECT 1 FROM evidence_collections AS c
+                        WHERE c.workspace_id = i.workspace_id AND c.investigation_id = i.id)
+                    OR EXISTS (
+                        SELECT 1 FROM evidence AS e
+                        WHERE e.workspace_id = i.workspace_id AND e.investigation_id = i.id))
+            ORDER BY i.updated_at
+            LIMIT {CleanupBatchSize}
+            FOR UPDATE SKIP LOCKED
+            """).ToListAsync(cancellationToken);
+        if (finished.Count == 0)
+        {
+            return 0;
+        }
+
+        Guid[] workspaceIds = [.. finished.Select(x => x.WorkspaceId).Distinct()];
+        Guid[] investigationIds = [.. finished.Select(x => x.Id)];
+        int removed = await this._context.Evidence
+            .Where(x => workspaceIds.Contains(x.WorkspaceId) && investigationIds.Contains(x.InvestigationId))
+            .ExecuteDeleteAsync(cancellationToken);
+        removed += await this._context.EvidenceCollections
+            .Where(x => workspaceIds.Contains(x.WorkspaceId) && investigationIds.Contains(x.InvestigationId))
+            .ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return removed;
+    }
+
+    private sealed record FinishedInvestigation(Guid WorkspaceId, Guid Id);
+}

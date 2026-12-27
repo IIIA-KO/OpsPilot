@@ -19,6 +19,7 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
     private readonly IAddressPolicy _policy;
     private readonly IHostResolver _resolver;
     private readonly IntegrationLimits _limits;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<IntegrationHttpClient> _logger;
     private readonly SemaphoreSlim _slots;
     private readonly HttpClient _client;
@@ -27,12 +28,14 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
         IAddressPolicy policy,
         IHostResolver resolver,
         IntegrationLimits limits,
+        TimeProvider timeProvider,
         ILogger<IntegrationHttpClient> logger
     )
     {
         this._policy = policy;
         this._resolver = resolver;
         this._limits = limits;
+        this._timeProvider = timeProvider;
         this._logger = logger;
         this._slots = new SemaphoreSlim(limits.MaximumConcurrentRequests);
         this._client = new HttpClient(new SocketsHttpHandler
@@ -120,7 +123,7 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
         );
         if (response.StatusCode != HttpStatusCode.OK)
         {
-            return this.Fail(connection, FromStatus(response.StatusCode), $"HTTP status {(int)response.StatusCode}");
+            return this.Fail(connection, this.FromResponse(response), $"HTTP status {(int)response.StatusCode}");
         }
 
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -196,6 +199,20 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
         }
 
         return exception is HttpRequestException request ? $"HTTP error {request.HttpRequestError}" : exception.GetType().Name;
+    }
+
+    private Error FromResponse(HttpResponseMessage response)
+    {
+        Error error = FromStatus(response.StatusCode);
+        if (response.StatusCode is not (HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable))
+        {
+            return error;
+        }
+
+        RetryConditionHeaderValue? header = response.Headers.RetryAfter;
+        TimeSpan? delay = header?.Delta ?? header?.Date - this._timeProvider.GetUtcNow();
+
+        return delay > TimeSpan.Zero ? new ThrottledError(error, delay.Value) : error;
     }
 
     private static Error FromStatus(HttpStatusCode status) =>

@@ -51,6 +51,28 @@ public sealed class InvestigationTests
         Assert.Contains("Investigations.TitleTooLong", Codes(Create(title: new string('a', Investigation.TitleMaxLength + 1))));
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("   ", null)]
+    [InlineData("  payment-api ", "payment-api")]
+    [InlineData("a\"} or up{", "a\"} or up{")]
+    public void Create_ShouldTrimServiceName(string? given, string? stored)
+    {
+        Assert.Equal(stored, Assert.IsType<Investigation>(CreateFor(given).Value).ServiceName);
+    }
+
+    [Fact]
+    public void Create_ShouldReturnError_WhenServiceNameCannotBeUsed()
+    {
+        Assert.IsType<Investigation>(CreateFor(new string('a', Investigation.ServiceNameMaxLength)).Value);
+        Assert.Contains(
+            "Investigations.ServiceNameTooLong",
+            Codes(CreateFor(new string('a', Investigation.ServiceNameMaxLength + 1)))
+        );
+        Assert.Contains("Investigations.InvalidServiceName", Codes(CreateFor("pay\0ment")));
+        Assert.Contains("Investigations.InvalidServiceName", Codes(CreateFor("pay\nment")));
+    }
+
     [Fact]
     public void Create_ShouldReturnError_WhenDescriptionIsTooLong()
     {
@@ -225,6 +247,16 @@ public sealed class InvestigationTests
     }
 
     [Fact]
+    public void Create_ShouldRejectRangeThatStartsInTheFuture()
+    {
+        Assert.Equal(
+            ["Investigations.TimeRangeInFuture"],
+            Codes(Create("t", null, Now.AddMinutes(1), Now.AddMinutes(2)))
+        );
+        Assert.IsType<Investigation>(Create("t", null, Now.AddMinutes(-1), Now.AddMinutes(2)).Value);
+    }
+
+    [Fact]
     public void InvestigationFailure_ShouldCutTextToStoredLength()
     {
         var failure = new InvestigationFailure(new string('c', 200), new string('m', 900));
@@ -252,4 +284,18 @@ public sealed class InvestigationTests
 
     private static string[] Codes(Result<Investigation> result) =>
         [.. Assert.IsType<ValidationError>(result.Value).Errors.Select(e => e.Code)];
+
+    private static Result<Investigation> CreateFor(string? serviceName) =>
+        Investigation.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "High API latency",
+            null,
+            Now.AddHours(-1),
+            Now,
+            [Guid.NewGuid()],
+            MaximumRange,
+            Now,
+            serviceName
+        );
 }

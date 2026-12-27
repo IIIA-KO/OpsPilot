@@ -409,6 +409,7 @@ An investigation contains evidence, processing state, and one or more analysis r
 | CreatedByUserId | UUID | Yes | User who created the investigation |
 | Title | VARCHAR(200) | Yes | Investigation title |
 | Description | VARCHAR(2000) | No | User-provided context |
+| ServiceName | VARCHAR(200) | No | Service the incident is about (D-60). Narrows the queries of integrations that have a `serviceLabel` |
 | IncidentStartedAt | TIMESTAMPTZ | Yes | Incident range start |
 | IncidentEndedAt | TIMESTAMPTZ | Yes | Incident range end |
 | Status | VARCHAR(30) | Yes | Investigation lifecycle state |
@@ -502,6 +503,7 @@ Evidence is not intended to store complete log streams or metric datasets.
 | InvestigationId | UUID | Yes | Associated investigation |
 | SourceIntegrationId | UUID | No | Integration that produced the evidence |
 | EvidenceType | VARCHAR(40) | Yes | Type of evidence |
+| Signal | VARCHAR(40) | No | What was asked for, such as `ErrorRate` or `ErrorLogs` |
 | Source | VARCHAR(100) | Yes | Provider or collection source |
 | CollectedAt | TIMESTAMPTZ | Yes | Collection timestamp |
 | EventTimestamp | TIMESTAMPTZ | No | Original telemetry timestamp |
@@ -587,9 +589,7 @@ Do not store credentials, complete provider responses, or unbounded raw query re
 
 ### Retention
 
-Evidence should follow the retention policy of its investigation and workspace.
-
-The MVP does not require a separate telemetry retention engine.
+The Worker's maintenance deletes the evidence and collection rows of an investigation `Retention:EvidenceDays` (90 by default) after it completed, failed or was cancelled. The investigation itself stays.
 
 ---
 
@@ -1159,6 +1159,7 @@ CREATE TABLE investigations (
     created_by_user_id UUID NOT NULL REFERENCES users(id),
     title VARCHAR(200) NOT NULL,
     description VARCHAR(2000),
+    service_name VARCHAR(200),
     incident_started_at TIMESTAMPTZ NOT NULL,
     incident_ended_at TIMESTAMPTZ NOT NULL,
     status VARCHAR(30) NOT NULL,
@@ -1226,12 +1227,13 @@ CREATE TABLE evidence (
     investigation_id UUID NOT NULL,
     source_integration_id UUID,
     evidence_type VARCHAR(40) NOT NULL,
+    signal VARCHAR(40),
     source VARCHAR(100) NOT NULL,
     collected_at TIMESTAMPTZ NOT NULL,
     event_timestamp TIMESTAMPTZ,
     summary VARCHAR(1000),
     content JSONB NOT NULL,
-    content_hash VARCHAR(128),
+    content_hash VARCHAR(128) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT fk_evidence_investigation
@@ -1258,6 +1260,37 @@ CREATE TABLE evidence (
 The composite foreign keys enforce workspace consistency.
 
 The source integration may be null for user-provided or system-generated context.
+
+`content_hash` covers the text before it is stored. PostgreSQL reorders `jsonb` keys, so the hash cannot verify a stored row.
+
+`evidence_collections` holds one row for every question asked: one signal of one integration in one investigation. It is what makes a retried job skip finished work, and what tells the user and the AI which data is missing (ADR 0025).
+
+```sql
+CREATE TABLE evidence_collections (
+    workspace_id UUID NOT NULL,
+    investigation_id UUID NOT NULL,
+    integration_id UUID NOT NULL,
+    signal VARCHAR(40) NOT NULL,
+    source VARCHAR(100) NOT NULL,
+    job_id UUID NOT NULL,
+    outcome VARCHAR(30) NOT NULL,
+    error_code VARCHAR(100),
+    error_message VARCHAR(1000),
+    query VARCHAR(8000),
+    item_count INTEGER NOT NULL,
+    withheld_count INTEGER NOT NULL,
+    is_truncated BOOLEAN NOT NULL,
+    collected_at TIMESTAMPTZ NOT NULL,
+
+    PRIMARY KEY (workspace_id, investigation_id, integration_id, signal),
+    FOREIGN KEY (workspace_id, investigation_id)
+        REFERENCES investigations(workspace_id, id),
+    FOREIGN KEY (workspace_id, integration_id)
+        REFERENCES integrations(workspace_id, id),
+    CHECK (outcome IN ('Collected', 'NoData', 'Failed')),
+    CHECK ((outcome = 'Failed') = (error_code IS NOT NULL))
+);
+```
 
 ### 8.7 Investigation Results
 
@@ -1445,7 +1478,8 @@ Recommended initial indexes:
 | investigations | workspace_id + created_at DESC | Workspace investigation list |
 | investigations | workspace_id + status | Status filtering |
 | investigations | created_by_user_id | Foreign key to users |
-| evidence | investigation_id + collected_at | Evidence retrieval |
+| evidence | workspace_id + investigation_id + collected_at | Evidence retrieval |
+| evidence_collections | Primary key workspace_id + investigation_id + integration_id + signal | One outcome per query, see §8.6 |
 | investigation_results | investigation_id + version | Result history |
 | background_jobs | status + available_at | Job polling |
 | background_jobs | locked_until | Expired lease recovery |
@@ -1711,7 +1745,7 @@ An integration that investigations refer to is disabled and gets `deleted_at`, b
 
 ### 12.4 Investigations
 
-Investigation deletion may remove associated evidence and results according to the configured retention policy.
+Evidence is deleted 90 days after its investigation finished (`Retention:EvidenceDays`, §5.6); the investigation stays. Deleting an investigation may remove associated evidence and results.
 
 Before implementing hard deletion, determine whether audit requirements or customer expectations require a recoverable deletion period.
 
@@ -1871,16 +1905,7 @@ Important considerations:
 
 Evidence collection must have explicit limits.
 
-Recommended initial configurable limits:
-
-| Limit | Initial Value |
-|---|---:|
-| Maximum evidence records per investigation | 1,000 |
-| Maximum individual evidence payload | 64 KB |
-| Maximum total evidence payload per investigation | 10 MB |
-| Maximum AI context size | Provider/configuration dependent |
-
-These values are starting points, not permanent product guarantees.
+The limits and their defaults are in `CONFIGURATION.md` §11 (D-22). They are starting points, not permanent product guarantees.
 
 They should be validated through integration tests and realistic synthetic workloads.
 

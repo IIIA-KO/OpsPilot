@@ -67,7 +67,7 @@ public sealed class DependencyRuleTests
         Types().That().ResideInAssembly(Api)
             .Should().NotDependOnAny(typeof(IMetricsProvider), typeof(ILogsProvider), typeof(IIntegrationHttpClient))
             .Check(Architecture);
-        Types().That().ResideInAssembly(Api).And().DoNotResideInNamespace("OpsPilot.Api.Extensions")
+        Types().That().ResideInAssembly(Api).And().DoNotResideInNamespace("OpsPilot.Hosting.Integrations")
             .Should().NotDependOnAny(
                 Types().That().ResideInAssembly(Prometheus).Or().ResideInAssembly(Loki).Or().Are(typeof(IIntegrationProvider)))
             .Check(Architecture);
@@ -117,13 +117,21 @@ public sealed class DependencyRuleTests
     [InlineData("Accounts", "Integrations")]
     [InlineData("Accounts", "Investigations")]
     [InlineData("Accounts", "Workspaces")]
+    [InlineData("Accounts", "Evidence")]
+    [InlineData("Evidence", "Accounts")]
+    [InlineData("Evidence", "Integrations")]
+    [InlineData("Evidence", "Investigations")]
+    [InlineData("Evidence", "Workspaces")]
     [InlineData("Integrations", "Accounts")]
+    [InlineData("Integrations", "Evidence")]
     [InlineData("Integrations", "Investigations")]
     [InlineData("Integrations", "Workspaces")]
     [InlineData("Investigations", "Accounts")]
+    [InlineData("Investigations", "Evidence")]
     [InlineData("Investigations", "Integrations")]
     [InlineData("Investigations", "Workspaces")]
     [InlineData("Workspaces", "Accounts")]
+    [InlineData("Workspaces", "Evidence")]
     [InlineData("Workspaces", "Integrations")]
     [InlineData("Workspaces", "Investigations")]
     public void DomainFeatures_ShouldNotDependOnEachOther(string feature, string other)

@@ -10,6 +10,8 @@ public sealed class CompositionTests
     [InlineData("Retention:FinishedJobsDays", "0")]
     [InlineData("Retention:AuditEventsDays", "-1")]
     [InlineData("Retention:AuditEventsDays", "3651")]
+    [InlineData("Retention:EvidenceDays", "0")]
+    [InlineData("Retention:EvidenceDays", "3651")]
     public async Task Worker_ShouldNotStart_WhenARetentionPeriodIsInvalid(string setting, string value)
     {
         await using TestDatabase database = await TestDatabase.CreateAsync();
@@ -18,6 +20,23 @@ public sealed class CompositionTests
             () => TestWorker.StartAsync(database, extraSettings: new() { [setting] = value }));
 
         Assert.Contains("Retention", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("MaximumEvidenceItems", "100")]
+    [InlineData("MaximumLogEntries", "0")]
+    [InlineData("MaximumEvidencePayloadBytes", "1024")]
+    [InlineData("MaximumSingleEvidenceItemBytes", "0")]
+    [InlineData("MaximumContextCharacters", "100")]
+    [InlineData("MaximumConcurrentSources", "0")]
+    public async Task Worker_ShouldNotStart_WhenAnEvidenceLimitIsInvalid(string setting, string value)
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+
+        OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => TestWorker.StartAsync(database, extraSettings: new() { [$"Evidence:{setting}"] = value }));
+
+        Assert.Contains("Evidence", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

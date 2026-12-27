@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using OpsPilot.Api.Tests.Infrastructure;
+using OpsPilot.Testing;
 
 namespace OpsPilot.Api.Tests.Investigations;
 
@@ -55,12 +56,56 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
         Assert.Equal(ApiJson.To, body.GetProperty("timeRange").GetProperty("to").GetDateTimeOffset());
         Assert.Equal(
             [
-                "id", "workspaceId", "title", "description", "status", "timeRange", "integrationIds", "createdAt", "startedAt",
-                "completedAt", "failure", "cancellationRequested",
+                "id", "workspaceId", "title", "description", "status", "timeRange", "context", "integrationIds", "createdAt",
+                "startedAt", "completedAt", "failure", "cancellationRequested",
             ],
             body.EnumerateObject().Select(p => p.Name)
         );
     }
+
+    [Theory]
+    [InlineData("payment-api", "payment-api")]
+    [InlineData(" payment-api ", "payment-api")]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public async Task Create_ShouldStoreServiceName(string? given, string? expected)
+    {
+        using HttpClient client = this._factory.ClientFor(Alice);
+        Guid id = await ApiJson.CreateIdAsync(client, WorkspaceOne, WithContext(new { serviceName = given }));
+
+        JsonElement context = (await ApiJson.GetAsync(client, WorkspaceOne, id)).GetProperty("context");
+
+        Assert.Equal(
+            expected,
+            context.ValueKind == JsonValueKind.Null ? null : context.GetProperty("serviceName").GetString()
+        );
+    }
+
+    [Theory]
+    [InlineData("pay\nment", "Investigations.InvalidServiceName")]
+    [InlineData(null, "Investigations.ServiceNameTooLong")]
+    public async Task Create_ShouldReturnValidationProblem_WhenServiceNameIsInvalid(string? serviceName, string code)
+    {
+        using HttpClient client = this._factory.ClientFor(Alice);
+
+        using HttpResponseMessage response = await ApiJson.CreateAsync(
+            client,
+            WorkspaceOne,
+            WithContext(new { serviceName = serviceName ?? new string('a', 201) })
+        );
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(code, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    private static object WithContext(object context) =>
+        new
+        {
+            title = "High API latency",
+            timeRange = new { from = ApiJson.To.AddHours(-1), to = ApiJson.To },
+            integrationIds = new[] { TestIntegrations.IdFor(WorkspaceOne) },
+            context,
+        };
 
     [Fact]
     public async Task List_ShouldReturnMatchingInvestigationsWithPagingMetadata()

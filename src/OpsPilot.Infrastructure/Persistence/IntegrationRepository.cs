@@ -38,6 +38,18 @@ internal sealed class IntegrationRepository : IIntegrationRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Integration>> ListSelectedAsync(
+        Guid workspaceId,
+        IReadOnlyCollection<Guid> integrationIds,
+        CancellationToken cancellationToken
+    )
+    {
+        return await this._context.Integrations
+            .AsNoTracking()
+            .Where(x => x.WorkspaceId == workspaceId && integrationIds.Contains(x.Id))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<bool> IsNameTakenAsync(
         Guid workspaceId,
         string name,

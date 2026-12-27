@@ -1,9 +1,5 @@
 namespace OpsPilot.Integrations.Abstractions;
 
-public sealed record InstantMetricQuery(string Query, DateTimeOffset Time);
-
-public sealed record RangeMetricQuery(string Query, QueryTimeRange TimeRange, TimeSpan Step);
-
 // Prometheus reports missing or unbounded values as NaN and infinity, so Value can be either.
 public sealed record MetricSample(DateTimeOffset Timestamp, double Value);
 
@@ -13,4 +9,10 @@ public sealed record MetricSeries(
     IReadOnlyList<MetricSample> Samples
 );
 
-public sealed record MetricQueryResult(IReadOnlyList<MetricSeries> Series, bool IsTruncated);
+public sealed record MetricSignalResult(
+    string Query,
+    string Unit,
+    TimeSpan Step,
+    IReadOnlyList<MetricSeries> Series,
+    bool IsTruncated
+);

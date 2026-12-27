@@ -4,6 +4,8 @@ namespace OpsPilot.Api.Investigations;
 
 internal sealed record TimeRangeResponse(DateTimeOffset From, DateTimeOffset To);
 
+internal sealed record InvestigationContextResponse(string ServiceName);
+
 internal sealed record InvestigationResponse(
     Guid Id,
     Guid WorkspaceId,
@@ -11,6 +13,7 @@ internal sealed record InvestigationResponse(
     string? Description,
     string Status,
     TimeRangeResponse TimeRange,
+    InvestigationContextResponse? Context,
     IReadOnlyList<Guid> IntegrationIds,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
@@ -27,6 +30,7 @@ internal sealed record InvestigationResponse(
             details.Description,
             InvestigationStatusMapping.ToApi(details.Status),
             new TimeRangeResponse(details.From, details.To),
+            details.ServiceName is { } serviceName ? new InvestigationContextResponse(serviceName) : null,
             details.IntegrationIds,
             details.CreatedAt,
             details.StartedAt,

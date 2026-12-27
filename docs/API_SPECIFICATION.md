@@ -321,7 +321,7 @@ Initial evidence types:
 - Log.
 - Trace, reserved for future integrations.
 - Event, reserved for future integrations.
-- Other, for future extensibility.
+- Context, reserved for information that does not come from a provider.
 
 Do not implement unsupported provider capabilities merely because the API model contains a future-compatible enum value.
 
@@ -1010,8 +1010,7 @@ Request:
     "loki-integration-id"
   ],
   "context": {
-    "serviceName": "payment-api",
-    "environment": "production"
+    "serviceName": "payment-api"
   }
 }
 ```
@@ -1024,18 +1023,18 @@ Properties:
 | description | No | Additional context |
 | timeRange | Yes | Investigation time range |
 | integrationIds | Yes | Selected integrations (D-28): at least one, all from this workspace and not disabled |
-| context | No | Optional service and environment metadata (D-60; ignored until decided) |
+| context.serviceName | No | Collect evidence of this service only, up to 200 characters. Without it, all services are queried within the limits (D-60) |
 
 Validation rules:
 
 - Title must not be empty.
 - Title length must be bounded.
 - Time range must be valid.
-- Start time must precede end time.
+- Start time must precede end time and must not be in the future.
 - Maximum time range must be enforced.
 - All integrations must belong to the requested workspace.
 - Selected integrations must support the requested investigation.
-- Context size must be bounded.
+- The service name must not contain control characters (`Investigations.InvalidServiceName`).
 
 Response: `202 Accepted`
 
@@ -1077,6 +1076,9 @@ Response: `200 OK`
   "timeRange": {
     "from": "2026-12-20T13:00:00Z",
     "to": "2026-12-20T14:00:00Z"
+  },
+  "context": {
+    "serviceName": "payment-api"
   },
   "integrationIds": [
     "prometheus-integration-id",

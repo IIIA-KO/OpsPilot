@@ -13,6 +13,7 @@ public sealed class StartupValidationTests
 
     [Theory]
     [InlineData("--Investigations:MaximumTimeRangeHours=0", "Investigations")]
+    [InlineData("--Investigations:MaximumTimeRangeHours=48", "Integrations:MaximumQueryRangeHours")]
     [InlineData("--Investigations:DefaultPageSize=500", "Investigations")]
     [InlineData("--RateLimiting:InvestigationCreation:PermitLimit=0", "RateLimiting:InvestigationCreation")]
     [InlineData("--RateLimiting:InvestigationCancellation:PermitLimit=0", "RateLimiting:InvestigationCancellation")]

@@ -50,6 +50,7 @@ internal sealed class TestWorker : IAsyncDisposable
             ["BackgroundJobs:HeartbeatIntervalSeconds"] = "1",
             ["BackgroundJobs:LeaseDurationSeconds"] = "30",
             ["BackgroundJobs:InitialRetryDelaySeconds"] = "0",
+            ["BackgroundJobs:MaximumConcurrentJobsPerWorkspace"] = "1000",
         };
         foreach ((string key, string? value) in jobOptions ?? [])
         {

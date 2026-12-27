@@ -57,6 +57,20 @@ public sealed class IdempotencyAndInputTests : IClassFixture<InvestigationApiFac
     }
 
     [Fact]
+    public async Task Create_ShouldReturnConflict_WhenKeyIsReusedWithDifferentServiceName()
+    {
+        using HttpClient client = this._factory.ClientFor(Alice);
+        string key = Guid.NewGuid().ToString();
+
+        using HttpResponseMessage first = await CreateAsync(client, ApiJson.CreateRequest(serviceName: "api"), key);
+        using HttpResponseMessage second = await CreateAsync(client, ApiJson.CreateRequest(serviceName: "db"), key);
+
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal("Idempotency.KeyReused", (await ApiJson.ReadAsync(second)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Create_ShouldReturnOwnInvestigation_WhenAnotherUserUsedSameKey()
     {
         using HttpClient alice = this._factory.ClientFor(Alice);

@@ -270,15 +270,18 @@ public interface IIntegrationProvider
 
 public interface IMetricsProvider : IIntegrationProvider
 {
-    Task<MetricQueryResult> QueryMetricsAsync(
-        MetricQueryRequest request,
+    Task<Result<MetricSignalResult>> CollectAsync(
+        IntegrationConnection connection,
+        SignalQuery query,
         CancellationToken cancellationToken);
 }
 
 public interface ILogsProvider : IIntegrationProvider
 {
-    Task<LogQueryResult> QueryLogsAsync(
-        LogQueryRequest request,
+    Task<Result<LogSignalResult>> CollectAsync(
+        IntegrationConnection connection,
+        SignalQuery query,
+        int limit,
         CancellationToken cancellationToken);
 }
 ```
@@ -376,7 +379,7 @@ Validation requirements:
 - Both timestamps must be valid.
 - The range must not exceed configured limits.
 - Timestamps must be normalized to UTC.
-- Future time ranges must be rejected or handled explicitly.
+- A range that starts in the future is rejected (`Investigations.TimeRangeInFuture`). One that only ends in the future is queried up to now, and the evidence context says that it is incomplete.
 
 ### 6.4 Query Limits
 
@@ -458,16 +461,14 @@ The range request additionally includes:
 ### 7.3 Query Request Contract
 
 ```csharp
-public sealed record MetricQueryRequest(
-    Guid IntegrationId,
-    Guid WorkspaceId,
-    string Query,
-    QueryTimeRange TimeRange,
-    TimeSpan Step,
-    QueryLimits Limits);
+public sealed record SignalQuery(
+    EvidenceSignal Signal,
+    string ServiceLabel,
+    string? ServiceName,
+    QueryTimeRange TimeRange);
 ```
 
-The request must be validated before reaching the provider adapter.
+The Application asks for a signal and never sees PromQL (D-65). `IMetricsProvider.CollectAsync` builds the query from a template, chooses the step (§7.4) and returns the series together with the query text. Label values are escaped and label names validated.
 
 ### 7.4 Step Selection
 
@@ -604,6 +605,8 @@ sum by (service) (
 
 These are illustrative templates.
 
+Phase 4 supports request rate, error rate and latency. Each template tries the Prometheus client names (`http_requests_total`, `http_request_duration_seconds`) and the OpenTelemetry names; the first one a service has is used, so that a service with both is not counted twice. CPU and memory are not collected yet.
+
 Actual metric names depend on the customer's instrumentation.
 
 The application must not assume that every Prometheus deployment contains the same metrics.
@@ -654,16 +657,14 @@ Metric expressions derived from logs can be introduced later.
 ### 8.3 Query Request Contract
 
 ```csharp
-public sealed record LogQueryRequest(
-    Guid IntegrationId,
-    Guid WorkspaceId,
-    string Query,
-    QueryTimeRange TimeRange,
-    int Limit,
-    QueryLimits Limits);
+Task<Result<LogSignalResult>> CollectAsync(
+    IntegrationConnection connection,
+    SignalQuery query,
+    int limit,
+    CancellationToken cancellationToken);
 ```
 
-The query must be validated and bounded before execution.
+The request is the same `SignalQuery` as in §7.3. Phase 4 supports error logs: lines whose level is an error, and, only for lines without a level, lines that contain an error word.
 
 ### 8.4 Log Response Model
 
@@ -768,7 +769,7 @@ Before executing a query:
 
 - Verify that the user or background operation has access to the workspace.
 - Verify that the integration belongs to that workspace.
-- Verify that the integration is active.
+- Verify that the integration is neither disabled nor deleted. `pending` and `error` may be queried, because the last connection test can be out of date (D-66).
 - Verify that the requested capability is supported.
 
 ### 9.2 Credential Handling
@@ -1014,7 +1015,7 @@ Recommended configurable defaults:
 | Maximum provider response | 5 MB |
 | Maximum concurrent provider requests per investigation | 5 |
 | Maximum query range | 24 hours |
-| Maximum queries per investigation | 20 |
+| Maximum queries per investigation | 30 per attempt: 10 integrations with at most 3 signals each. Not configurable |
 
 The authoritative keys and default values for every limit live in `CONFIGURATION.md`; this table describes intent, and where it differs, `CONFIGURATION.md` wins (decided 2026-12-20, `OPEN_DECISIONS.md` D-22).
 
@@ -1107,6 +1108,10 @@ Do not retry:
 - Invalid integration configuration.
 
 Use bounded exponential backoff with jitter.
+
+A `Retry-After` header on 429 or 503 is respected up to `BackgroundJobs:MaximumRetryDelaySeconds` (D-67).
+
+The job is the only thing that retries. When a source still fails on the last attempt, or fails permanently, the investigation continues without it and the gap is stored; it fails only when every source failed (ADR 0025).
 
 Avoid nested retry policies that multiply the total number of requests unexpectedly.
 

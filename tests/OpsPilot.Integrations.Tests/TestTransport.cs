@@ -11,7 +11,7 @@ internal sealed class TestTransport : IAddressPolicy, IHostResolver, ILogger<Int
 {
     public TestTransport(IntegrationLimits? limits = null, IAddressPolicy? policy = null)
     {
-        this.Client = new IntegrationHttpClient(policy ?? this, this, limits ?? new IntegrationLimits(), this);
+        this.Client = new IntegrationHttpClient(policy ?? this, this, limits ?? new IntegrationLimits(), TimeProvider.System, this);
     }
 
     public IntegrationHttpClient Client { get; }

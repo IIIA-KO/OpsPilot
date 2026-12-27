@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Evidence;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Integrations.Abstractions;
 
@@ -52,7 +53,35 @@ public sealed class LokiProvider : ILogsProvider
         return LokiResponse.IsSuccess(document.RootElement) ? new Success() : ProviderErrors.InvalidResponse;
     }
 
-    public async Task<Result<LogQueryResult>> QueryRangeAsync(
+    public async Task<Result<LogSignalResult>> CollectAsync(
+        IntegrationConnection connection,
+        SignalQuery query,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.Signal != EvidenceSignal.ErrorLogs)
+        {
+            return ProviderErrors.UnsupportedCapability;
+        }
+
+        string template = SignalTemplates.ErrorLogs(query);
+        Result<LogQueryResult> result = await this.QueryRangeAsync(
+            connection,
+            new LogQuery(template, query.TimeRange, limit),
+            cancellationToken
+        );
+
+        return result switch
+        {
+            LogQueryResult logs => new LogSignalResult(template, logs.Entries, logs.IsTruncated),
+            Error error => error,
+        };
+    }
+
+    internal async Task<Result<LogQueryResult>> QueryRangeAsync(
         IntegrationConnection connection,
         LogQuery query,
         CancellationToken cancellationToken

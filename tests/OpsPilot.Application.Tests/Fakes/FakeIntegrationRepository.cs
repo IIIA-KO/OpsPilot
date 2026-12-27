@@ -19,6 +19,15 @@ internal sealed class FakeIntegrationRepository : IIntegrationRepository
     public Task<IReadOnlyList<Integration>> ListAsync(Guid workspaceId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Integration>>([.. this.Saved.Where(x => x.DeletedAt is null && x.WorkspaceId == workspaceId)]);
 
+    public Task<IReadOnlyList<Integration>> ListSelectedAsync(
+        Guid workspaceId,
+        IReadOnlyCollection<Guid> integrationIds,
+        CancellationToken cancellationToken
+    ) =>
+        Task.FromResult<IReadOnlyList<Integration>>(
+            [.. this.Saved.Where(x => x.WorkspaceId == workspaceId && integrationIds.Contains(x.Id))]
+        );
+
     public Task<bool> IsNameTakenAsync(
         Guid workspaceId,
         string name,

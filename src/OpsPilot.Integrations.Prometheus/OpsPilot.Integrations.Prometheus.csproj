@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OpsPilot.Integrations.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\OpsPilot.Integrations.Abstractions\OpsPilot.Integrations.Abstractions.csproj" />
   </ItemGroup>
 

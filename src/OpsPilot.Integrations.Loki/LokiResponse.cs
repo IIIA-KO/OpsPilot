@@ -31,8 +31,15 @@ internal static class LokiResponse
             var entries = new List<(long Nanoseconds, LogEntry Entry)>();
             foreach (JsonElement stream in data.GetProperty("result").EnumerateArray())
             {
+                JsonElement values = stream.GetProperty("values");
+                // Loki was asked for one more than the limit and never sends more than that.
+                if (entries.Count + values.GetArrayLength() > limit + 1)
+                {
+                    return ProviderErrors.QueryLimitExceeded;
+                }
+
                 Dictionary<string, string> labels = ParseLabels(stream.GetProperty("stream"));
-                entries.AddRange(stream.GetProperty("values").EnumerateArray().Select(value => ParseEntry(value, labels)));
+                entries.AddRange(values.EnumerateArray().Select(value => ParseEntry(value, labels)));
             }
 
             // Loki orders entries only within a stream.

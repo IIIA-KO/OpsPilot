@@ -168,7 +168,8 @@ Examples:
 | Database | API and Worker |
 | Authentication | API; the Worker's operator commands read the password length |
 | AI provider | Worker |
-| Integration limits, endpoint allowlist, credential encryption | API (connection test); also the Worker from Phase 4 |
+| Integration limits, endpoint allowlist, credential encryption | API (connection test) and Worker (evidence collection). `migrate` and the operator commands do not need the key |
+| Evidence limits and retention | Worker |
 | Background job processing | Worker |
 | Logging | API and Worker |
 | Frontend API URL | Frontend build/runtime configuration |
@@ -482,7 +483,6 @@ Proposed structure:
   "Investigations": {
     "DefaultTimeRangeMinutes": 30,
     "MaximumTimeRangeHours": 24,
-    "MaximumConcurrentInvestigationsPerWorkspace": 3,
     "MaximumInvestigationDurationMinutes": 10,
     "MaxAiInputTokens": 12000,
     "MaxAiOutputTokens": 4000,
@@ -496,8 +496,7 @@ Proposed structure:
 | Setting | Type | Purpose |
 |---|---|---|
 | DefaultTimeRangeMinutes | Integer | Default investigation time range |
-| MaximumTimeRangeHours | Integer | Maximum allowed time range |
-| MaximumConcurrentInvestigationsPerWorkspace | Integer | Workspace concurrency limit |
+| MaximumTimeRangeHours | Integer | Maximum allowed time range, at most `Integrations:MaximumQueryRangeHours` |
 | MaximumInvestigationDurationMinutes | Integer | Investigation execution limit |
 | MaxAiInputTokens | Integer | AI context budget |
 | MaxAiOutputTokens | Integer | AI output budget |
@@ -542,7 +541,7 @@ Profiles should be implemented through configuration values rather than separate
 Evidence
 ```
 
-Proposed structure:
+Structure:
 
 ```json
 {
@@ -551,7 +550,9 @@ Proposed structure:
     "MaximumLogEntries": 100,
     "MaximumEvidencePayloadBytes": 1048576,
     "MaximumSingleEvidenceItemBytes": 32768,
-    "MaximumContextCharacters": 50000
+    "MaximumContextCharacters": 50000,
+    "MaximumConcurrentSources": 3,
+    "MaximumRedactionSecondsPerQuery": 10
   }
 }
 ```
@@ -560,13 +561,15 @@ Proposed structure:
 
 | Setting | Type | Description |
 |---|---|---|
-| MaximumEvidenceItems | Integer | Maximum evidence items per investigation |
-| MaximumLogEntries | Integer | Maximum log entries collected |
-| MaximumEvidencePayloadBytes | Integer | Maximum total evidence payload size |
-| MaximumSingleEvidenceItemBytes | Integer | Maximum size of one evidence item |
-| MaximumContextCharacters | Integer | Maximum text context before AI preparation |
+| MaximumEvidenceItems | Integer | Maximum evidence items per investigation, at most 10,000 and at least 30 more than `MaximumLogEntries` |
+| MaximumLogEntries | Integer | Maximum log entries per investigation, at least 10 |
+| MaximumEvidencePayloadBytes | Integer | Maximum total evidence payload, at most 100 MiB and at least 30 times `MaximumSingleEvidenceItemBytes` |
+| MaximumSingleEvidenceItemBytes | Integer | Maximum size of one evidence item, at least 1,024 |
+| MaximumContextCharacters | Integer | Maximum text context before AI preparation, 40,000 to 1,000,000 |
+| MaximumConcurrentSources | Integer | Integrations that one investigation queries at the same time |
+| MaximumRedactionSecondsPerQuery | Integer | Longest time spent on removing secrets from one answer, 1 to 60. The rest of the answer is left out and reported as incomplete |
 
-These are initial configuration examples.
+The Worker reads this section and refuses to start with values outside these ranges. Keep `BackgroundJobs:MaximumConcurrentJobs` × `MaximumConcurrentSources` at or below `Integrations:MaximumConcurrentRequests` (3 × 3 and 10 by default); otherwise investigations wait for each other.
 
 Actual limits should be validated through integration and performance testing.
 
@@ -628,7 +631,7 @@ Example:
 | MaximumConcurrentRequests | Integer | Provider requests at the same time, per process and shared by all workspaces |
 | MaximumResponseBytes | Integer | Maximum provider response size |
 | MaximumPerWorkspace | Integer | Integrations per workspace. Simultaneous requests can exceed it slightly |
-| MaximumQueryRangeHours | Integer | Longest time range of one query |
+| MaximumQueryRangeHours | Integer | Longest time range of one query. Set the same value for the API and the Worker |
 | MaximumSeries | Integer | Series per metric result; more are cut and marked |
 | MaximumSamplesPerSeries | Integer | Samples per series |
 | MaximumLogEntries | Integer | Entries per log result; more are cut and marked |
@@ -706,6 +709,7 @@ Proposed structure:
   "BackgroundJobs": {
     "PollingIntervalMilliseconds": 1000,
     "MaximumConcurrentJobs": 3,
+    "MaximumConcurrentJobsPerWorkspace": 2,
     "LeaseDurationSeconds": 120,
     "HeartbeatIntervalSeconds": 10,
     "MaximumAttempts": 3,
@@ -722,6 +726,7 @@ Proposed structure:
 |---|---|---|
 | PollingIntervalMilliseconds | Integer | Delay between job polling attempts |
 | MaximumConcurrentJobs | Integer | Maximum active jobs per Worker |
+| MaximumConcurrentJobsPerWorkspace | Integer | Maximum active jobs of one workspace over all Workers. Keep it below the total number of jobs, so that one workspace with slow sources cannot make the others wait. An installation with one workspace can raise it. Two Workers that claim at the same moment can exceed it by one |
 | LeaseDurationSeconds | Integer | Job ownership lease duration |
 | HeartbeatIntervalSeconds | Integer | Lease renewal interval; also how often a running job notices a cancellation request |
 | MaximumAttempts | Integer | Maximum job execution attempts. The API reads it when it queues a job and stores it on that job; changing it on the Worker has no effect |
@@ -749,6 +754,7 @@ Shutdown timings are fixed in code, because they must fit the 30-second Compose 
 | Setting | Default | Description |
 |---|---|---|
 | `Retention:FinishedJobsDays` | 30 | Days after which the Worker deletes completed, failed and cancelled jobs, 1 to 3650. The investigations stay |
+| `Retention:EvidenceDays` | 90 | Days after an investigation finished when the Worker deletes its evidence, 1 to 3650. The investigation stays |
 | `Retention:AuditEventsDays` | 365 | Days after which the Worker deletes audit events, 1 to 3650 |
 
 There is no value that keeps them forever. Export audit events that you must keep longer.
@@ -1309,7 +1315,6 @@ It is not intended to contain production secrets.
   "Investigations": {
     "DefaultTimeRangeMinutes": 30,
     "MaximumTimeRangeHours": 24,
-    "MaximumConcurrentInvestigationsPerWorkspace": 3,
     "MaximumInvestigationDurationMinutes": 10,
     "MaxAiInputTokens": 12000,
     "MaxAiOutputTokens": 4000,
@@ -1320,7 +1325,9 @@ It is not intended to contain production secrets.
     "MaximumLogEntries": 100,
     "MaximumEvidencePayloadBytes": 1048576,
     "MaximumSingleEvidenceItemBytes": 32768,
-    "MaximumContextCharacters": 50000
+    "MaximumContextCharacters": 50000,
+    "MaximumConcurrentSources": 3,
+    "MaximumRedactionSecondsPerQuery": 10
   },
   "Integrations": {
     "DefaultTimeoutSeconds": 30,
@@ -1331,6 +1338,7 @@ It is not intended to contain production secrets.
   "BackgroundJobs": {
     "PollingIntervalMilliseconds": 1000,
     "MaximumConcurrentJobs": 3,
+    "MaximumConcurrentJobsPerWorkspace": 2,
     "LeaseDurationSeconds": 120,
     "HeartbeatIntervalSeconds": 10,
     "MaximumAttempts": 3,

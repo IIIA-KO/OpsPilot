@@ -343,7 +343,7 @@ OpsPilot/
 └── README.md
 ```
 
-`src/Shared` holds only host code that both processes need, such as the redacting log sink and the health response. No business code goes there.
+`src/Shared` holds only host code that both processes need, such as the redacting log sink, the health response and the registration of the integration adapters. No business code goes there.
 
 ### 5.1. Project Responsibilities
 
@@ -1127,14 +1127,14 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0022 | Integration authentication methods | Part of 0030 |
 | 0023 | Checking the addresses users enter (SSRF) | Phase 3 |
 | 0024 | Telemetry normalization contracts | Part of 0005 |
-| 0025 | Evidence collection limits | First phase that implements it |
+| 0025 | Evidence collection: signals, partial failure, limits | Phase 4 |
 | 0026 | The connection test runs in the API | Phase 3 |
 | 0027 | UUID generation strategy | First phase that implements it |
 | 0028 | Cookie authentication with server-side sessions (D-40) | Before Phase 2.5 |
 | 0029 | Workspace authorization model: concealed workspaces (D-35) | Phase 1 |
 | 0030 | Encrypting integration credentials | Phase 3 |
 | 0031 | JSONB serialization strategy | First phase that implements it |
-| 0032 | Evidence retention and size limits | First phase that implements it |
+| 0032 | Evidence retention and size limits | Part of 0025 |
 | 0033 | Investigation result versioning | First phase that implements it |
 | 0034 | Workspace deletion and anonymization | First phase that implements it |
 | 0035 | Audit event retention | First phase that implements it |

@@ -11,7 +11,8 @@ internal static class ApiJson
         string title = "High API latency",
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
-        Guid? workspaceId = null
+        Guid? workspaceId = null,
+        string? serviceName = null
     ) =>
         new
         {
@@ -19,6 +20,7 @@ internal static class ApiJson
             description = "Investigate increased response times.",
             timeRange = new { from = from ?? To.AddHours(-1), to = to ?? To },
             integrationIds = new[] { TestIntegrations.IdFor(workspaceId ?? InvestigationApiFactory.WorkspaceOne) },
+            context = new { serviceName },
         };
 
     public static Task<HttpResponseMessage> CreateAsync(HttpClient client, Guid workspaceId, object? request = null) =>

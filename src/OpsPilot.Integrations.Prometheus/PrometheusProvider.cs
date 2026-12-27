@@ -43,7 +43,40 @@ public sealed class PrometheusProvider : IMetricsProvider
         };
     }
 
-    public Task<Result<MetricQueryResult>> QueryAsync(
+    public async Task<Result<MetricSignalResult>> CollectAsync(
+        IntegrationConnection connection,
+        SignalQuery query,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        TimeSpan step = this.StepFor(query.TimeRange.Duration);
+        if (SignalTemplates.For(query, step) is not { } template)
+        {
+            return ProviderErrors.UnsupportedCapability;
+        }
+
+        Result<MetricQueryResult> result = await this.QueryRangeAsync(
+            connection,
+            new RangeMetricQuery(template.Query, query.TimeRange, step),
+            cancellationToken
+        );
+
+        return result switch
+        {
+            MetricQueryResult metrics => new MetricSignalResult(
+                template.Query,
+                template.Unit,
+                step,
+                metrics.Series,
+                metrics.IsTruncated
+            ),
+            Error error => error,
+        };
+    }
+
+    internal Task<Result<MetricQueryResult>> QueryAsync(
         IntegrationConnection connection,
         InstantMetricQuery query,
         CancellationToken cancellationToken
@@ -60,7 +93,7 @@ public sealed class PrometheusProvider : IMetricsProvider
         );
     }
 
-    public async Task<Result<MetricQueryResult>> QueryRangeAsync(
+    internal async Task<Result<MetricQueryResult>> QueryRangeAsync(
         IntegrationConnection connection,
         RangeMetricQuery query,
         CancellationToken cancellationToken
@@ -121,6 +154,20 @@ public sealed class PrometheusProvider : IMetricsProvider
         using var document = (JsonDocument)response.Value!;
 
         return PrometheusResponse.Parse(document.RootElement, this._limits);
+    }
+
+    private TimeSpan StepFor(TimeSpan duration)
+    {
+        double suggested = duration.TotalMinutes switch
+        {
+            <= 15 => 15,
+            <= 60 => 30,
+            <= 360 => 60,
+            _ => 300,
+        };
+        double smallest = Math.Ceiling(duration.TotalSeconds / Math.Max(1, this._limits.MaximumSamplesPerSeries - 1));
+
+        return TimeSpan.FromSeconds(Math.Max(suggested, smallest));
     }
 
     private static string ToUnixTime(DateTimeOffset time) =>

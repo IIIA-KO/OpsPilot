@@ -15,10 +15,12 @@ internal sealed class JobQueue : IJobQueue
     private const int CleanupBatchSize = 1000;
 
     private readonly OpsPilotDbContext _context;
+    private readonly JobOptions _options;
 
-    public JobQueue(OpsPilotDbContext context)
+    public JobQueue(OpsPilotDbContext context, JobOptions options)
     {
         this._context = context;
+        this._options = options;
     }
 
     public async Task<ClaimedJob?> ClaimAsync(
@@ -50,6 +52,16 @@ internal sealed class JobQueue : IJobQueue
                                               AND i.id = j.investigation_id
                                               AND i.cancellation_requested_at IS NOT NULL)))
                                   OR (j.status = 'Processing' AND j.locked_until <= {now}))
+                              AND (
+                                  (SELECT count(*) FROM background_jobs AS r
+                                   WHERE r.workspace_id = j.workspace_id
+                                       AND r.status = 'Processing'
+                                       AND r.locked_until > {now}) < {this._options.MaximumConcurrentJobsPerWorkspace}
+                                  OR EXISTS (
+                                      SELECT 1 FROM investigations AS i
+                                      WHERE i.workspace_id = j.workspace_id
+                                          AND i.id = j.investigation_id
+                                          AND i.cancellation_requested_at IS NOT NULL))
                           ORDER BY LEAST(j.available_at, {now}), j.created_at
                           LIMIT 1
                           FOR UPDATE SKIP LOCKED
@@ -227,6 +239,11 @@ internal sealed class JobQueue : IJobQueue
 
             JobDisposition disposition = decide(investigation);
             Apply(job, disposition, now);
+            if (disposition.Kind == JobDispositionKind.Keep)
+            {
+                // Forces the version check, so that a cancellation at this moment is not missed.
+                this._context.Entry(investigation).Property(x => x.UpdatedAt).IsModified = true;
+            }
 
             try
             {

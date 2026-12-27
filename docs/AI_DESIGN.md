@@ -360,15 +360,12 @@ The identifiers are illustrative UUIDs.
 
 ### 5.4 Context Size Management
 
-The context builder must enforce explicit limits. Keys and default values are owned by `CONFIGURATION.md` (D-22); how evidence records are counted and aggregated across providers is settled in Phase 4.
+The context builder must enforce explicit limits. Keys and default values are owned by `CONFIGURATION.md` (D-22). Evidence limits are shared equally between the queries of an investigation, so that one noisy source cannot use up the whole budget (ADR 0025).
 
-Recommended initial limits:
+Limits of the AI request itself:
 
 | Limit | Initial Value |
 |---|---:|
-| Maximum evidence records | 1,000 |
-| Maximum individual evidence payload | 64 KB |
-| Maximum total persisted evidence | 10 MB |
 | Maximum AI input budget | Configurable |
 | Maximum AI output tokens | 4,000 |
 

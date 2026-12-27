@@ -13,6 +13,7 @@ using OpsPilot.Application.Investigations.ListInvestigations;
 using OpsPilot.Application.Investigations.RetryInvestigation;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Infrastructure;
+using OpsPilot.Integrations.Abstractions;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -56,6 +57,10 @@ internal static class ApplicationExtensions
                         && options.DefaultPageSize >= 1
                         && options.DefaultPageSize <= options.MaximumPageSize,
                     $"{InvestigationOptions.SectionName} needs positive limits (MaximumTimeRangeHours, MaximumSearchLength, MaximumPage) and a DefaultPageSize between 1 and MaximumPageSize."
+                )
+                .Validate<IntegrationLimits>(
+                    (options, limits) => options.MaximumTimeRangeHours <= limits.MaximumQueryRangeHours,
+                    $"{InvestigationOptions.SectionName}:MaximumTimeRangeHours must not be larger than {IntegrationLimits.SectionName}:MaximumQueryRangeHours, or no evidence could be collected."
                 )
                 .ValidateOnStart();
             builder.Services.AddSingleton(services =>

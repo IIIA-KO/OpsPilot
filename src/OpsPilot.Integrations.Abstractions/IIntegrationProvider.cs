@@ -22,24 +22,19 @@ public interface IIntegrationProvider
 
 public interface IMetricsProvider : IIntegrationProvider
 {
-    Task<Result<MetricQueryResult>> QueryAsync(
+    Task<Result<MetricSignalResult>> CollectAsync(
         IntegrationConnection connection,
-        InstantMetricQuery query,
-        CancellationToken cancellationToken
-    );
-
-    Task<Result<MetricQueryResult>> QueryRangeAsync(
-        IntegrationConnection connection,
-        RangeMetricQuery query,
+        SignalQuery query,
         CancellationToken cancellationToken
     );
 }
 
 public interface ILogsProvider : IIntegrationProvider
 {
-    Task<Result<LogQueryResult>> QueryRangeAsync(
+    Task<Result<LogSignalResult>> CollectAsync(
         IntegrationConnection connection,
-        LogQuery query,
+        SignalQuery query,
+        int limit,
         CancellationToken cancellationToken
     );
 }

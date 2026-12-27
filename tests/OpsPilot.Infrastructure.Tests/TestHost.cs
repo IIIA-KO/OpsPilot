@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Authorization;
+using OpsPilot.Application.Evidence;
+using OpsPilot.Application.Integrations;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CancelInvestigation;
 using OpsPilot.Application.Investigations.CreateInvestigation;
@@ -17,6 +19,7 @@ using OpsPilot.Domain.Workspaces;
 using OpsPilot.Infrastructure.Jobs;
 using OpsPilot.Infrastructure.Persistence;
 using OpsPilot.Infrastructure.Persistence.Records;
+using OpsPilot.Integrations.Abstractions;
 using OpsPilot.Testing;
 
 namespace OpsPilot.Infrastructure.Tests;
@@ -48,7 +51,18 @@ internal sealed class TestHost : IAsyncDisposable
             .AddSingleton(new SensitiveDataRedactor([]))
             .AddSingleton(this.CurrentUser)
             .AddSingleton<ICurrentUser>(this.CurrentUser)
-            .AddSingleton<IInvestigationSteps>(this.Steps)
+            .AddSingleton(new IntegrationLimits())
+            .AddSingleton(new EvidenceOptions())
+            .AddSingleton(new JobOptions { MaximumConcurrentJobsPerWorkspace = 1000 })
+            .AddSingleton<ICredentialProtector>(this.Telemetry)
+            .AddSingleton<IntegrationConnector>()
+            .AddSingleton(new IntegrationProviderRegistry([this.Telemetry.Metrics, this.Telemetry.Logs]))
+            .AddLogging()
+            .AddScoped<EvidenceCollector>()
+            .AddScoped<InvestigationContextBuilder>()
+            .AddScoped<IInvestigationSteps>(services => this.Telemetry.IsUsed
+                ? new InvestigationSteps(services.GetRequiredService<EvidenceCollector>())
+                : this.Steps)
             .AddScoped<WorkspaceAuthorization>()
             .AddScoped<CreateInvestigationHandler>()
             .AddScoped<CancelInvestigationHandler>()
@@ -62,6 +76,8 @@ internal sealed class TestHost : IAsyncDisposable
     public TestCurrentUser CurrentUser { get; } = new() { UserId = Alice };
 
     public TestSteps Steps { get; } = new();
+
+    public FakeTelemetry Telemetry { get; } = new();
 
     public SaveHook Saves { get; } = new();
 
@@ -203,7 +219,11 @@ internal sealed class TestSteps : IInvestigationSteps
 
     public int Collections { get; private set; }
 
-    public Task<Result> CollectEvidenceAsync(InvestigationDetails investigation, CancellationToken cancellationToken)
+    public Task<Result> CollectEvidenceAsync(
+        InvestigationDetails investigation,
+        ClaimedJob job,
+        CancellationToken cancellationToken
+    )
     {
         this.Collections++;
         return this.Collect(cancellationToken);

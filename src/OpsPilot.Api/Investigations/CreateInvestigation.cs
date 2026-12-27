@@ -50,7 +50,8 @@ internal sealed class CreateInvestigation : IEndpoint
                     0 => null,
                     1 => idempotencyKey ?? string.Empty,
                     _ => string.Empty,
-                }
+                },
+                request.Context?.ServiceName
             ),
             cancellationToken
         );
@@ -66,8 +67,11 @@ internal sealed class CreateInvestigation : IEndpoint
         string? Title,
         string? Description,
         TimeRangeRequest? TimeRange,
-        IReadOnlyList<Guid>? IntegrationIds
+        IReadOnlyList<Guid>? IntegrationIds,
+        ContextRequest? Context
     );
+
+    internal sealed record ContextRequest(string? ServiceName);
 
     internal sealed record TimeRangeRequest(DateTimeOffset? From, DateTimeOffset? To);
 }

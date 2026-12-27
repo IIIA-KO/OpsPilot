@@ -2,6 +2,8 @@ namespace OpsPilot.Application.Jobs;
 
 public sealed class TransientJobException : Exception
 {
+    public TimeSpan? RetryAfter { get; init; }
+
     public TransientJobException()
     {
     }

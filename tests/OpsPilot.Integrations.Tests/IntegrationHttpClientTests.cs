@@ -83,9 +83,39 @@ public sealed class IntegrationHttpClientTests
         Error error = await FailAsync(transport, stub.Address, IntegrationCredentials.BearerToken(Secret));
 
         Assert.Equal(code, error.Code);
-        Assert.Equal(transient, ProviderErrors.IsTransient(error));
+        Assert.Equal(transient, ProviderErrors.IsTransient(error.Code));
         Assert.DoesNotContain(Secret, error.Description, StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, Assert.Single(transport.Logs), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(429, "Retry-After: 42", 42)]
+    [InlineData(503, "Retry-After: 42", 42)]
+    [InlineData(500, "Retry-After: 42", null)]
+    [InlineData(429, "Retry-After: soon", null)]
+    [InlineData(429, "Retry-After: -5", null)]
+    [InlineData(429, "Retry-After: Sun, 06 Nov 1994 08:49:37 GMT", null)]
+    public async Task Get_ShouldReadHowLongTheProviderAsksToWait(int status, string header, int? seconds)
+    {
+        await using var stub = new ProviderStub(ProviderStub.Respond(status, "{}", $"{header}\r\n"));
+        using var transport = new TestTransport();
+
+        Error error = await FailAsync(transport, stub.Address);
+
+        Assert.True(ProviderErrors.IsTransient(error.Code));
+        Assert.Equal(seconds, (error as ThrottledError)?.RetryAfter.TotalSeconds);
+    }
+
+    [Fact]
+    public async Task Get_ShouldReadRetryDate()
+    {
+        string date = DateTimeOffset.UtcNow.AddMinutes(10).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        await using var stub = new ProviderStub(ProviderStub.Respond(429, "{}", $"Retry-After: {date}\r\n"));
+        using var transport = new TestTransport();
+
+        ThrottledError error = Assert.IsType<ThrottledError>(await FailAsync(transport, stub.Address));
+
+        Assert.InRange(error.RetryAfter, TimeSpan.FromMinutes(9), TimeSpan.FromMinutes(10));
     }
 
     [Theory]
@@ -346,7 +376,7 @@ public sealed class IntegrationHttpClientTests
         Uri address,
         IntegrationCredentials? credentials = null
     ) =>
-        Assert.IsType<Error>((await transport.Client.GetJsonAsync(
+        Assert.IsAssignableFrom<Error>((await transport.Client.GetJsonAsync(
             TestTransport.Connection(address, credentials),
             "path",
             NoQuery,

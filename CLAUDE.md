@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis (facts, hypotheses, next steps). OpsPilot never changes the systems it observes. Self-hosted with Docker Compose; a public demo runs on AWS with synthetic telemetry only.
 
-**Current state:** Phases 0, 1, 2, 2.5 and 3 are implemented: the solution, investigations, background jobs, authentication, Prometheus and Loki integrations, tests and Docker Compose. Investigation steps are still empty. Next step: Phase 4 of `docs/IMPLEMENTATION_PLAN.md` (evidence collection).
+**Current state:** Phases 0, 1, 2, 2.5, 3 and 4 are implemented: the solution, investigations, background jobs, authentication, Prometheus and Loki integrations, evidence collection, tests and Docker Compose. The analysis step is still empty. Next step: Phase 5 of `docs/IMPLEMENTATION_PLAN.md` (AI investigation).
 
 ## Stack
 

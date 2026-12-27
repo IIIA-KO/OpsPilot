@@ -9,6 +9,46 @@ namespace OpsPilot.Infrastructure.Tests;
 public sealed class JobQueueTests : DatabaseTest
 {
     [Fact]
+    public async Task Claim_ShouldLeaveRoomForOtherWorkspaces_WhenOneReachedItsLimit()
+    {
+        await this.Host.CreateAsync();
+        await this.Host.CreateAsync();
+        this.Host.CurrentUser.UserId = TestHost.Bob;
+        await this.Host.CreateAsync(workspaceId: TestHost.WorkspaceTwo);
+
+        ClaimedJob? first = await this.ClaimWithLimitOfOneAsync();
+        ClaimedJob? second = await this.ClaimWithLimitOfOneAsync();
+        ClaimedJob? third = await this.ClaimWithLimitOfOneAsync();
+        this.Host.Clock.Advance(TestHost.Lease);
+        ClaimedJob? afterLease = await this.ClaimWithLimitOfOneAsync();
+
+        Assert.Equal(TestHost.WorkspaceOne, first?.WorkspaceId);
+        Assert.Equal(TestHost.WorkspaceTwo, second?.WorkspaceId);
+        Assert.Null(third);
+        Assert.NotNull(afterLease);
+    }
+
+    [Fact]
+    public async Task Claim_ShouldTakeCancelledJobAtOnce_WhenWorkspaceReachedItsLimit()
+    {
+        Guid waitingForRetry = (await this.Host.CreatedAsync()).Id;
+        this.Host.Steps.Collect = _ => throw new TransientJobException("try later");
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        Guid running = (await this.Host.CreatedAsync()).Id;
+
+        ClaimedJob? first = await this.ClaimWithLimitOfOneAsync();
+        await this.Host.CancelAsync(waitingForRetry);
+        ClaimedJob? second = await this.ClaimWithLimitOfOneAsync();
+
+        Assert.Equal(running, first?.InvestigationId);
+        Assert.Equal(waitingForRetry, second?.InvestigationId);
+    }
+
+    private Task<ClaimedJob?> ClaimWithLimitOfOneAsync() =>
+        this.Host.QueryAsync(context => new JobQueue(context, new JobOptions { MaximumConcurrentJobsPerWorkspace = 1 })
+            .ClaimAsync("worker", TestHost.Lease, this.Host.Clock.GetUtcNow(), TestContext.Current.CancellationToken));
+
+    [Fact]
     public async Task Claim_ShouldNeverReturnSameJobTwice_WhenConnectionsAreParallel()
     {
         for (int index = 0; index < 30; index++)

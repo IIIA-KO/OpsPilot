@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Evidence;
 using OpsPilot.Application.Investigations.ProcessInvestigation;
 using OpsPilot.Application.Jobs;
+using OpsPilot.Hosting.Integrations;
 using OpsPilot.Hosting.Logging;
 using OpsPilot.Infrastructure;
 using OpsPilot.Worker.Jobs;
@@ -16,6 +18,7 @@ internal static class WorkerExtensions
         {
             builder.ConfigureLogging();
             builder.AddDefaultHealthChecks();
+            builder.AddProviders();
             builder.AddJobProcessing();
 
             return builder;
@@ -46,7 +49,7 @@ internal static class WorkerExtensions
                 .BindConfiguration(RetentionOptions.SectionName)
                 .Validate(
                     options => options.IsValid,
-                    $"{RetentionOptions.SectionName} needs FinishedJobsDays and AuditEventsDays between 1 and 3650."
+                    $"{RetentionOptions.SectionName} needs FinishedJobsDays, AuditEventsDays and EvidenceDays between 1 and 3650."
                 )
                 .ValidateOnStart();
 
@@ -59,7 +62,18 @@ internal static class WorkerExtensions
                 options.ServicesStopConcurrently = true;
             });
 
-            builder.Services.AddScoped<IInvestigationSteps, EmptyInvestigationSteps>();
+            builder.Services
+                .AddOptions<EvidenceOptions>()
+                .BindConfiguration(EvidenceOptions.SectionName)
+                .Validate(
+                    options => options.IsValid,
+                    $"{EvidenceOptions.SectionName} has a limit outside its allowed range. See CONFIGURATION.md section 11."
+                )
+                .ValidateOnStart();
+            builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<EvidenceOptions>>().Value);
+            builder.Services.AddScoped<EvidenceCollector>();
+            builder.Services.AddScoped<InvestigationContextBuilder>();
+            builder.Services.AddScoped<IInvestigationSteps, InvestigationSteps>();
             builder.Services.AddScoped<ProcessInvestigationHandler>();
             builder.Services.AddSingleton<JobRunner>();
             builder.Services.AddSingleton<JobLoopHeartbeat>();

@@ -76,7 +76,7 @@ public sealed class IntegrationHandlerTests
         var handler = new TestIntegrationHandler(
             this.Changes(this._harness.UnitOfWork),
             this._harness.Integrations,
-            this._protector,
+            new IntegrationConnector(this._protector),
             new IntegrationProviderRegistry([this._provider]),
             this._harness.UnitOfWork,
             new IntegrationLimits(),

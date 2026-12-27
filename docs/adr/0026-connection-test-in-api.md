@@ -22,5 +22,5 @@ After entering an address and a token, a user wants to know at once whether they
 
 ## Consequences
 
-- Both the API and, from Phase 4, the Worker need the key and a network route to the providers.
+- Both the API and the Worker need the key and a network route to the providers.
 - Architecture tests allow only Api and Worker to reference the adapters.

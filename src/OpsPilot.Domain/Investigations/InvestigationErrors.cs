@@ -17,6 +17,15 @@ public static class InvestigationErrors
     public static readonly Error InvalidText =
         Error.Validation("Investigations.InvalidText", "Title and description must not contain NUL characters.");
 
+    public static readonly Error ServiceNameTooLong =
+        Error.Validation(
+            "Investigations.ServiceNameTooLong",
+            $"Service name must be at most {Investigation.ServiceNameMaxLength} characters."
+        );
+
+    public static readonly Error InvalidServiceName =
+        Error.Validation("Investigations.InvalidServiceName", "Service name must not contain control characters.");
+
     public static readonly Error TimeRangeRequired =
         Error.Validation("Investigations.TimeRangeRequired", "A time range with a start and an end is required.");
 
@@ -48,6 +57,9 @@ public static class InvestigationErrors
 
     public static readonly Error ProcessingInterrupted =
         Error.Failure("Investigations.ProcessingInterrupted", "Processing of the investigation was interrupted.");
+
+    public static readonly Error TimeRangeInFuture =
+        Error.Validation("Investigations.TimeRangeInFuture", "The time range must not start in the future.");
 
     public static Error TimeRangeTooLong(TimeSpan maximum) =>
         Error.Validation(

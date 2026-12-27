@@ -21,6 +21,7 @@ internal sealed class InvestigationConfiguration : IEntityTypeConfiguration<Inve
         builder.Property(x => x.CreatedByUserId);
         builder.Property(x => x.Title).HasMaxLength(Investigation.TitleMaxLength).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(Investigation.DescriptionMaxLength);
+        builder.Property(x => x.ServiceName).HasMaxLength(Investigation.ServiceNameMaxLength);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.CreatedAt);
         builder.Property(x => x.UpdatedAt);

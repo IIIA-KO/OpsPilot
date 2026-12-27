@@ -46,6 +46,7 @@ public static class PersistenceExtensions
             services.TryAddScoped<IUnitOfWork, UnitOfWork>();
             services.TryAddScoped<IInvestigationRepository, InvestigationRepository>();
             services.TryAddScoped<IIntegrationRepository, IntegrationRepository>();
+            services.TryAddScoped<IEvidenceRepository, EvidenceRepository>();
             services.TryAddScoped<IInvestigationJobScheduler, InvestigationJobScheduler>();
             services.TryAddScoped<IIdempotencyStore, IdempotencyStore>();
             services.TryAddScoped<IWorkspaceMembershipReader, WorkspaceMembershipReader>();

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations;
+using OpsPilot.Application.Jobs;
 using OpsPilot.Domain;
 
 namespace OpsPilot.Worker.Tests;
@@ -20,6 +21,7 @@ internal sealed class FakeSteps : IInvestigationSteps
 
     public async Task<Result> CollectEvidenceAsync(
         InvestigationDetails investigation,
+        ClaimedJob job,
         CancellationToken cancellationToken
     )
     {

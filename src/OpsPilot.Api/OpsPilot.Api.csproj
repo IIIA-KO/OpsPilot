@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Health\*.cs" LinkBase="Health" />
+    <Compile Include="..\Shared\Integrations\*.cs" LinkBase="Integrations" />
     <Compile Include="..\Shared\Logging\*.cs" LinkBase="Logging" />
   </ItemGroup>
 

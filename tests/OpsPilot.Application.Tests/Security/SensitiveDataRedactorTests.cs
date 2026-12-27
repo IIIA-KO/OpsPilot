@@ -14,6 +14,18 @@ public sealed class SensitiveDataRedactorTests
     [InlineData("{\"password\":\"hunter2-secret\"}", "hunter2-secret")]
     [InlineData("{\"@m\":\"Login with {\\\"token\\\":\\\"tok-12345\\\"}\"}", "tok-12345")]
     [InlineData("client_secret=cs-987654", "cs-987654")]
+    [InlineData("Cookie: theme=dark; session=abc123xyz", "abc123xyz")]
+    [InlineData("{\"set-cookie\":\"sid=abc123xyz; Path=/\"}", "abc123xyz")]
+    [InlineData("{\"Cookie\":[\"session=abc123xyz\"]}", "abc123xyz")]
+    [InlineData("{\"Cookie\": [\"theme=dark\", \"session=abc123xyz\"]}", "abc123xyz")]
+    [InlineData("{\"X-Api-Key\":[\"k-123\"]}", "k-123")]
+    [InlineData("{\"Authorization\":[\"Token abc123xyz\"]}", "abc123xyz")]
+    [InlineData("Cookie: theme=\"dark\"; session=abc123xyz", "abc123xyz")]
+    [InlineData("Authorization: Digest username=\"u\", response=\"abc123xyz\"", "abc123xyz")]
+    [InlineData("HTTP_COOKIE=session=abc123xyz", "abc123xyz")]
+    [InlineData("HTTP_AUTHORIZATION=Token abc123xyz", "abc123xyz")]
+    [InlineData("redis://:s3cret@cache:6379", "s3cret")]
+    [InlineData("-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg", "MIIEvQIBADANBg")]
     [InlineData("postgres://app:pa55word@db:5432/opspilot", "pa55word")]
     [InlineData("access key AKIAIOSFODNN7EXAMPLE in use", "AKIAIOSFODNN7EXAMPLE")]
     [InlineData("aws_secret_access_key=wJalrXUtnFEMIbPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMIbPxRfiCYEXAMPLEKEY")]
@@ -65,6 +77,10 @@ public sealed class SensitiveDataRedactorTests
 
     [Theory]
     [InlineData("{\"@m\":\"Login with {\\\"token\\\":\\\"tok-12345\\\"}\"}")]
+    [InlineData("{\"Cookie\": [\"a=tok-12345\", \"b=hun\"], \"X-Api-Key\": [\"hun\"], \"next\": 1}")]
+    [InlineData("{\"@m\":\"Cookie: theme=\\\"dark\\\"; session=tok-12345\",\"next\":\"kept\"}")]
+    [InlineData("{\"cookie\":\"a=tok-12345\",\"next\":\"kept\"}")]
+    [InlineData("{\"@m\":\"-----BEGIN PRIVATE KEY-----\\nhun\",\"next\":\"kept\"}")]
     [InlineData("{\"@m\":\"password=hun\\\"ter2 next\"}")]
     public void Redact_ShouldKeepJsonValid_WhenSecretIsRemoved(string json)
     {
@@ -73,6 +89,7 @@ public sealed class SensitiveDataRedactorTests
         using var document = System.Text.Json.JsonDocument.Parse(redacted);
         Assert.DoesNotContain("tok-12345", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("hun", redacted, StringComparison.Ordinal);
+        Assert.Equal(json.Contains("next\":", StringComparison.Ordinal), document.RootElement.TryGetProperty("next", out _));
     }
 
     [Theory]
@@ -81,6 +98,9 @@ public sealed class SensitiveDataRedactorTests
     [InlineData("api_key", true)]
     [InlineData("AccessToken", true)]
     [InlineData("SecretAccessKey", true)]
+    [InlineData("api.key", true)]
+    [InlineData("session_id", true)]
+    [InlineData("pass\0word", true)]
     [InlineData("MaxAiInputTokens", false)]
     [InlineData("InvestigationId", false)]
     public void IsSensitiveName_ShouldRecogniseSensitivePropertyNames(string name, bool sensitive)

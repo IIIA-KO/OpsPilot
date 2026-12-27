@@ -50,6 +50,14 @@ internal sealed partial class MaintenanceService : BackgroundService
                 (queue, now) => queue.RemoveFinishedAsync(now.AddDays(-this._retention.FinishedJobsDays), stoppingToken),
                 stoppingToken
             );
+            await this.RunAsync<IEvidenceRepository>(
+                "evidence cleanup",
+                (evidence, now) => evidence.RemoveOfFinishedInvestigationsAsync(
+                    now.AddDays(-this._retention.EvidenceDays),
+                    stoppingToken
+                ),
+                stoppingToken
+            );
             await this.RunAsync<IAuditCleanup>(
                 "audit event cleanup",
                 (audit, now) => audit.RemoveOlderThanAsync(now.AddDays(-this._retention.AuditEventsDays), stoppingToken),

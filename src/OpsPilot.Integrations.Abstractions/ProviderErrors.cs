@@ -41,10 +41,6 @@ public static class ProviderErrors
     public static readonly Error CredentialsUnavailable =
         Error.Problem("Integrations.CredentialsUnavailable", "The stored credentials cannot be read. Enter them again.");
 
-    public static bool IsTransient(Error error)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-
-        return error == Unavailable || error == Timeout || error == RateLimited || error == Busy;
-    }
+    public static bool IsTransient(string? code) =>
+        code == Unavailable.Code || code == Timeout.Code || code == RateLimited.Code || code == Busy.Code;
 }

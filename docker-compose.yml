@@ -92,8 +92,8 @@ services:
     volumes:
       # Losing these keys signs every user out.
       - api_keys:/keys
-    secrets:
-      # Mounted as a file with the name of the setting. The Worker does not get this key.
+    # Mounted as a file with the name of the setting.
+    secrets: &encryption-key
       - source: credential_encryption_key
         target: Security__CredentialEncryption__Key
     depends_on: *wait-for-database
@@ -114,6 +114,7 @@ services:
       dockerfile: deploy/docker/worker.Dockerfile
     image: opspilot-worker:dev
     environment: *database
+    secrets: *encryption-key
     depends_on: *wait-for-database
     expose:
       - "8080"

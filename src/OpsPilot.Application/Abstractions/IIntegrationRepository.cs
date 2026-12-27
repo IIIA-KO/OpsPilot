@@ -12,6 +12,13 @@ public interface IIntegrationRepository
 
     Task<IReadOnlyList<Integration>> ListAsync(Guid workspaceId, CancellationToken cancellationToken);
 
+    // Includes deleted ones, because an investigation keeps its reference to them.
+    Task<IReadOnlyList<Integration>> ListSelectedAsync(
+        Guid workspaceId,
+        IReadOnlyCollection<Guid> integrationIds,
+        CancellationToken cancellationToken
+    );
+
     Task<bool> IsNameTakenAsync(
         Guid workspaceId,
         string name,
