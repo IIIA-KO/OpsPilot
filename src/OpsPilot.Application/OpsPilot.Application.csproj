@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OpsPilot.Domain\OpsPilot.Domain.csproj" />
+    <ProjectReference Include="..\OpsPilot.Integrations.Abstractions\OpsPilot.Integrations.Abstractions.csproj" />
   </ItemGroup>
 
 </Project>

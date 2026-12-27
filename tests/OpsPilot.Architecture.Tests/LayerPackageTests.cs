@@ -7,6 +7,9 @@ public sealed class LayerPackageTests
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
+    [InlineData("Integrations.Abstractions")]
+    [InlineData("Integrations.Prometheus")]
+    [InlineData("Integrations.Loki")]
     public void InnerLayer_ShouldUsePlainSdk(string project)
     {
         XDocument csproj = LoadProject(project);
@@ -17,6 +20,9 @@ public sealed class LayerPackageTests
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
+    [InlineData("Integrations.Abstractions")]
+    [InlineData("Integrations.Prometheus")]
+    [InlineData("Integrations.Loki")]
     public void InnerLayer_ShouldNotHavePackageOrFrameworkReferences(string project)
     {
         XDocument csproj = LoadProject(project);

@@ -7,9 +7,13 @@ public sealed class ProjectReferenceGraphTests
     private static readonly Lazy<IReadOnlyDictionary<string, string[]>> Graph = new(LoadGraph);
 
     [Fact]
-    public void ProjectGraph_ShouldContainAllPhaseZeroProjects()
+    public void ProjectGraph_ShouldContainOnlyKnownProjects()
     {
-        string[] expected = ["Domain", "Application", "Infrastructure", "Api", "Worker"];
+        string[] expected =
+        [
+            "Domain", "Application", "Infrastructure", "Api", "Worker",
+            "Integrations.Abstractions", "Integrations.Prometheus", "Integrations.Loki",
+        ];
 
         Assert.Equal(expected.Order(), Graph.Value.Keys.Order());
     }
@@ -21,9 +25,34 @@ public sealed class ProjectReferenceGraphTests
     }
 
     [Fact]
-    public void ApplicationProject_ShouldOnlyReferenceDomain()
+    public void ApplicationProject_ShouldOnlyReferenceDomainAndProviderContracts()
     {
-        Assert.All(Graph.Value["Application"], reference => Assert.Equal("Domain", reference));
+        Assert.Equal(["Domain", "Integrations.Abstractions"], Graph.Value["Application"].Order());
+    }
+
+    [Fact]
+    public void ProviderContracts_ShouldOnlyReferenceDomain()
+    {
+        Assert.Equal(["Domain"], Graph.Value["Integrations.Abstractions"]);
+    }
+
+    [Theory]
+    [InlineData("Integrations.Prometheus")]
+    [InlineData("Integrations.Loki")]
+    public void ProviderAdapters_ShouldOnlyReferenceTheirContracts(string adapter)
+    {
+        Assert.Equal(["Integrations.Abstractions"], Graph.Value[adapter]);
+    }
+
+    [Theory]
+    [InlineData("Integrations.Prometheus")]
+    [InlineData("Integrations.Loki")]
+    public void ProviderAdapters_ShouldBeReferencedOnlyByHosts(string adapter)
+    {
+        Assert.All(
+            Graph.Value.Where(x => x.Value.Contains(adapter)),
+            project => Assert.True(project.Key is "Api" or "Worker", project.Key)
+        );
     }
 
     [Fact]

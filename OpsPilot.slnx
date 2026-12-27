@@ -11,6 +11,9 @@
     <Project Path="src/OpsPilot.Domain/OpsPilot.Domain.csproj" />
     <Project Path="src/OpsPilot.Application/OpsPilot.Application.csproj" />
     <Project Path="src/OpsPilot.Infrastructure/OpsPilot.Infrastructure.csproj" />
+    <Project Path="src/OpsPilot.Integrations.Abstractions/OpsPilot.Integrations.Abstractions.csproj" />
+    <Project Path="src/OpsPilot.Integrations.Prometheus/OpsPilot.Integrations.Prometheus.csproj" />
+    <Project Path="src/OpsPilot.Integrations.Loki/OpsPilot.Integrations.Loki.csproj" />
     <Project Path="src/OpsPilot.Api/OpsPilot.Api.csproj" />
     <Project Path="src/OpsPilot.Worker/OpsPilot.Worker.csproj" />
   </Folder>
