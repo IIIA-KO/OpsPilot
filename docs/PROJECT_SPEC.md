@@ -302,6 +302,8 @@ All demonstration data must be synthetic.
 | FR-026 | Support configurable AI providers | Should |
 | FR-027 | Support local AI models (OpenAI-compatible endpoint with a configurable base URL; D-19) | Must |
 | FR-028 | Evaluate AI output quality automatically | Must |
+| FR-035 | Produce a root cause analysis draft that an engineer edits and approves | Must |
+| FR-036 | Let the AI ask for more evidence from a fixed read-only list (ADR 0039) | Should |
 
 ### 6.4. Demonstration Environment
 

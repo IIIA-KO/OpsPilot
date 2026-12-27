@@ -66,7 +66,7 @@ Conflicts: follow `AI_AGENT_GUIDE.md` §2.2. Check `docs/OPEN_DECISIONS.md` firs
 - Modular monolith; API and Worker are separate processes from one codebase. No microservices, Kubernetes, Helm, service mesh or event streaming.
 - PostgreSQL job queue. No RabbitMQ or SQS unless explicitly approved (D-15).
 - Prometheus and Loki first; integrations are read-only, always (D-17).
-- AI assists and never remediates (D-16). No AI tool calling or MCP in the MVP.
+- AI assists and never remediates (D-16). No AI tool calling or MCP in the MVP, except evidence requests from a fixed read-only list in Phase 5.5 (ADR 0039).
 - Customer telemetry and credentials stay under the customer's control; self-hosted never depends on OpsPilot Cloud.
 - Public demo uses synthetic telemetry only.
 - Docker Compose for self-hosting; AWS for the hosted demo.

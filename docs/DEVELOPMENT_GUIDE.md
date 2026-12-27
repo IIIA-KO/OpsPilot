@@ -644,7 +644,6 @@ Potential examples:
 - `InvestigationId`
 - `WorkspaceId`
 - `TimeRange`
-- `ConfidenceScore`
 - `IntegrationEndpoint`
 
 Do not introduce value objects for every primitive property.

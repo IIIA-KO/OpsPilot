@@ -959,7 +959,7 @@ E2E tests must not access production systems or real customer integrations.
 
 Avoid making the entire E2E suite dependent on a live AI provider.
 
-The primary workflow can use a deterministic fake AI provider. A separate smoke test may validate a real provider integration when explicitly configured.
+The primary workflow can use a deterministic fake AI provider: a test server that speaks the OpenAI-compatible API and is reached through `BaseUrl`. It exists only in test code and test images (D-45). A separate smoke test may validate a real provider integration when explicitly configured.
 
 ## 18. Security Testing
 

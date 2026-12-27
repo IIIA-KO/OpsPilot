@@ -72,6 +72,7 @@ Do not mark a phase complete merely because the code compiles.
 | 3 | Observability Integrations | Must | Prometheus and Loki connectivity |
 | 4 | Evidence Collection | Must | Normalized investigation evidence |
 | 5 | AI Investigation | Must | Structured evidence-based analysis |
+| 5.5 | AI Evidence Requests | Should | The AI can ask for more evidence from a fixed read-only list |
 | 6 | Frontend | Must | Complete investigation workflow |
 | 7 | Synthetic Demo Environment | Must | Reproducible incident scenarios |
 | 8 | AWS Deployment | Must | Public hosted demo |
@@ -659,6 +660,12 @@ The AI must assist with reasoning, not act as an unrestricted operator.
 - [ ] Reject malformed responses.
 - [ ] Handle incomplete responses.
 
+### 5.3.1. RCA Draft
+
+- [ ] Add impact and timeline to the analysis schema, each entry citing evidence.
+- [ ] Build a root cause analysis draft from the validated result (`AI_DESIGN.md` §7.9).
+- [ ] Mark it as a draft and name the cause as likely, not confirmed.
+
 ### 5.4. Evidence Validation
 
 - [ ] Assign stable evidence identifiers.
@@ -669,6 +676,7 @@ The AI must assist with reasoning, not act as an unrestricted operator.
 
 ### 5.5. Failure Handling
 
+- [ ] Run the analysis as its own job, with its own attempts and time limit (D-69).
 - [ ] Handle provider timeouts.
 - [ ] Handle rate limits.
 - [ ] Handle token limits.
@@ -718,6 +726,7 @@ AI evaluation results must be recorded with the model and prompt version.
 - [ ] AI returns structured results.
 - [ ] Invalid evidence references are rejected.
 - [ ] Missing evidence is reported.
+- [ ] A completed analysis produces an RCA draft in which every claim cites evidence.
 - [ ] AI failures do not corrupt investigation state.
 - [ ] Credentials are never sent to the AI provider.
 - [ ] Evaluation scenarios produce reproducible test inputs.
@@ -735,6 +744,34 @@ AI evaluation results must be recorded with the model and prompt version.
 Use mocked AI providers for normal automated tests.
 
 Do not make paid external AI calls during every unit test run.
+
+---
+
+# 8.5. Phase 5.5 — AI Evidence Requests
+
+## Objective
+
+Let the AI follow a lead: it may ask for more evidence, and the application decides and collects it (ADR 0039).
+
+## Tasks
+
+- [ ] Add evidence requests to the analysis schema: signal, service, time range and reason.
+- [ ] Check every request against the investigation's integrations, workspace, time range and limits.
+- [ ] Collect through the normal evidence path, with the same redaction and size limits.
+- [ ] Limit rounds and requests per investigation in configuration.
+- [ ] Store every request and its outcome, also rejected ones.
+- [ ] Add evaluation scenarios whose cause the fixed signals do not show.
+
+## Out of Scope
+
+MCP, queries written by the AI, source code access (D-68) and any write operation.
+
+## Acceptance Criteria
+
+- [ ] The AI can get additional evidence and cite it.
+- [ ] A request outside the list, the workspace or the limits is rejected and recorded.
+- [ ] Instructions inside telemetry cannot widen what may be asked.
+- [ ] The analysis finishes when the limit is reached.
 
 ---
 

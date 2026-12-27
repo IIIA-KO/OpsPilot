@@ -808,7 +808,7 @@ The AI workflow must:
 - Clearly separate system instructions from telemetry.
 - Treat telemetry as quoted data.
 - Avoid granting AI direct infrastructure access.
-- Give the model no tools in the MVP (`AI_DESIGN.md` §9.4); any later tool must be read-only and explicitly approved (`OPEN_DECISIONS.md` D-16).
+- Give the model no tools, except evidence requests from a fixed read-only list from Phase 5.5 (ADR 0039); any other tool must be read-only and explicitly approved (`OPEN_DECISIONS.md` D-16).
 - Never expose credentials or internal configuration.
 - Validate all AI-generated structured output.
 
@@ -1141,6 +1141,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0036 | Seven domain states, five public API statuses (D-26) | Phase 1 |
 | 0037 | HTTPS through a customer-chosen reverse proxy | Phase 2.5 |
 | 0038 | Known browsers can sign in while an account is locked | Phase 2.5 |
+| 0039 | The AI may ask for more evidence from a fixed list | Before Phase 5.5 |
 
 Merged duplicates: AI_DESIGN "AI provider abstraction and SDK selection" is part of 0006; INTEGRATIONS_DESIGN "Provider abstraction design" is part of 0005; DATA_MODEL "PostgreSQL-backed job queue implementation" is part of 0004. The ADR tables in AI_DESIGN §19, INTEGRATIONS_DESIGN and DATA_MODEL use these numbers.
 

@@ -269,7 +269,7 @@ Handle common failures explicitly:
 | Provider timeout | Apply bounded retry policy |
 | Invalid request | Fail and record sanitized diagnostics |
 | Model unavailable | Retry only when appropriate |
-| Invalid structured output | Reject or perform a bounded repair attempt |
+| Invalid structured output | One repair attempt, then fail (D-43) |
 | Network failure | Apply bounded retry policy |
 | Context too large | Reduce context according to an explicit policy |
 
@@ -505,6 +505,8 @@ Recommended response:
     "level": "High",
     "explanation": "The observed failure rate may affect a significant portion of requests."
   },
+  "impact": [],
+  "timeline": [],
   "findings": [],
   "hypotheses": [],
   "correlations": [],
@@ -549,7 +551,7 @@ Example:
 }
 ```
 
-A finding must not introduce unsupported causal explanations.
+A finding must cite at least one piece of evidence and must not introduce unsupported causal explanations.
 
 ### 7.4 Hypothesis
 
@@ -559,6 +561,7 @@ Example:
 
 ```json
 {
+  "id": "hypothesis-1",
   "title": "Database connection pool exhaustion",
   "description": "The application may have exhausted available database connections.",
   "confidence": "Medium",
@@ -577,7 +580,8 @@ Example:
 A hypothesis must:
 
 - Explain its reasoning.
-- Reference supporting evidence where available.
+- Have an `id` that is unique in the result.
+- Cite at least one piece of supporting evidence. An idea without evidence belongs in missing information.
 - Include contradicting evidence where relevant.
 - Avoid presenting assumptions as facts.
 - Provide useful next steps.
@@ -632,6 +636,8 @@ Initial action types:
 - `Diagnostic`
 - `Mitigation`
 
+A `Mitigation` is a proposed fix for a person to judge and apply. OpsPilot never applies it (D-16).
+
 Recommendations must be non-destructive.
 
 The model must not claim to have performed the action.
@@ -667,6 +673,25 @@ The model must explain its confidence.
 Confidence is a qualitative assessment, not a statistically calibrated probability.
 
 Do not display invented numerical probabilities such as 93% unless a separately validated statistical model supports them.
+
+The other value sets are (D-41):
+
+- Severity: `Low`, `Medium`, `High`, `Critical`.
+- Importance and priority: `Low`, `Medium`, `High`.
+
+### 7.9 RCA Draft
+
+A completed analysis produces a draft of a root cause analysis document. The application builds it from the validated result, without another AI call. It contains:
+
+- Summary.
+- Impact.
+- Timeline.
+- Likely cause, with its confidence.
+- Evidence for and against it.
+- Proposed fix and next steps.
+- Open questions and missing information.
+
+Every entry of the impact and the timeline cites at least one piece of evidence. The cause is called likely, never confirmed. An engineer edits and approves the document (D-70).
 
 ---
 
@@ -749,9 +774,7 @@ If validation fails:
 - Retry only when the failure is potentially recoverable.
 - Avoid repeatedly sending the same invalid request.
 
-A single bounded repair attempt may be considered for malformed output.
-
-However, repeated repair attempts must not become an unbounded generation loop.
+A malformed answer gets one repair attempt. If that fails too, the analysis fails (D-43).
 
 ---
 
@@ -814,6 +837,8 @@ The MVP does not provide the model with:
 The model receives a bounded investigation context and returns a structured analysis.
 
 ### 9.4 Future Tool-Based Analysis
+
+From Phase 5.5 the model may ask for more evidence from a fixed read-only list. The application checks and runs each request (ADR 0039). MCP follows in Phase 11 at the earliest.
 
 If model tool calling is introduced later:
 
@@ -1392,9 +1417,9 @@ Avoid recording speculative decisions that do not yet affect implementation.
 
 ## 20. Open Questions
 
-1. Which AI provider should be used for the initial implementation?
+1. Which hosted service or local model should be used first? The adapter is for the OpenAI-compatible API (D-19, D-45).
 2. Should the initial provider require native structured output support?
-3. Should prompt templates be stored as embedded files or managed through a dedicated prompt directory?
+3. ~~Where are prompts stored?~~ As versioned files in the repository (D-43).
 4. What is the appropriate default AI context budget?
 5. Should follow-up analysis be supported in the first public demo?
 6. Should model selection be configurable per deployment or per workspace?
