@@ -1,6 +1,6 @@
 using OpsPilot.Domain;
 
-namespace OpsPilot.Application.Investigations;
+namespace OpsPilot.Application;
 
 public static class ConcurrencyErrors
 {
