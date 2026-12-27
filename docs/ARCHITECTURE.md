@@ -303,7 +303,8 @@ OpsPilot/
 │   ├── OpsPilot.Integrations.Loki/
 │   │
 │   └── OpsPilot.AI.Abstractions/
-│       └── OpsPilot.AI.Provider/
+│       ├── OpsPilot.AI.OpenAICompatible/
+│       └── OpsPilot.AI.Anthropic/
 │
 ├── frontend/
 │   └── opspilot-web/
@@ -358,7 +359,8 @@ OpsPilot/
 | Integrations.Prometheus | Prometheus adapter |
 | Integrations.Loki | Loki adapter |
 | AI.Abstractions | AI analysis contracts |
-| AI.Provider | Initial AI provider implementation |
+| AI.OpenAICompatible | OpenAI, Gemini and local models through the OpenAI-compatible API |
+| AI.Anthropic | Claude models through Anthropic's own API |
 
 Do not create a separate project for every domain feature.
 
@@ -1121,7 +1123,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0016 | AI result validation and versioning | First phase that implements it |
 | 0017 | Prompt versioning strategy | First phase that implements it |
 | 0018 | AI evaluation framework | First phase that implements it |
-| 0019 | OpenAI-compatible AI provider with configurable base URL; local models (D-19) | First phase that implements it |
+| 0019 | Customer-chosen AI provider: OpenAI-compatible and Anthropic adapters; local models (D-19, D-45) | First phase that implements it |
 | 0020 | Prometheus query strategy | Part of 0005 |
 | 0021 | Loki query strategy | Part of 0005 |
 | 0022 | Integration authentication methods | Part of 0030 |

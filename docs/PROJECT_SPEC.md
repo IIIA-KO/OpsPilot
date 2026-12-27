@@ -299,7 +299,7 @@ All demonstration data must be synthetic.
 | FR-023 | Associate conclusions with evidence | Must |
 | FR-024 | Distinguish facts from hypotheses | Must |
 | FR-025 | Report insufficient evidence | Must |
-| FR-026 | Support configurable AI providers | Should |
+| FR-026 | Let the operator choose the AI provider and use their own key (D-45) | Must |
 | FR-027 | Support local AI models (OpenAI-compatible endpoint with a configurable base URL; D-19) | Must |
 | FR-028 | Evaluate AI output quality automatically | Must |
 | FR-035 | Produce a root cause analysis draft that an engineer edits and approves | Must |

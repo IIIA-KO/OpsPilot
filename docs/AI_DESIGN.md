@@ -239,8 +239,8 @@ Example:
 
 ```json
 {
-  "AI": {
-    "Provider": "OpenAI",
+  "AiProvider": {
+    "Provider": "OpenAICompatible",
     "BaseUrl": "https://api.openai.com/v1",
     "Model": "configured-model",
     "TimeoutSeconds": 90,
@@ -251,6 +251,8 @@ Example:
 ```
 
 This example is illustrative.
+
+`CONFIGURATION.md` §9 owns the keys. The operator chooses the provider for the whole installation and brings their own key or a local model (D-45).
 
 Actual provider configuration and supported parameters depend on the selected model.
 
@@ -1219,7 +1221,7 @@ The following capabilities may be considered after the MVP.
 
 ### 16.1 Multi-Provider Analysis
 
-Allow different AI providers to be configured per deployment or workspace.
+Allow a different AI provider per workspace, with encrypted keys and a settings page. Phase 5 supports one provider per installation (D-45).
 
 ### 16.2 Local Models
 
@@ -1378,12 +1380,12 @@ Avoid recording speculative decisions that do not yet affect implementation.
 
 ## 20. Open Questions
 
-1. Which hosted service or local model should be used first? The adapter is for the OpenAI-compatible API (D-19, D-45).
+1. ~~Which AI provider should be used?~~ The customer chooses (D-45).
 2. Should the initial provider require native structured output support?
 3. ~~Where are prompts stored?~~ As versioned files in the repository (D-43).
 4. What is the appropriate default AI context budget?
 5. Should follow-up analysis be supported in the first public demo?
-6. Should model selection be configurable per deployment or per workspace?
+6. ~~Should model selection be configurable per deployment or per workspace?~~ Per deployment first (D-45).
 7. ~~Should the application support local models in the first self-hosted release?~~ Yes, through a configurable `BaseUrl` (D-19).
 8. Which synthetic incident scenarios should form the initial evaluation dataset?
 

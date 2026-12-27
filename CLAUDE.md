@@ -19,7 +19,7 @@ AI-assisted incident investigation for engineering teams. An engineer opens an i
 src/OpsPilot.{Domain,Application,Infrastructure,Api,Worker}
 src/Shared/                                                (compiled into Api and Worker)
 src/OpsPilot.Integrations.{Abstractions,Prometheus,Loki}
-src/OpsPilot.AI.{Abstractions,Provider}                    (planned, Phase 5)
+src/OpsPilot.AI.{Abstractions,OpenAICompatible,Anthropic}  (planned, Phase 5)
 frontend/opspilot-web/
 tests/OpsPilot.*.Tests/
 docker-compose.yml, docker-compose.dev.yml

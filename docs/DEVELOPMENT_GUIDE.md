@@ -166,7 +166,8 @@ OpsPilot/
 │   ├── OpsPilot.Integrations.Prometheus/
 │   ├── OpsPilot.Integrations.Loki/
 │   ├── OpsPilot.AI.Abstractions/
-│   └── OpsPilot.AI.Provider/
+│   ├── OpsPilot.AI.OpenAICompatible/
+│   └── OpsPilot.AI.Anthropic/
 │
 ├── frontend/
 │   └── opspilot-web/

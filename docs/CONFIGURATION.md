@@ -390,7 +390,7 @@ Proposed structure:
 ```json
 {
   "AiProvider": {
-    "Provider": "OpenAI",
+    "Provider": "OpenAICompatible",
     "Model": "CONFIGURED_MODEL",
     "ApiKey": "",
     "BaseUrl": "",
@@ -410,18 +410,23 @@ The model identifier is deployment-specific and should be selected from models s
 | Provider | String | Yes | Provider implementation identifier |
 | Model | String | Yes | Selected model |
 | ApiKey | Secret string | Provider-dependent | API credential |
-| BaseUrl | URI | No | Optional provider endpoint |
+| BaseUrl | URI | Provider-dependent | Provider endpoint |
 | TimeoutSeconds | Integer | Yes | Maximum request duration |
 | MaxRetries | Integer | Yes | Maximum retry attempts |
 | MaxOutputTokens | Integer | Yes | Output token budget |
 
 ### 9.3 Provider Selection
 
-The provider abstraction should support different implementations without changing application workflows.
+The operator chooses one provider for the installation (D-45):
 
-The initial hosted demo may use one external provider.
+| `Provider` | Used for | `BaseUrl` | `ApiKey` |
+|---|---|---|---|
+| `OpenAICompatible` | OpenAI, Google Gemini, Ollama, vLLM and similar | Required | Required by hosted services; local servers may not need one |
+| `Anthropic` | Claude models | Optional | Required |
 
-Self-hosted deployments should be able to configure a supported provider independently.
+The key is a secret (a Docker secret when self-hosted) and never reaches the database, the API or the browser.
+
+OpsPilot never falls back to another provider: evidence goes only to the one that is configured. Models differ in how reliably they keep to the answer format, so the documentation lists the ones that were tested.
 
 Unsupported provider identifiers must cause a clear configuration error.
 
@@ -1306,7 +1311,7 @@ It is not intended to contain production secrets.
     }
   },
   "AiProvider": {
-    "Provider": "OpenAI",
+    "Provider": "OpenAICompatible",
     "Model": "CONFIGURED_MODEL",
     "TimeoutSeconds": 90,
     "MaxRetries": 2,

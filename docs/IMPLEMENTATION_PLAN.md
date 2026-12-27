@@ -635,7 +635,10 @@ The AI must assist with reasoning, not act as an unrestricted operator.
 - [ ] Define AI response model.
 - [ ] Define provider error categories.
 - [ ] Define provider configuration.
-- [ ] Implement the first AI provider against the OpenAI-compatible API with a configurable `BaseUrl` (D-19).
+- [ ] Implement an adapter for the OpenAI-compatible API with a configurable `BaseUrl` (D-19).
+- [ ] Implement an adapter for the Anthropic API (D-45).
+- [ ] Select the adapter from the server settings; an unknown provider or a missing key stops the Worker at startup.
+- [ ] Run the evaluation scenarios against each provider that has a key, and document the tested models.
 - [ ] Require per-workspace opt-in before any evidence is sent to the AI endpoint, and record exactly what was sent (D-19).
 - [ ] Run one end-to-end test against a local model server through `BaseUrl` (D-19).
 
