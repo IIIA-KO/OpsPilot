@@ -7,6 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="..\OpsPilot.Application\OpsPilot.Application.csproj" />
     <ProjectReference Include="..\OpsPilot.Infrastructure\OpsPilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\OpsPilot.Integrations.Loki\OpsPilot.Integrations.Loki.csproj" />
+    <ProjectReference Include="..\OpsPilot.Integrations.Prometheus\OpsPilot.Integrations.Prometheus.csproj" />
   </ItemGroup>
 
   <ItemGroup>

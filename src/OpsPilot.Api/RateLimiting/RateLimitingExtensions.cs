@@ -11,6 +11,8 @@ internal static class RateLimitingExtensions
 {
     public const string InvestigationCreationPolicy = "investigation-creation";
     public const string InvestigationCancellationPolicy = "investigation-cancellation";
+    public const string IntegrationManagementPolicy = "integration-management";
+    public const string IntegrationTestPolicy = "integration-test";
     public const string AnonymousAuthenticationPolicy = "authentication";
     public const string PasswordChangePolicy = "password-change";
 
@@ -30,6 +32,14 @@ internal static class RateLimitingExtensions
                 .Validate(
                     options => IsValid(options.InvestigationCancellation),
                     $"{RateLimitingOptions.SectionName}:InvestigationCancellation needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.IntegrationManagement),
+                    $"{RateLimitingOptions.SectionName}:IntegrationManagement needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.IntegrationTest),
+                    $"{RateLimitingOptions.SectionName}:IntegrationTest needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
                 .Validate(
                     options => IsValid(options.Authentication),
@@ -55,6 +65,10 @@ internal static class RateLimitingExtensions
                     FixedWindow(context, UserPartition(context), options => options.InvestigationCreation));
                 rateLimiter.AddPolicy(InvestigationCancellationPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.InvestigationCancellation));
+                rateLimiter.AddPolicy(IntegrationManagementPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.IntegrationManagement));
+                rateLimiter.AddPolicy(IntegrationTestPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.IntegrationTest));
                 rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>
                     FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Authentication));
                 rateLimiter.AddPolicy(PasswordChangePolicy, context =>

@@ -17,6 +17,10 @@ public sealed class StartupValidationTests
     [InlineData("--RateLimiting:InvestigationCreation:PermitLimit=0", "RateLimiting:InvestigationCreation")]
     [InlineData("--RateLimiting:InvestigationCancellation:PermitLimit=0", "RateLimiting:InvestigationCancellation")]
     [InlineData("--BackgroundJobs:MaximumAttempts=0", "BackgroundJobs")]
+    [InlineData("--Integrations:MaximumResponseBytes=0", "Integrations")]
+    [InlineData("--Integrations:DefaultTimeoutSeconds=500", "Integrations")]
+    [InlineData("--RateLimiting:IntegrationTest:PermitLimit=0", "RateLimiting:IntegrationTest")]
+    [InlineData("--RateLimiting:IntegrationManagement:PermitLimit=0", "RateLimiting:IntegrationManagement")]
     public async Task Startup_ShouldFail_WhenLimitsAreInvalid(string setting, string section)
     {
         OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
@@ -53,6 +57,10 @@ public sealed class StartupValidationTests
     [InlineData("--ForwardedHeaders_Enabled=true", "ForwardedHeaders_Enabled")]
     [InlineData("--RateLimiting:Authentication:PermitLimit=0", "RateLimiting:Authentication")]
     [InlineData("--DataProtection:KeysPath=", "DataProtection:KeysPath")]
+    [InlineData("--Security:CredentialEncryption:Key=too-short", "Security:CredentialEncryption")]
+    [InlineData("--Security:CredentialEncryption:KeyVersion=", "Security:CredentialEncryption")]
+    [InlineData("--Security:IntegrationEndpoints:AllowedNetworks:0=10.0.0.0", "Security:IntegrationEndpoints")]
+    [InlineData("--Security:IntegrationEndpoints:AllowedHosts:0=http://prometheus", "Security:IntegrationEndpoints")]
     [InlineData("--DataProtection:KeysPath=/nonexistent/opspilot-keys", "DataProtection:KeysPath")]
     public async Task Startup_ShouldFail_WhenSecuritySettingIsInvalid(string setting, string name)
     {

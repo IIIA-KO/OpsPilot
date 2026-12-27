@@ -33,10 +33,11 @@ public sealed class WorkspaceAccess
     private static bool Grants(WorkspaceRole role, WorkspacePermission permission) =>
         permission switch
         {
-            WorkspacePermission.ViewInvestigations => true,
+            WorkspacePermission.ViewInvestigations or WorkspacePermission.ViewIntegrations => true,
             WorkspacePermission.CreateInvestigations or WorkspacePermission.CancelInvestigations =>
                 role is WorkspaceRole.Owner or WorkspaceRole.Admin or WorkspaceRole.Member,
-            WorkspacePermission.CancelAnyInvestigation => role is WorkspaceRole.Owner or WorkspaceRole.Admin,
+            WorkspacePermission.CancelAnyInvestigation or WorkspacePermission.ManageIntegrations =>
+                role is WorkspaceRole.Owner or WorkspaceRole.Admin,
             _ => false,
         };
 }

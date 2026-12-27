@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -8,8 +7,6 @@ using OpsPilot.Api.Authentication;
 using OpsPilot.Api.Tests.Infrastructure;
 using OpsPilot.Testing;
 using Serilog;
-using Serilog.Core;
-using Serilog.Events;
 
 namespace OpsPilot.Api.Tests.Accounts;
 
@@ -163,36 +160,4 @@ public sealed class CredentialLoggingTests : IClassFixture<InvestigationApiFacto
                 preserveStaticLogger: true
             ));
         });
-
-    // No redaction, so that the assertions test what the code logs and not what a filter removes.
-    private sealed class CollectingSink : ILogEventSink
-    {
-        private readonly StringBuilder _text = new();
-        private readonly Lock _gate = new();
-
-        public string Text
-        {
-            get
-            {
-                lock (this._gate)
-                {
-                    return this._text.ToString();
-                }
-            }
-        }
-
-        public void Emit(LogEvent logEvent)
-        {
-            lock (this._gate)
-            {
-                this._text.AppendLine(logEvent.RenderMessage(System.Globalization.CultureInfo.InvariantCulture));
-                foreach ((string name, LogEventPropertyValue value) in logEvent.Properties)
-                {
-                    this._text.Append(name).Append('=').AppendLine(value.ToString());
-                }
-
-                this._text.AppendLine(logEvent.Exception?.ToString());
-            }
-        }
-    }
 }

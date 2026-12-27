@@ -12,7 +12,8 @@ builder
     .ConfigureReverseProxy()
     .ConfigureAuthentication()
     .ConfigureRateLimiting()
-    .ConfigureInvestigations();
+    .ConfigureInvestigations()
+    .ConfigureIntegrations();
 
 WebApplication app = builder.Build();
 

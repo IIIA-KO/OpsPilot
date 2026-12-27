@@ -3,6 +3,7 @@ using ArchUnitNET.xUnitV3;
 using OpsPilot.Application;
 using OpsPilot.Domain;
 using OpsPilot.Infrastructure;
+using OpsPilot.Integrations.Abstractions;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using Assembly = System.Reflection.Assembly;
 
@@ -15,12 +16,24 @@ public sealed class DependencyRuleTests
     private static readonly Assembly Infrastructure = InfrastructureAssembly.Value;
     private static readonly Assembly Api = Assembly.Load("OpsPilot.Api");
     private static readonly Assembly Worker = LoadWorker();
+    private static readonly Assembly Contracts = typeof(IMetricsProvider).Assembly;
+    private static readonly Assembly Prometheus = Assembly.Load("OpsPilot.Integrations.Prometheus");
+    private static readonly Assembly Loki = Assembly.Load("OpsPilot.Integrations.Loki");
 
     private static readonly string[] DatabaseAndIdentityPackages =
         ["Npgsql", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore.Identity"];
 
     private static readonly ArchUnitNET.Domain.Architecture Architecture =
-        new ArchLoader().LoadAssemblies(Domain, Application, Infrastructure, Api, Worker).Build();
+        new ArchLoader().LoadAssemblies(
+            Domain,
+            Application,
+            Infrastructure,
+            Api,
+            Worker,
+            Contracts,
+            Prometheus,
+            Loki
+        ).Build();
 
     [Fact]
     public void DomainLayer_ShouldNotDependOnOtherLayers()
@@ -29,9 +42,9 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
-    public void ApplicationLayer_ShouldOnlyDependOnDomainLayer()
+    public void ApplicationLayer_ShouldNotDependOnOuterLayers()
     {
-        AssertNoDependency(Application, Infrastructure, Api, Worker);
+        AssertNoDependency(Application, Infrastructure, Api, Worker, Prometheus, Loki);
     }
 
     [Fact]
@@ -46,6 +59,18 @@ public sealed class DependencyRuleTests
         // Both compile src/Shared, and ArchUnitNET takes same-named types for one type, so this checks references.
         Assert.DoesNotContain(Api.GetReferencedAssemblies(), reference => reference.Name == Worker.GetName().Name);
         Assert.DoesNotContain(Worker.GetReferencedAssemblies(), reference => reference.Name == Api.GetName().Name);
+    }
+
+    [Fact]
+    public void Api_ShouldNotQueryProviders()
+    {
+        Types().That().ResideInAssembly(Api)
+            .Should().NotDependOnAny(typeof(IMetricsProvider), typeof(ILogsProvider), typeof(IIntegrationHttpClient))
+            .Check(Architecture);
+        Types().That().ResideInAssembly(Api).And().DoNotResideInNamespace("OpsPilot.Api.Extensions")
+            .Should().NotDependOnAny(
+                Types().That().ResideInAssembly(Prometheus).Or().ResideInAssembly(Loki).Or().Are(typeof(IIntegrationProvider)))
+            .Check(Architecture);
     }
 
     [Fact]
@@ -89,17 +114,44 @@ public sealed class DependencyRuleTests
     }
 
     [Theory]
+    [InlineData("Accounts", "Integrations")]
     [InlineData("Accounts", "Investigations")]
     [InlineData("Accounts", "Workspaces")]
+    [InlineData("Integrations", "Accounts")]
+    [InlineData("Integrations", "Investigations")]
+    [InlineData("Integrations", "Workspaces")]
     [InlineData("Investigations", "Accounts")]
+    [InlineData("Investigations", "Integrations")]
     [InlineData("Investigations", "Workspaces")]
     [InlineData("Workspaces", "Accounts")]
+    [InlineData("Workspaces", "Integrations")]
     [InlineData("Workspaces", "Investigations")]
     public void DomainFeatures_ShouldNotDependOnEachOther(string feature, string other)
     {
         Types().That().ResideInNamespace($"OpsPilot.Domain.{feature}")
             .Should().NotDependOnAny(Types().That().ResideInNamespace($"OpsPilot.Domain.{other}"))
             .Check(Architecture);
+    }
+
+    [Fact]
+    public void IntegrationUseCases_ShouldNotDependOnEachOther()
+    {
+        const string Root = "OpsPilot.Application.Integrations";
+        string[] useCases =
+        [
+            .. Application.GetTypes()
+                .Select(type => type.Namespace)
+                .OfType<string>()
+                .Where(name => name.StartsWith($"{Root}.", StringComparison.Ordinal))
+                .Distinct(),
+        ];
+
+        Assert.NotEmpty(useCases);
+        Assert.All(useCases, useCase => Types().That().ResideInNamespace(useCase)
+            .Should().NotDependOnAny(
+                Types().That().ResideInNamespaceMatching(@"^OpsPilot\.Application\.Integrations\.\w+$")
+                    .And().DoNotResideInNamespace(useCase))
+            .Check(Architecture));
     }
 
     private static void AssertNoDependency(Assembly source, params Assembly[] forbidden)

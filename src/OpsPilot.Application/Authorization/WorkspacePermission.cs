@@ -6,4 +6,6 @@ public enum WorkspacePermission
     CreateInvestigations = 1,
     CancelInvestigations = 2,
     CancelAnyInvestigation = 3,
+    ViewIntegrations = 4,
+    ManageIntegrations = 5,
 }
