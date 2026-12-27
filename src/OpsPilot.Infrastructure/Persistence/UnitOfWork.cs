@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Infrastructure.Persistence.Configurations;
 
 namespace OpsPilot.Infrastructure.Persistence;
 
@@ -29,5 +30,7 @@ internal sealed class UnitOfWork : IUnitOfWork
 
     private static bool IsConflict(DbUpdateException exception) =>
         exception is DbUpdateConcurrencyException
-        || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+        || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+            // Deleting an integration and starting an investigation with it at the same time. Any other missing row is a bug.
+            or PostgresException { ConstraintName: InvestigationIntegrationConfiguration.IntegrationForeignKey };
 }

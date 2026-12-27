@@ -4,6 +4,9 @@ public sealed class Investigation
 {
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
+    public const int MaximumIntegrations = 10;
+
+    private readonly List<InvestigationIntegration> _integrations = [];
 
     private Investigation()
     {
@@ -15,6 +18,7 @@ public sealed class Investigation
         string title,
         string? description,
         TimeRange timeRange,
+        IEnumerable<Guid> integrationIds,
         DateTimeOffset now
     )
     {
@@ -27,6 +31,7 @@ public sealed class Investigation
         this.Status = InvestigationStatus.Queued;
         this.CreatedAt = now;
         this.UpdatedAt = now;
+        this._integrations.AddRange(integrationIds.Select(x => new InvestigationIntegration(workspaceId, this.Id, x)));
     }
 
     public Guid Id { get; }
@@ -55,6 +60,8 @@ public sealed class Investigation
 
     public InvestigationFailure? Failure { get; private set; }
 
+    public IReadOnlyList<InvestigationIntegration> Integrations => this._integrations;
+
     public static Result<Investigation> Create(
         Guid workspaceId,
         Guid createdByUserId,
@@ -62,6 +69,7 @@ public sealed class Investigation
         string? description,
         DateTimeOffset? from,
         DateTimeOffset? to,
+        IReadOnlyCollection<Guid>? integrationIds,
         TimeSpan maximumTimeRange,
         DateTimeOffset now
     )
@@ -97,12 +105,30 @@ public sealed class Investigation
             errors.Add(timeRangeError);
         }
 
+        Guid[] integrations = [.. (integrationIds ?? []).Distinct().Order()];
+        if (integrations.Length == 0)
+        {
+            errors.Add(InvestigationErrors.IntegrationsRequired);
+        }
+        else if (integrations.Length > MaximumIntegrations)
+        {
+            errors.Add(InvestigationErrors.TooManyIntegrations);
+        }
+
         if (errors.Count > 0 || timeRange is not TimeRange validTimeRange)
         {
             return new ValidationError([.. errors]);
         }
 
-        return new Investigation(workspaceId, createdByUserId, trimmedTitle, trimmedDescription, validTimeRange, now);
+        return new Investigation(
+            workspaceId,
+            createdByUserId,
+            trimmedTitle,
+            trimmedDescription,
+            validTimeRange,
+            integrations,
+            now
+        );
     }
 
     public Result StartEvidenceCollection(DateTimeOffset now)

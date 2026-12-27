@@ -2,6 +2,7 @@ using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CreateInvestigation;
 using OpsPilot.Application.Tests.Fakes;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Investigations;
 using OpsPilot.Domain.Workspaces;
 
@@ -19,7 +20,7 @@ public sealed class CreateInvestigationHandlerTests
 
         Result<InvestigationDetails> result = await harness
             .CreateHandler()
-            .HandleAsync(Command(workspaceId), CancellationToken.None);
+            .HandleAsync(Command(harness, workspaceId), CancellationToken.None);
 
         InvestigationDetails details = Assert.IsType<InvestigationDetails>(result.Value);
         Investigation saved = Assert.Single(harness.Repository.Saved);
@@ -38,7 +39,7 @@ public sealed class CreateInvestigationHandlerTests
 
         Result<InvestigationDetails> result = await harness
             .CreateHandler()
-            .HandleAsync(Command(workspaceId, from: Now.AddHours(-3)), CancellationToken.None);
+            .HandleAsync(Command(harness, workspaceId, from: Now.AddHours(-3)), CancellationToken.None);
 
         ValidationError error = Assert.IsType<ValidationError>(result.Value);
         Assert.Equal("Investigations.TimeRangeTooLong", Assert.Single(error.Errors).Code);
@@ -53,7 +54,7 @@ public sealed class CreateInvestigationHandlerTests
 
         Result<InvestigationDetails> result = await harness
             .CreateHandler()
-            .HandleAsync(Command(workspaceId), CancellationToken.None);
+            .HandleAsync(Command(harness, workspaceId), CancellationToken.None);
 
         Assert.Equal(WorkspaceErrors.AccessDenied, Assert.IsType<Error>(result.Value));
         Assert.Empty(harness.Repository.Saved);
@@ -66,7 +67,7 @@ public sealed class CreateInvestigationHandlerTests
 
         Result<InvestigationDetails> result = await harness
             .CreateHandler()
-            .HandleAsync(Command(Guid.NewGuid(), title: ""), CancellationToken.None);
+            .HandleAsync(Command(harness, Guid.NewGuid(), title: ""), CancellationToken.None);
 
         Assert.Equal(WorkspaceErrors.NotFound, Assert.IsType<Error>(result.Value));
     }
@@ -77,7 +78,7 @@ public sealed class CreateInvestigationHandlerTests
         var harness = new ApplicationHarness();
         Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Member);
 
-        await harness.CreateHandler().HandleAsync(Command(workspaceId), CancellationToken.None);
+        await harness.CreateHandler().HandleAsync(Command(harness, workspaceId), CancellationToken.None);
 
         (Investigation investigation, Guid initiator) = Assert.Single(harness.Scheduler.Scheduled);
         Assert.Equal(Assert.Single(harness.Repository.Saved), investigation);
@@ -97,7 +98,7 @@ public sealed class CreateInvestigationHandlerTests
 
         Result<InvestigationDetails> result = await harness
             .CreateHandler()
-            .HandleAsync(Command(workspaceId) with { IdempotencyKey = key }, CancellationToken.None);
+            .HandleAsync(Command(harness, workspaceId) with { IdempotencyKey = key }, CancellationToken.None);
 
         Assert.Equal(IdempotencyErrors.InvalidKey, Assert.IsType<Error>(result.Value));
         Assert.Empty(harness.Repository.Saved);
@@ -111,10 +112,10 @@ public sealed class CreateInvestigationHandlerTests
 
         Result<InvestigationDetails> accepted = await harness
             .CreateHandler()
-            .HandleAsync(Command(workspaceId) with { IdempotencyKey = new string('k', 255) }, CancellationToken.None);
+            .HandleAsync(Command(harness, workspaceId) with { IdempotencyKey = new string('k', 255) }, CancellationToken.None);
         Result<InvestigationDetails> rejected = await harness
             .CreateHandler()
-            .HandleAsync(Command(workspaceId) with { IdempotencyKey = new string('k', 256) }, CancellationToken.None);
+            .HandleAsync(Command(harness, workspaceId) with { IdempotencyKey = new string('k', 256) }, CancellationToken.None);
 
         Assert.IsType<InvestigationDetails>(accepted.Value);
         Assert.Equal(IdempotencyErrors.InvalidKey, Assert.IsType<Error>(rejected.Value));
@@ -125,7 +126,7 @@ public sealed class CreateInvestigationHandlerTests
     {
         var harness = new ApplicationHarness();
         Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Member);
-        CreateInvestigationCommand command = Command(workspaceId) with { IdempotencyKey = "key-1" };
+        CreateInvestigationCommand command = Command(harness, workspaceId) with { IdempotencyKey = "key-1" };
 
         Result<InvestigationDetails> first = await harness.CreateHandler().HandleAsync(command, CancellationToken.None);
         Result<InvestigationDetails> second = await harness
@@ -140,6 +141,104 @@ public sealed class CreateInvestigationHandlerTests
         Assert.Equal(Now.AddHours(24), Assert.Single(harness.Idempotency.Entries).Value.ExpiresAt);
     }
 
-    private static CreateInvestigationCommand Command(Guid workspaceId, string title = "High API latency", DateTimeOffset? from = null) =>
-        new(workspaceId, title, null, from ?? Now.AddHours(-1), Now);
+    [Fact]
+    public async Task Handle_ShouldKeepDistinctIntegrations()
+    {
+        var harness = new ApplicationHarness();
+        Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Member);
+        Guid first = harness.AddIntegration(workspaceId, "One").Id;
+        Guid second = harness.AddIntegration(workspaceId, "Two").Id;
+
+        Result<InvestigationDetails> result = await harness.CreateHandler().HandleAsync(
+            Command(harness, workspaceId) with { IntegrationIds = [second, first, second] },
+            CancellationToken.None
+        );
+
+        Assert.Equal(new[] { first, second }.Order(), Assert.IsType<InvestigationDetails>(result.Value).IntegrationIds);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnSameError_WhenIntegrationIsUnknownOrOfAnotherWorkspace()
+    {
+        var harness = new ApplicationHarness();
+        Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Member);
+        Guid foreign = harness.AddIntegration(Guid.NewGuid()).Id;
+
+        foreach (Guid id in new[] { foreign, Guid.NewGuid() })
+        {
+            Result<InvestigationDetails> result = await harness.CreateHandler().HandleAsync(
+                Command(harness, workspaceId) with { IntegrationIds = [id] },
+                CancellationToken.None
+            );
+
+            Assert.Equal(InvestigationErrors.UnknownIntegration, Assert.IsType<Error>(result.Value));
+        }
+
+        Assert.Empty(harness.Repository.Saved);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnError_WhenIntegrationIsDisabled()
+    {
+        var harness = new ApplicationHarness();
+        Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Member);
+        Integration integration = harness.AddIntegration(workspaceId);
+        integration.Disable(Now);
+
+        Result<InvestigationDetails> result = await harness.CreateHandler().HandleAsync(
+            Command(harness, workspaceId) with { IntegrationIds = [integration.Id] },
+            CancellationToken.None
+        );
+
+        Assert.Equal(InvestigationErrors.IntegrationDisabled, Assert.IsType<Error>(result.Value));
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnOriginal_WhenIntegrationWasDisabledAfterTheFirstRequest()
+    {
+        var harness = new ApplicationHarness();
+        Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Member);
+        Integration integration = harness.AddIntegration(workspaceId);
+        CreateInvestigationCommand command =
+            Command(harness, workspaceId) with { IntegrationIds = [integration.Id], IdempotencyKey = "key-1" };
+
+        await harness.CreateHandler().HandleAsync(command, CancellationToken.None);
+        integration.Disable(Now);
+        Result<InvestigationDetails> repeated = await harness.CreateHandler().HandleAsync(command, CancellationToken.None);
+
+        Assert.Equal(Assert.Single(harness.Repository.Saved).Id, Assert.IsType<InvestigationDetails>(repeated.Value).Id);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenKeyIsRepeatedWithOtherIntegrations()
+    {
+        var harness = new ApplicationHarness();
+        Guid workspaceId = harness.JoinWorkspace(WorkspaceRole.Member);
+        Guid first = harness.AddIntegration(workspaceId, "One").Id;
+        Guid second = harness.AddIntegration(workspaceId, "Two").Id;
+        CreateInvestigationCommand command =
+            Command(harness, workspaceId) with { IntegrationIds = [first], IdempotencyKey = "key-1" };
+
+        await harness.CreateHandler().HandleAsync(command, CancellationToken.None);
+        Result<InvestigationDetails> repeated = await harness
+            .CreateHandler()
+            .HandleAsync(command with { IntegrationIds = [second] }, CancellationToken.None);
+
+        Assert.Equal(ErrorType.Conflict, Assert.IsType<Error>(repeated.Value).Type);
+    }
+
+    private static CreateInvestigationCommand Command(
+        ApplicationHarness harness,
+        Guid workspaceId,
+        string title = "High API latency",
+        DateTimeOffset? from = null
+    ) =>
+        new(
+            workspaceId,
+            title,
+            null,
+            from ?? Now.AddHours(-1),
+            Now,
+            [(harness.Integrations.Saved.Find(x => x.WorkspaceId == workspaceId) ?? harness.AddIntegration(workspaceId)).Id]
+        );
 }

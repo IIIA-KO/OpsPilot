@@ -1,6 +1,7 @@
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Domain.Investigations;
+using OpsPilot.Testing;
 
 namespace OpsPilot.Infrastructure.Tests;
 
@@ -17,7 +18,10 @@ public sealed class InvestigationRepositoryTests : DatabaseTest
 
         Investigation loaded = await this.Host.InvestigationAsync(created.Id);
 
-        Assert.Equal(created, InvestigationDetails.FromInvestigation(loaded));
+        var details = InvestigationDetails.FromInvestigation(loaded);
+        Assert.Equal([TestIntegrations.IdFor(TestHost.WorkspaceOne)], details.IntegrationIds);
+        Assert.Equal(created.IntegrationIds, details.IntegrationIds);
+        Assert.Equal(created, details with { IntegrationIds = created.IntegrationIds });
         Assert.Equal(new DateTimeOffset(2026, 12, 20, 13, 0, 0, TimeSpan.Zero), loaded.TimeRange.From);
         Assert.Equal(TimeSpan.Zero, loaded.TimeRange.From.Offset);
         Assert.Equal(loaded.CreatedAt, loaded.UpdatedAt);

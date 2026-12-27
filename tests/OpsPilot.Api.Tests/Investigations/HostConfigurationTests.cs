@@ -48,7 +48,7 @@ public sealed class HostConfigurationTests : IClassFixture<ApiFactory>
     [InlineData("/api/v1/auth/login", "email", "password")]
     [InlineData("/api/v1/auth/register", "displayName", "email", "password")]
     [InlineData("/api/v1/auth/change-password", "currentPassword", "newPassword")]
-    [InlineData("/api/v1/workspaces/{workspaceId}/investigations", "description", "timeRange", "title")]
+    [InlineData("/api/v1/workspaces/{workspaceId}/investigations", "description", "integrationIds", "timeRange", "title")]
     public async Task OpenApiDocument_ShouldDescribeEachRequestBody(string path, params string[] expected)
     {
         using HttpClient client = this._factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development")).CreateClient();

@@ -241,7 +241,7 @@ public sealed class InvestigationTests
         string? description,
         DateTimeOffset? from,
         DateTimeOffset? to
-    ) => Investigation.Create(Guid.NewGuid(), Guid.NewGuid(), title, description, from, to, MaximumRange, Now);
+    ) => Investigation.Create(Guid.NewGuid(), Guid.NewGuid(), title, description, from, to, [Guid.NewGuid()], MaximumRange, Now);
 
     private static Investigation CreateValid(
         string? title = "High API latency",

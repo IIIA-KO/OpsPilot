@@ -61,6 +61,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
             [new SeedMembership(database.UserId, WorkspaceId, WorkspaceRole.Member)],
             cancellationToken
         );
+        await TestIntegrations.SeedAsync(database.ConnectionString, [WorkspaceId], cancellationToken);
 
         return database;
     }
@@ -75,6 +76,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
             null,
             now.AddHours(-1),
             now,
+            [TestIntegrations.IdFor(WorkspaceId)],
             idempotencyKey
         );
         Result<InvestigationDetails> result = await scope.ServiceProvider.GetRequiredService<CreateInvestigationHandler>()

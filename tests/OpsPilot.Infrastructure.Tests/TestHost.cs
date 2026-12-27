@@ -79,6 +79,11 @@ internal sealed class TestHost : IAsyncDisposable
             new SeedMembership(Alice, WorkspaceOne, WorkspaceRole.Member),
             new SeedMembership(Bob, WorkspaceTwo, WorkspaceRole.Member)
         );
+        await TestIntegrations.SeedAsync(
+            host.ConnectionString,
+            [WorkspaceOne, WorkspaceTwo],
+            TestContext.Current.CancellationToken
+        );
 
         return host;
     }
@@ -103,7 +108,8 @@ internal sealed class TestHost : IAsyncDisposable
         string? key = null,
         Guid? workspaceId = null,
         DateTimeOffset? from = null,
-        DateTimeOffset? to = null
+        DateTimeOffset? to = null,
+        Guid[]? integrationIds = null
     )
     {
         var command = new CreateInvestigationCommand(
@@ -112,6 +118,7 @@ internal sealed class TestHost : IAsyncDisposable
             null,
             from ?? Start.AddHours(-1),
             to ?? Start,
+            integrationIds ?? [TestIntegrations.IdFor(workspaceId ?? WorkspaceOne)],
             key
         );
 
@@ -165,6 +172,7 @@ internal sealed class TestHost : IAsyncDisposable
 
     public Task<Investigation> InvestigationAsync(Guid id) =>
         this.QueryAsync(context => context.Investigations.AsNoTracking()
+            .Include(x => x.Integrations)
             .SingleAsync(x => x.Id == id, TestContext.Current.CancellationToken));
 
     public Task<BackgroundJob[]> JobsAsync() =>

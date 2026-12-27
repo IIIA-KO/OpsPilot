@@ -32,6 +32,11 @@ public class InvestigationApiFactory : DatabaseApiFactory
             ],
             TestContext.Current.CancellationToken
         );
+        await TestIntegrations.SeedAsync(
+            this.ConnectionString,
+            [WorkspaceOne, WorkspaceTwo],
+            TestContext.Current.CancellationToken
+        );
     }
 
     // A user of its own, so that a test which changes the account cannot affect another test.

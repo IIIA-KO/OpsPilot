@@ -4,6 +4,7 @@ using OpsPilot.Application.Investigations.CancelInvestigation;
 using OpsPilot.Application.Investigations.CreateInvestigation;
 using OpsPilot.Application.Investigations.GetInvestigation;
 using OpsPilot.Application.Investigations.ListInvestigations;
+using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Workspaces;
 
 namespace OpsPilot.Application.Tests.Fakes;
@@ -17,6 +18,8 @@ internal sealed class ApplicationHarness
     public FakeMembershipReader Memberships { get; } = new();
 
     public FakeInvestigationRepository Repository { get; } = new();
+
+    public FakeIntegrationRepository Integrations { get; } = new();
 
     public FakeJobScheduler Scheduler { get; } = new();
 
@@ -35,6 +38,21 @@ internal sealed class ApplicationHarness
         return workspaceId;
     }
 
+    public Integration AddIntegration(Guid workspaceId, string name = "Prometheus")
+    {
+        Integration integration = Assert.IsType<Integration>(Integration.Create(
+            workspaceId,
+            name,
+            IntegrationProviderType.Prometheus,
+            Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create("https://prometheus.test.invalid").Value),
+            Assert.IsType<IntegrationSettings>(IntegrationSettings.Create(null, null, 30, 120).Value),
+            Now
+        ).Value);
+        this.Integrations.Add(integration);
+
+        return integration;
+    }
+
     public WorkspaceAuthorization Authorization() => new(this.CurrentUser, this.Memberships);
 
     public CreateInvestigationHandler CreateHandler() =>
@@ -42,6 +60,7 @@ internal sealed class ApplicationHarness
             this.Authorization(),
             this.CurrentUser,
             this.Repository,
+            this.Integrations,
             this.Scheduler,
             this.Idempotency,
             this.Audit,

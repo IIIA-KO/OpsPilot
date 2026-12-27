@@ -91,6 +91,7 @@ public sealed class CancelInvestigationHandlerTests
             null,
             ApplicationHarness.Now.AddHours(-1),
             ApplicationHarness.Now,
+            [Guid.NewGuid()],
             TimeSpan.FromHours(24),
             ApplicationHarness.Now
         ).Value);

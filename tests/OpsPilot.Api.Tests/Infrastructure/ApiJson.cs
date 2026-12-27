@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpsPilot.Testing;
 
 namespace OpsPilot.Api.Tests.Infrastructure;
 
@@ -9,13 +10,21 @@ internal static class ApiJson
     public static object CreateRequest(
         string title = "High API latency",
         DateTimeOffset? from = null,
-        DateTimeOffset? to = null
-    ) => new { title, description = "Investigate increased response times.", timeRange = new { from = from ?? To.AddHours(-1), to = to ?? To } };
+        DateTimeOffset? to = null,
+        Guid? workspaceId = null
+    ) =>
+        new
+        {
+            title,
+            description = "Investigate increased response times.",
+            timeRange = new { from = from ?? To.AddHours(-1), to = to ?? To },
+            integrationIds = new[] { TestIntegrations.IdFor(workspaceId ?? InvestigationApiFactory.WorkspaceOne) },
+        };
 
     public static Task<HttpResponseMessage> CreateAsync(HttpClient client, Guid workspaceId, object? request = null) =>
         client.PostAsJsonAsync(
             $"/api/v1/workspaces/{workspaceId}/investigations",
-            request ?? CreateRequest(),
+            request ?? CreateRequest(workspaceId: workspaceId),
             TestContext.Current.CancellationToken
         );
 

@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224133728_KnownDevices";
+    public override string LastMigrationId => "20261225110028_AddIntegrations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,108 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("OpsPilot.Domain.Integrations.Integration", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("BaseUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("base_url");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTimeOffset?>("LastValidatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_validated_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("name");
+
+                b.Property<string>("ProviderType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("provider_type");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workspace_id");
+
+                b.Property<byte[]>("_encryptedCredentials")
+                    .HasColumnType("bytea")
+                    .HasColumnName("encrypted_credentials");
+
+                b.Property<string>("_encryptionKeyVersion")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("encryption_key_version");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "OpsPilot.Domain.Integrations.Integration.Settings#IntegrationSettings", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("ServiceLabel")
+                            .IsRequired()
+                            .HasJsonPropertyName("serviceLabel");
+
+                        b1.Property<int>("TimeoutSeconds")
+                            .HasJsonPropertyName("timeoutSeconds");
+
+                        b1
+                            .ToJson("configuration")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_integrations");
+
+                b.HasAlternateKey("WorkspaceId", "Id")
+                    .HasName("ak_integrations_workspace_id_id");
+
+                b.HasIndex("WorkspaceId", "Name")
+                    .IsUnique()
+                    .HasDatabaseName("ix_integrations_workspace_id_name")
+                    .HasFilter("deleted_at IS NULL");
+
+                b.ToTable("integrations", t =>
+                    {
+                        t.HasCheckConstraint("ck_integration_credentials", "(encrypted_credentials IS NULL) = (encryption_key_version IS NULL)");
+
+                        t.HasCheckConstraint("ck_integration_provider", "provider_type IN ('Prometheus', 'Loki')");
+
+                        t.HasCheckConstraint("ck_integration_status", "status IN ('Pending', 'Active', 'Disabled', 'Error')");
+                    });
+            });
 
         modelBuilder.Entity("OpsPilot.Domain.Investigations.Investigation", b =>
             {
@@ -136,6 +238,32 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_investigation_time_range", "incident_ended_at > incident_started_at");
                     });
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Investigations.InvestigationIntegration", b =>
+            {
+                b.Property<Guid>("InvestigationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("investigation_id");
+
+                b.Property<Guid>("IntegrationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("integration_id");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workspace_id");
+
+                b.HasKey("InvestigationId", "IntegrationId")
+                    .HasName("pk_investigation_integrations");
+
+                b.HasIndex("WorkspaceId", "IntegrationId")
+                    .HasDatabaseName("ix_investigation_integrations_workspace_id_integration_id");
+
+                b.HasIndex("WorkspaceId", "InvestigationId")
+                    .HasDatabaseName("ix_investigation_integrations_workspace_id_investigation_id");
+
+                b.ToTable("investigation_integrations");
             });
 
         modelBuilder.Entity("OpsPilot.Infrastructure.Jobs.BackgroundJob", b =>
@@ -687,6 +815,16 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("workspaces");
             });
 
+        modelBuilder.Entity("OpsPilot.Domain.Integrations.Integration", b =>
+            {
+                b.HasOne("OpsPilot.Infrastructure.Persistence.Records.WorkspaceRecord", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_integrations_workspaces_workspace_id");
+            });
+
         modelBuilder.Entity("OpsPilot.Domain.Investigations.Investigation", b =>
             {
                 b.HasOne("OpsPilot.Infrastructure.Persistence.Records.UserRecord", null)
@@ -702,6 +840,25 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_investigations_workspaces_workspace_id");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Investigations.InvestigationIntegration", b =>
+            {
+                b.HasOne("OpsPilot.Domain.Integrations.Integration", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "IntegrationId")
+                    .HasPrincipalKey("WorkspaceId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_investigation_integrations_integration");
+
+                b.HasOne("OpsPilot.Domain.Investigations.Investigation", null)
+                    .WithMany("Integrations")
+                    .HasForeignKey("WorkspaceId", "InvestigationId")
+                    .HasPrincipalKey("WorkspaceId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_investigation_integrations_investigations_workspace_id_inve");
             });
 
         modelBuilder.Entity("OpsPilot.Infrastructure.Jobs.BackgroundJob", b =>
@@ -774,6 +931,11 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_user_sessions_users_user_id");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Investigations.Investigation", b =>
+            {
+                b.Navigation("Integrations");
             });
 #pragma warning restore 612, 618
     }

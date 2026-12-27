@@ -56,7 +56,7 @@ public sealed class GetInvestigationHandlerTests
     private static Investigation Seed(ApplicationHarness harness, Guid workspaceId)
     {
         Investigation investigation = Assert.IsType<Investigation>(
-            Investigation.Create(workspaceId, Guid.NewGuid(), "Seeded", null, Now.AddHours(-1), Now, TimeSpan.FromHours(24), Now).Value
+            Investigation.Create(workspaceId, Guid.NewGuid(), "Seeded", null, Now.AddHours(-1), Now, [Guid.NewGuid()], TimeSpan.FromHours(24), Now).Value
         );
         harness.Repository.Saved.Add(investigation);
         return investigation;

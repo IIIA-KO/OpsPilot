@@ -45,6 +45,7 @@ public static class PersistenceExtensions
             services.TryAddSingleton<DatabaseMigrator>();
             services.TryAddScoped<IUnitOfWork, UnitOfWork>();
             services.TryAddScoped<IInvestigationRepository, InvestigationRepository>();
+            services.TryAddScoped<IIntegrationRepository, IntegrationRepository>();
             services.TryAddScoped<IInvestigationJobScheduler, InvestigationJobScheduler>();
             services.TryAddScoped<IIdempotencyStore, IdempotencyStore>();
             services.TryAddScoped<IWorkspaceMembershipReader, WorkspaceMembershipReader>();

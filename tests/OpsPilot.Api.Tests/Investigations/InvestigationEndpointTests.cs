@@ -55,8 +55,8 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
         Assert.Equal(ApiJson.To, body.GetProperty("timeRange").GetProperty("to").GetDateTimeOffset());
         Assert.Equal(
             [
-                "id", "workspaceId", "title", "description", "status", "timeRange", "createdAt", "startedAt", "completedAt",
-                "failure", "cancellationRequested",
+                "id", "workspaceId", "title", "description", "status", "timeRange", "integrationIds", "createdAt", "startedAt",
+                "completedAt", "failure", "cancellationRequested",
             ],
             body.EnumerateObject().Select(p => p.Name)
         );
@@ -142,7 +142,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     }
 
     [Fact]
-    public async Task Create_ShouldReportBothErrors_WhenTitleAndTimeRangeAreMissing()
+    public async Task Create_ShouldReportEveryError_WhenTitleTimeRangeAndIntegrationsAreMissing()
     {
         using HttpClient client = this._factory.ClientFor(Alice);
 
@@ -151,7 +151,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(
-            ["Investigations.TitleRequired", "Investigations.TimeRangeRequired"],
+            ["Investigations.TitleRequired", "Investigations.TimeRangeRequired", "Investigations.IntegrationsRequired"],
             body.GetProperty("errors").EnumerateArray().Select(e => e.GetProperty("code").GetString())
         );
     }
@@ -257,7 +257,7 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
     {
         string marker = Guid.NewGuid().ToString("N");
         using HttpClient bob = this._factory.ClientFor(InvestigationApiFactory.Bob);
-        await ApiJson.CreateIdAsync(bob, WorkspaceTwo, ApiJson.CreateRequest(marker));
+        await ApiJson.CreateIdAsync(bob, WorkspaceTwo, ApiJson.CreateRequest(marker, workspaceId: WorkspaceTwo));
         using HttpClient alice = this._factory.ClientFor(Alice);
 
         using HttpResponseMessage response = await alice.GetAsync(

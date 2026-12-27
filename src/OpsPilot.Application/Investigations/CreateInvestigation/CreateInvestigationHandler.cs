@@ -3,6 +3,7 @@ using System.Text.Json;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Investigations;
 
 namespace OpsPilot.Application.Investigations.CreateInvestigation;
@@ -18,6 +19,7 @@ public sealed class CreateInvestigationHandler
     private readonly WorkspaceAuthorization _authorization;
     private readonly ICurrentUser _currentUser;
     private readonly IInvestigationRepository _repository;
+    private readonly IIntegrationRepository _integrations;
     private readonly IInvestigationJobScheduler _scheduler;
     private readonly IIdempotencyStore _idempotencyStore;
     private readonly IAuditWriter _audit;
@@ -29,6 +31,7 @@ public sealed class CreateInvestigationHandler
         WorkspaceAuthorization authorization,
         ICurrentUser currentUser,
         IInvestigationRepository repository,
+        IIntegrationRepository integrations,
         IInvestigationJobScheduler scheduler,
         IIdempotencyStore idempotencyStore,
         IAuditWriter audit,
@@ -40,6 +43,7 @@ public sealed class CreateInvestigationHandler
         this._authorization = authorization;
         this._currentUser = currentUser;
         this._repository = repository;
+        this._integrations = integrations;
         this._scheduler = scheduler;
         this._idempotencyStore = idempotencyStore;
         this._audit = audit;
@@ -78,6 +82,7 @@ public sealed class CreateInvestigationHandler
             command.Description,
             command.From,
             command.To,
+            command.IntegrationIds,
             TimeSpan.FromHours(this._options.MaximumTimeRangeHours),
             now
         );
@@ -103,14 +108,22 @@ public sealed class CreateInvestigationHandler
 
         for (int attempt = 0; attempt < ConcurrencyErrors.MaximumAttempts; attempt++)
         {
+            IdempotencyEntry? existing = scope is null
+                ? null
+                : await this._idempotencyStore.FindAsync(scope, cancellationToken);
+            if (existing is not null && existing.ExpiresAt > now)
+            {
+                return await this.ReplayAsync(investigation.WorkspaceId, existing, requestHash, cancellationToken);
+            }
+
+            Result usable = await this.CheckIntegrationsAsync(investigation, cancellationToken);
+            if (usable is Error unusable)
+            {
+                return unusable;
+            }
+
             if (scope is not null)
             {
-                IdempotencyEntry? existing = await this._idempotencyStore.FindAsync(scope, cancellationToken);
-                if (existing is not null && existing.ExpiresAt > now)
-                {
-                    return await this.ReplayAsync(scope.WorkspaceId, existing, requestHash, cancellationToken);
-                }
-
                 if (existing is not null)
                 {
                     this._idempotencyStore.Remove(scope);
@@ -142,6 +155,30 @@ public sealed class CreateInvestigationHandler
         return ConcurrencyErrors.ConcurrentUpdate;
     }
 
+    private async Task<Result> CheckIntegrationsAsync(Investigation investigation, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Integration> available = await this._integrations.ListAsync(
+            investigation.WorkspaceId,
+            cancellationToken
+        );
+        var statuses = available.ToDictionary(x => x.Id, x => x.Status);
+
+        foreach (InvestigationIntegration selected in investigation.Integrations)
+        {
+            if (!statuses.TryGetValue(selected.IntegrationId, out IntegrationStatus status))
+            {
+                return InvestigationErrors.UnknownIntegration;
+            }
+
+            if (status == IntegrationStatus.Disabled)
+            {
+                return InvestigationErrors.IntegrationDisabled;
+            }
+        }
+
+        return new Success();
+    }
+
     private async Task<Result<InvestigationDetails>> ReplayAsync(
         Guid workspaceId,
         IdempotencyEntry entry,
@@ -170,6 +207,7 @@ public sealed class CreateInvestigationHandler
             investigation.Description,
             From = investigation.TimeRange.From.UtcTicks,
             To = investigation.TimeRange.To.UtcTicks,
+            IntegrationIds = investigation.Integrations.Select(x => x.IntegrationId).Order(),
         });
 
         return Convert.ToHexStringLower(SHA256.HashData(request));

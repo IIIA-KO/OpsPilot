@@ -44,6 +44,7 @@ internal sealed class CreateInvestigation : IEndpoint
                 request.Description,
                 request.TimeRange?.From,
                 request.TimeRange?.To,
+                request.IntegrationIds,
                 httpRequest.Headers[IdempotencyKeyHeader].Count switch
                 {
                     0 => null,
@@ -61,7 +62,12 @@ internal sealed class CreateInvestigation : IEndpoint
         };
     }
 
-    internal sealed record Request(string? Title, string? Description, TimeRangeRequest? TimeRange);
+    internal sealed record Request(
+        string? Title,
+        string? Description,
+        TimeRangeRequest? TimeRange,
+        IReadOnlyList<Guid>? IntegrationIds
+    );
 
     internal sealed record TimeRangeRequest(DateTimeOffset? From, DateTimeOffset? To);
 }

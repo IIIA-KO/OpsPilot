@@ -95,6 +95,7 @@ public sealed class ProcessingDecisionsTests
                 null,
                 Now.AddHours(-1),
                 Now,
+                [Guid.NewGuid()],
                 TimeSpan.FromHours(24),
                 Now
             ).Value

@@ -23,7 +23,7 @@ internal sealed class InvestigationRepository : IInvestigationRepository
 
     public Task<Investigation?> GetAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken)
     {
-        return this._context.Investigations.SingleOrDefaultAsync(
+        return this._context.Investigations.Include(x => x.Integrations).SingleOrDefaultAsync(
             x => x.WorkspaceId == workspaceId && x.Id == investigationId,
             cancellationToken
         );
@@ -39,6 +39,7 @@ internal sealed class InvestigationRepository : IInvestigationRepository
 
         IQueryable<Investigation> query = this._context.Investigations
             .AsNoTracking()
+            .Include(x => x.Integrations)
             .Where(x => x.WorkspaceId == workspaceId);
 
         if (filter.Statuses.Count > 0)

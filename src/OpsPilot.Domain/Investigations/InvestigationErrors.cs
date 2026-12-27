@@ -23,6 +23,20 @@ public static class InvestigationErrors
     public static readonly Error InvalidTimeRange =
         Error.Validation("Investigations.InvalidTimeRange", "The time range start must precede its end.");
 
+    public static readonly Error IntegrationsRequired =
+        Error.Validation("Investigations.IntegrationsRequired", "Select at least one integration.");
+
+    public static readonly Error TooManyIntegrations = Error.Validation(
+        "Investigations.TooManyIntegrations",
+        $"An investigation can use at most {Investigation.MaximumIntegrations} integrations."
+    );
+
+    public static readonly Error UnknownIntegration =
+        Error.Validation("Investigations.UnknownIntegration", "A selected integration does not exist in the workspace.");
+
+    public static readonly Error IntegrationDisabled =
+        Error.Validation("Investigations.IntegrationDisabled", "A selected integration is disabled.");
+
     public static readonly Error NotFound =
         Error.NotFound("Investigations.NotFound", "The investigation does not exist.");
 
