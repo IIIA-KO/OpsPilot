@@ -92,6 +92,10 @@ services:
     volumes:
       # Losing these keys signs every user out.
       - api_keys:/keys
+    secrets:
+      # Mounted as a file with the name of the setting. The Worker does not get this key.
+      - source: credential_encryption_key
+        target: Security__CredentialEncryption__Key
     depends_on: *wait-for-database
     ports:
       - "127.0.0.1:8080:8080"
@@ -121,6 +125,58 @@ services:
           memory: 512M
           pids: 256
 
+  # The services below hold synthetic telemetry only and start with: docker compose --profile demo up
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.17.0
+    profiles: [demo]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=512MB
+    volumes:
+      - ./deploy/demo/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    deploy: &demo-limits
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 256
+
+  loki:
+    <<: *hardening
+    # The image has no shell, so it has no health check. demo-telemetry keeps trying until Loki answers.
+    image: grafana/loki:3.6.24
+    profiles: [demo]
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./deploy/demo/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+    deploy: *demo-limits
+
+  demo-telemetry:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: deploy/demo/telemetry/Dockerfile
+    image: opspilot-demo-telemetry:dev
+    profiles: [demo]
+    deploy: *demo-limits
+
+secrets:
+  credential_encryption_key:
+    file: ./secrets/credential_encryption_key
+
 volumes:
   postgres_data:
   api_keys:
+  prometheus_data:
+  loki_data:

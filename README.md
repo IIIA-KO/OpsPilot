@@ -2,16 +2,17 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis. OpsPilot never changes the systems it observes.
 
-**Status:** Phase 2.5 (authentication): users sign in with an email and password, investigations are stored in PostgreSQL and processed by the Worker through a PostgreSQL-backed job queue. Evidence collection and AI analysis arrive in Phases 4 and 5, so a job currently walks an investigation to `Completed` without doing either. See `docs/IMPLEMENTATION_PLAN.md`.
+**Status:** Phase 3 (integrations): Owners and Admins connect a Prometheus and a Loki and test the connection. Users sign in with an email and password, investigations are stored in PostgreSQL and processed by the Worker through a PostgreSQL-backed job queue. Evidence collection and AI analysis arrive in Phases 4 and 5, so a job currently walks an investigation to `Completed` without doing either. See `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Repository layout
 
 ```text
-src/        OpsPilot.Domain, .Application, .Infrastructure, .Api, .Worker
+src/        OpsPilot.Domain, .Application, .Infrastructure, .Api, .Worker,
+            .Integrations.Abstractions, .Integrations.Prometheus, .Integrations.Loki
 tests/      OpsPilot.Domain.Tests, .Application.Tests, .Infrastructure.Tests, .Api.Tests,
-            .Worker.Tests, .Architecture.Tests, .Testing (shared helpers)
+            .Worker.Tests, .Integrations.Tests, .Architecture.Tests, .Testing (shared helpers)
 frontend/   opspilot-web (React, TypeScript, Vite)
-deploy/     docker/api.Dockerfile, docker/worker.Dockerfile
+deploy/     docker/api.Dockerfile, docker/worker.Dockerfile, demo/ (synthetic telemetry)
 docs/       specifications, OPEN_DECISIONS.md, adr/
 ```
 
@@ -97,6 +98,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ```bash
 cp .env.example .env                      # first time only; then set POSTGRES_PASSWORD in .env
+mkdir -p secrets && chmod 700 secrets && openssl rand -base64 32 > secrets/credential_encryption_key   # first time only
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose ps -a                      # migrate "Exited (0)"; postgres, api and worker "healthy"
 curl http://127.0.0.1:8080/health/live    # {"status":"Healthy","entries":{...}}
@@ -105,7 +107,19 @@ docker compose run --rm migrate create-owner --email you@example.com --name "You
 docker compose down                       # add -v to also delete the database and the cookie keys
 ```
 
-The one-shot `migrate` service applies migrations; the API and Worker start only after it succeeds. The API is published on `127.0.0.1:8080`; PostgreSQL and the Worker's health endpoint are internal to the Compose network (`docker-compose.dev.yml` adds the PostgreSQL port). The application signs in as `opspilot`, which owns the database but is not a superuser. `docker-compose.dev.yml` runs the API as Development, which allows sign-in over plain HTTP. Without that file the API runs as Production and refuses plain HTTP: put an HTTPS reverse proxy in front of it (`docs/DEPLOYMENT.md` §7.7). Never commit a `.env` file.
+The one-shot `migrate` service applies migrations; the API and Worker start only after it succeeds. The API is published on `127.0.0.1:8080`; PostgreSQL and the Worker's health endpoint are internal to the Compose network (`docker-compose.dev.yml` adds the PostgreSQL port). The application signs in as `opspilot`, which owns the database but is not a superuser. `docker-compose.dev.yml` runs the API as Development, which allows sign-in over plain HTTP. Without that file the API runs as Production and refuses plain HTTP: put an HTTPS reverse proxy in front of it (`docs/DEPLOYMENT.md` §7.7). Never commit a `.env` file or the `secrets` folder. The key in `secrets` encrypts integration credentials: back it up, because without it the stored credentials cannot be read.
+
+### Prometheus and Loki with sample data
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile demo up -d --build
+```
+
+The `demo` profile adds Prometheus, Loki and a small generator that produces invented traffic for four services. Create two integrations with the base URLs `http://prometheus:9090` and `http://loki:3100` and no credentials, then call their `test` endpoint. To look at the data yourself, open <http://localhost:9090>; Loki answers on `http://localhost:3100`.
+
+These are the names inside the Compose network. `localhost` never works as a base URL, so an API started with `dotnet run` cannot use them (`docs/adr/0023-integration-endpoint-validation.md`).
+
+For your own Prometheus on a private address, list its host name or network in `Security__IntegrationEndpoints__AllowedHosts__0` or `Security__IntegrationEndpoints__AllowedNetworks__0`. An API started with `dotnet run` needs `Security__CredentialEncryption__Key` before it can store credentials.
 
 ## Contributing
 

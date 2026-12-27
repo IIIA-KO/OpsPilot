@@ -1,5 +1,5 @@
 # Local development only: publishes PostgreSQL on the loopback interface for an API and Worker running on the host,
-# and lets the API container accept sign-in over plain HTTP.
+# and lets the API container accept sign-in over plain HTTP and connect to the demo Prometheus and Loki.
 services:
   postgres:
     ports:
@@ -8,3 +8,13 @@ services:
   api:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      Security__IntegrationEndpoints__AllowedHosts__0: prometheus
+      Security__IntegrationEndpoints__AllowedHosts__1: loki
+
+  prometheus:
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  loki:
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"

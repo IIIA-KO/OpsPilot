@@ -458,3 +458,6 @@ plan/
 
 # Data Protection key ring used by the API in Development
 .keys/
+
+# Docker secrets
+/secrets/

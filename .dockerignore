@@ -4,6 +4,7 @@
 !Directory.Build.props
 !Directory.Packages.props
 !src/
+!deploy/demo/telemetry/
 
 **/bin/
 **/obj/
