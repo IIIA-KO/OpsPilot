@@ -408,7 +408,7 @@ The model must be instructed to:
 
 ### 6.2 System Instructions
 
-The instructions are `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v1.md`, with their JSON Schema in `investigation-analysis.v1.schema.json` beside it. The examples in §7 are illustrative; the schema file is the contract. A change to either is a new version (D-43).
+The instructions are `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v2.md`, with their JSON Schema in `investigation-analysis.v2.schema.json` beside it. The examples in §7 are illustrative; the schema file is the contract. A change to either is a new version (D-43).
 
 This prompt is a starting point.
 
@@ -608,6 +608,19 @@ The model must explain its confidence.
 
 Confidence is a qualitative assessment, not a statistically calibrated probability.
 
+The application lowers a rating that the evidence cannot carry. It records each change with its reason in `confidenceChanges`, which the model cannot write:
+
+| Condition | Highest confidence |
+|---|---|
+| One metric supports the cause | `Low` |
+| Several items support it, all of them metrics | `Medium` |
+| One log line supports it | `Medium` |
+| Evidence speaks against it | `Medium` |
+| The report names nothing that is missing or uncertain | `Medium` |
+| Evidence is missing: a source could not be read, or items were cut off or left out | `Medium` |
+
+The overall confidence is never higher than that of the best cause, and `Low` without a cause. The model is not asked for a correction, because it could satisfy the rule by leaving out what speaks against its answer. A program cannot see every unproven step, so a `High` still needs a critical reader. Correlations keep the rating of the model, because they never claim a cause.
+
 Do not display invented numerical probabilities such as 93% unless a separately validated statistical model supports them.
 
 The other value sets are (D-41):
@@ -681,7 +694,7 @@ For each reference:
 4. Reject references to unknown or unrelated evidence.
 5. Reject references to other workspaces.
 
-The model must never be allowed to introduce arbitrary database identifiers.
+The model must never be allowed to introduce arbitrary database identifiers. It does not even see them for evidence: the context names the items `E1`, `E2` and so on, because models make mistakes when they copy a UUID. The application puts the evidence ID in the place of the name before it stores the result. Models also write the names into their sentences, so the result keeps the list of names in `evidenceNames`. The check proves that a cited item was sent, not that it supports the sentence: a wrong but existing name is not noticed. The examples in §7 show the stored form.
 
 ### 8.4 Output Limits
 

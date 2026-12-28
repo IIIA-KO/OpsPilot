@@ -1411,7 +1411,7 @@ Procedure:
 6. Preserve investigation evidence.
 7. Report the failure clearly to the user.
 
-For `Analysis.InvalidOutput`, the Worker log names the places and rules that the answer broke, and evidence IDs that do not exist, but never its text. If it happens often, choose a stronger model (`AI_EVALUATION.md`).
+For `Analysis.InvalidOutput`, the Worker log names the places and rules that the answer broke, and evidence names that do not exist, but never its text. If it happens often, choose a stronger model (`AI_EVALUATION.md`).
 
 AI provider failure must not corrupt already collected evidence.
 

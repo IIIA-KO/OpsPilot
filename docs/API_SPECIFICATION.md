@@ -1286,7 +1286,7 @@ Response: `200 OK` with the latest result
   "model": {
     "provider": "Anthropic",
     "name": "configured-model",
-    "promptVersion": "investigation-analysis.v1"
+    "promptVersion": "investigation-analysis.v2"
   },
   "usage": { "inputTokens": 5210, "outputTokens": 2140, "durationMs": 41230 },
   "generatedAt": "2026-12-20T14:31:15Z",
@@ -1302,7 +1302,11 @@ Response: `200 OK` with the latest result
     "recommendedActions": [],
     "missingInformation": [],
     "limitations": [],
-    "overallConfidence": { "level": "Medium", "explanation": "..." }
+    "overallConfidence": { "level": "Medium", "explanation": "..." },
+    "confidenceChanges": [
+      { "hypothesisId": "hypothesis-1", "from": "High", "to": "Medium", "reason": "Some evidence speaks against it." }
+    ],
+    "evidenceNames": { "E1": "0198..." }
   },
   "rcaDraft": {
     "notice": "Draft written by an AI model. ...",
@@ -1315,12 +1319,13 @@ Response: `200 OK` with the latest result
     "proposedFixes": [],
     "nextSteps": [],
     "openQuestions": [],
-    "limitations": []
+    "limitations": [],
+    "confidenceChanges": []
   }
 }
 ```
 
-`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v1.schema.json`, which owns its fields and enum values. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them.
+`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v2.schema.json`, which owns its fields and enum values. Only the evidence fields differ: the schema has the short names that the model sees, and the API returns evidence IDs. `confidenceChanges` comes from OpsPilot and not from the model: it lists the ratings that were lowered (`AI_DESIGN.md` §7.8). `hypothesisId` is null for the overall confidence. `evidenceNames` maps the short names to evidence IDs, because the model also uses them in its sentences. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them.
 
 All texts are AI output. Render them as text, never as HTML.
 
@@ -1345,7 +1350,7 @@ GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/ai-request
 
 Authorization: Workspace access required (every role).
 
-The list returns `items` with `id`, `model`, `evidenceCount` and `createdAt`. A single request also has `evidenceIds` and `context`: the exact redacted JSON text that was sent, as a string. There is one record per attempt; it is written before the call, so it exists even when the call failed. The records are deleted together with the evidence. An unknown request answers `404` with `Analysis.RequestNotFound`.
+The list returns `items` with `id`, `model`, `evidenceCount` and `createdAt`. A single request also has `evidenceIds` and `context`: the exact redacted JSON text that was sent, as a string. The text names the evidence `E1`, `E2` and so on, in the order of `evidenceIds`. There is one record per attempt; it is written before the call, so it exists even when the call failed. The records are deleted together with the evidence. An unknown request answers `404` with `Analysis.RequestNotFound`.
 
 ### 15.5 AI settings of a workspace
 

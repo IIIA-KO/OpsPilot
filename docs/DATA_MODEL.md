@@ -620,7 +620,7 @@ Previous results should remain available for comparison and debugging.
 
 There is no status: only valid results are stored. A failed analysis is a failed investigation with a reason.
 
-The content follows `investigation-analysis.v1.schema.json` (AI_DESIGN §7).
+The content follows `investigation-analysis.v2.schema.json` (AI_DESIGN §7), with evidence IDs in place of the short names (AI_DESIGN §8.3).
 
 ### Validation Rules
 

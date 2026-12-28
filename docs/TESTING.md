@@ -693,7 +693,7 @@ AI_EVALUATION_OUTPUT=/path/for/results \
 dotnet test --project tests/OpsPilot.AI.Tests -c Release --filter-class '*LiveModelTests'
 ```
 
-`AI_EVALUATION_API_KEY` holds the key of a hosted model, and `AI_EVALUATION_INCIDENT` runs one incident only. A rejected answer is explained by the places and rules that it broke. Record the results in `AI_EVALUATION.md`.
+`AI_EVALUATION_API_KEY` holds the key of a hosted model, and `AI_EVALUATION_INCIDENT` runs one incident only. The output folder gets the result, the report and the reasons for every rejected answer: the places and rules that it broke. Record the results in `AI_EVALUATION.md`.
 
 ## 13. AI Evaluation Dataset
 
