@@ -60,6 +60,9 @@ public sealed class OpenAICompatibleProvider : IAIProvider
             messages.Add(Message(message.Role == AIRole.User ? "user" : "assistant", message.Text));
         }
 
+        JsonNode schema = JsonNode.Parse(request.ResponseSchema)!;
+        RemoveListMaximums(schema);
+
         return new JsonObject
         {
             ["model"] = this.Model,
@@ -73,10 +76,23 @@ public sealed class OpenAICompatibleProvider : IAIProvider
                 {
                     ["name"] = "investigation_analysis",
                     ["strict"] = true,
-                    ["schema"] = JsonNode.Parse(request.ResponseSchema),
+                    ["schema"] = schema,
                 },
             },
         }.ToJsonString();
+    }
+
+    // Gemini refuses the schema with them as too complex. The application checks answers against the full schema itself.
+    private static void RemoveListMaximums(JsonNode? node)
+    {
+        if (node is JsonObject schema)
+        {
+            schema.Remove("maxItems");
+            foreach ((_, JsonNode? value) in schema)
+            {
+                RemoveListMaximums(value);
+            }
+        }
     }
 
     private static JsonObject Message(string role, string content) =>

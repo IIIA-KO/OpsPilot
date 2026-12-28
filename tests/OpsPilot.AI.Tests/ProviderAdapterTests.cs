@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using OpsPilot.AI.Abstractions;
 using OpsPilot.AI.Anthropic;
 using OpsPilot.AI.OpenAICompatible;
@@ -35,7 +36,9 @@ public sealed class ProviderAdapterTests
         );
         JsonElement format = body.GetProperty("response_format").GetProperty("json_schema");
         Assert.True(format.GetProperty("strict").GetBoolean());
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(AnalysisPrompt.ResponseSchema), format.GetProperty("schema")));
+        string expected = Regex.Replace(AnalysisPrompt.ResponseSchema, """,\s*"maxItems": \d+|"maxItems": \d+,\s*""", "");
+        Assert.DoesNotContain("maxItems", expected, StringComparison.Ordinal);
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(expected), format.GetProperty("schema")));
     }
 
     [Fact]
