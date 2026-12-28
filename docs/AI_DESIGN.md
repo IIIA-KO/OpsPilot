@@ -125,7 +125,7 @@ The AI functionality is implemented as an application capability behind provider
 | EvidenceNormalizer | Converts provider responses into normalized evidence |
 | SensitiveDataRedactor | Removes sensitive information |
 | InvestigationContextBuilder | Constructs bounded AI input |
-| AIAnalysisService | Coordinates model analysis |
+| InvestigationAnalyzer | Coordinates model analysis |
 | IAIProvider | Provider-independent model interface |
 | AIResponseValidator | Validates structured model output |
 | EvidenceReferenceValidator | Verifies evidence references |
@@ -167,29 +167,23 @@ The application must communicate with AI models through a provider-independent i
 
 ### 4.1 Interface
 
-Illustrative C# contract:
-
 ```csharp
 public interface IAIProvider
 {
-    Task<AIAnalysisResponse> AnalyzeAsync(
-        AIAnalysisRequest request,
-        CancellationToken cancellationToken);
+    string Name { get; }
+
+    string Model { get; }
+
+    Task<Result<AICompletion>> CompleteAsync(AIRequest request, CancellationToken cancellationToken);
 }
 ```
-
-The exact return type may evolve during implementation.
 
 The interface must not expose provider-specific SDK types to the Application or Domain layers.
 
 ### 4.2 Request Contract
 
 ```csharp
-public sealed record AIAnalysisRequest(
-    string SystemInstructions,
-    string UserContent,
-    string ResponseSchema,
-    AIModelOptions Options);
+public sealed record AIRequest(string Instructions, IReadOnlyList<AIMessage> Messages, string ResponseSchema);
 ```
 
 The contract should contain only information required by the provider adapter.
@@ -201,11 +195,7 @@ Otherwise, validate the returned content locally.
 ### 4.3 Response Contract
 
 ```csharp
-public sealed record AIAnalysisResponse(
-    string Content,
-    string? Model,
-    string? ProviderRequestId,
-    AIUsage? Usage);
+public sealed record AICompletion(string Text, AIFinishReason FinishReason, int? InputTokens, int? OutputTokens);
 ```
 
 Provider-specific metadata should remain optional.
@@ -234,23 +224,6 @@ For the MVP, a simple provider interface and provider-specific configuration are
 ### 4.5 Provider Configuration
 
 Configuration should be loaded securely.
-
-Example:
-
-```json
-{
-  "AiProvider": {
-    "Provider": "OpenAICompatible",
-    "BaseUrl": "https://api.openai.com/v1",
-    "Model": "configured-model",
-    "TimeoutSeconds": 90,
-    "MaxOutputTokens": 4000,
-    "Temperature": 0.2
-  }
-}
-```
-
-This example is illustrative.
 
 `CONFIGURATION.md` §9 owns the keys. The operator chooses the provider for the whole installation and brings their own key or a local model (D-45).
 
@@ -369,7 +342,7 @@ Limits of the AI request itself:
 | Limit | Initial Value |
 |---|---:|
 | Maximum AI input budget | Configurable |
-| Maximum AI output tokens | 4,000 |
+| Maximum AI output tokens | 16,000 |
 
 These are initial engineering limits, not permanent guarantees.
 
@@ -435,7 +408,7 @@ The model must be instructed to:
 
 ### 6.2 System Instructions
 
-The current draft is `docs/prompts/investigation-analysis.v1.md`, with its JSON Schema in `docs/prompts/investigation-analysis.v1.schema.json`. The examples in §7 are illustrative; the schema file is the contract. Both files move into the AI project when Phase 5 creates it (D-43).
+The instructions are `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v1.md`, with their JSON Schema in `investigation-analysis.v1.schema.json` beside it. The examples in §7 are illustrative; the schema file is the contract. A change to either is a new version (D-43).
 
 This prompt is a starting point.
 
@@ -986,7 +959,7 @@ Do not persist:
 
 ### 12.2 Result Versioning
 
-Every accepted analysis should create a new result version.
+Every accepted analysis should create a new result version. Until an investigation can be analyzed again there is only version 1.
 
 Example:
 
@@ -1005,7 +978,7 @@ A failed analysis should not be represented as a successful result with an empty
 
 Persist appropriate failure metadata through the investigation and job lifecycle.
 
-If a failed `InvestigationResult` record is useful for operational history, its status must be explicit and its structured result may remain null.
+No result record is stored for a failed analysis. What was sent is recorded separately (`DATA_MODEL.md` §5.7.1).
 
 ---
 
@@ -1109,6 +1082,8 @@ They should:
 - Track quality regressions.
 
 Do not require a paid model request for every unit test.
+
+The incidents and checks are in `tests/OpsPilot.AI.Tests/Evaluation`, the results in `AI_EVALUATION.md`.
 
 ### 13.5 Evaluation Metrics
 

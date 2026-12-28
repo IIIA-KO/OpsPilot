@@ -2,15 +2,16 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis. OpsPilot never changes the systems it observes.
 
-**Status:** Phase 3 (integrations): Owners and Admins connect a Prometheus and a Loki and test the connection. Users sign in with an email and password, investigations are stored in PostgreSQL and processed by the Worker through a PostgreSQL-backed job queue. Evidence collection and AI analysis arrive in Phases 4 and 5, so a job currently walks an investigation to `Completed` without doing either. See `docs/IMPLEMENTATION_PLAN.md`.
+**Status:** Phase 5 (AI analysis). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. There is no user interface yet, only the API. See `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Repository layout
 
 ```text
 src/        OpsPilot.Domain, .Application, .Infrastructure, .Api, .Worker,
-            .Integrations.Abstractions, .Integrations.Prometheus, .Integrations.Loki
+            .Integrations.Abstractions, .Integrations.Prometheus, .Integrations.Loki,
+            .AI.Abstractions, .AI.OpenAICompatible, .AI.Anthropic
 tests/      OpsPilot.Domain.Tests, .Application.Tests, .Infrastructure.Tests, .Api.Tests,
-            .Worker.Tests, .Integrations.Tests, .Architecture.Tests, .Testing (shared helpers)
+            .Worker.Tests, .Integrations.Tests, .AI.Tests, .Architecture.Tests, .Testing (shared helpers)
 frontend/   opspilot-web (React, TypeScript, Vite)
 deploy/     docker/api.Dockerfile, docker/worker.Dockerfile, demo/ (synthetic telemetry)
 docs/       specifications, OPEN_DECISIONS.md, adr/
@@ -120,6 +121,17 @@ The `demo` profile adds Prometheus, Loki and a small generator that produces inv
 These are the names inside the Compose network. `localhost` never works as a base URL, so an API started with `dotnet run` cannot use them (`docs/adr/0023-integration-endpoint-validation.md`).
 
 For your own Prometheus on a private address, list its host name or network in `Security__IntegrationEndpoints__AllowedHosts__0` or `Security__IntegrationEndpoints__AllowedNetworks__0`. These settings, and `Security__CredentialEncryption__Key`, must be the same for the API and the Worker: the API tests the connection, the Worker collects the evidence. Set them yourself when you start the two with `dotnet run`.
+
+### AI analysis
+
+Without an AI provider OpsPilot collects evidence and stops there. `.env.example` shows the settings for a hosted model with your own key and for a model on your own machine. Then an Owner or Admin switches the analysis on for the workspace, because it sends the redacted evidence to that provider:
+
+```http
+PUT /api/v1/workspaces/{workspaceId}/ai-settings
+{ "analysisEnabled": true }
+```
+
+`GET .../investigations/{id}/result` returns the analysis and the RCA draft, `GET .../investigations/{id}/ai-requests` what was sent. `docs/AI_EVALUATION.md` lists the tested models.
 
 ## Contributing
 

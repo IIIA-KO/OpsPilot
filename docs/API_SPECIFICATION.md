@@ -411,8 +411,8 @@ Examples:
 - `Integrations.Unavailable`
 - `Integrations.Unauthorized`
 - `Integrations.Busy`
-- `AI.ProviderUnavailable`
-- `AI.ResponseInvalid`
+- `Analysis.NotEnabled`
+- `Analysis.InvalidOutput`
 
 A problem the framework produces without an application error (unknown route, unsupported method, unhandled exception) gets a `General.*` code derived from its status.
 
@@ -1277,74 +1277,88 @@ Authentication: Required.
 
 Authorization: Workspace access required.
 
-Response: `200 OK`
+Response: `200 OK` with the latest result
 
 ```json
 {
-  "investigationId": "investigation-123",
-  "summary": "The payment API experienced increased request latency.",
-  "status": "completed",
-  "hypotheses": [
-    {
-      "id": "hypothesis-123",
-      "title": "Database connection contention",
-      "description": "Database connection acquisition may be contributing to increased latency.",
-      "confidence": "medium",
-      "supportingEvidenceIds": [
-        "evidence-123"
-      ],
-      "contradictingEvidenceIds": [],
-      "reasoning": "Connection acquisition latency increased during the affected period."
-    }
-  ],
-  "observations": [
-    {
-      "id": "observation-123",
-      "description": "HTTP request duration increased during the investigation window.",
-      "evidenceIds": [
-        "evidence-123"
-      ]
-    }
-  ],
-  "recommendations": [
-    {
-      "id": "recommendation-123",
-      "description": "Inspect database connection pool utilization.",
-      "relatedHypothesisIds": [
-        "hypothesis-123"
-      ]
-    }
-  ],
-  "limitations": [
-    "Database-level telemetry was not available."
-  ],
-  "generatedAt": "2026-12-20T14:31:15Z",
+  "investigationId": "0198...",
+  "version": 1,
   "model": {
-    "provider": "configured-provider",
-    "name": "configured-model"
+    "provider": "Anthropic",
+    "name": "configured-model",
+    "promptVersion": "investigation-analysis.v1"
+  },
+  "usage": { "inputTokens": 5210, "outputTokens": 2140, "durationMs": 41230 },
+  "generatedAt": "2026-12-20T14:31:15Z",
+  "analysis": {
+    "schemaVersion": "1.0",
+    "summary": "...",
+    "severityAssessment": { "level": "High", "explanation": "..." },
+    "impact": [],
+    "timeline": [],
+    "findings": [],
+    "hypotheses": [],
+    "correlations": [],
+    "recommendedActions": [],
+    "missingInformation": [],
+    "limitations": [],
+    "overallConfidence": { "level": "Medium", "explanation": "..." }
+  },
+  "rcaDraft": {
+    "notice": "Draft written by an AI model. ...",
+    "overview": "...",
+    "impact": [],
+    "timeline": [],
+    "findings": [],
+    "likelyCause": null,
+    "otherPossibleCauses": [],
+    "proposedFixes": [],
+    "nextSteps": [],
+    "openQuestions": [],
+    "limitations": []
   }
 }
 ```
 
-The example illustrates the API contract, not a guarantee of model accuracy.
+`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v1.schema.json`, which owns its fields and enum values. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them.
+
+All texts are AI output. Render them as text, never as HTML.
 
 ### 15.2 Result availability
 
-If the investigation has not completed, return `409 Conflict` or another consistently documented response indicating that the result is not yet available.
+Without a result the answer is `409 Conflict` with `Analysis.NotAvailable`. The frontend should check the investigation status first.
 
-The frontend should check the investigation status before requesting a completed result.
+When the analysis fails, the investigation fails and its `failure.code` names the reason: `Analysis.NotConfigured`, `Analysis.NotEnabled`, `Analysis.NoEvidence`, `Analysis.ContextTooSmall`, `Analysis.InvalidOutput`, `Analysis.Truncated`, `Analysis.Refused`, or a provider error such as `Analysis.ProviderRateLimited` or `Analysis.ProviderUnauthorized`. The evidence is kept, and a retry uses it again.
 
 ### 15.3 Result integrity
 
-Before returning a result:
-
-- Validate referenced evidence identifiers.
-- Ensure evidence belongs to the investigation.
-- Ensure evidence belongs to the workspace.
-- Reject a result that contains any invalid reference; it is never stored as completed (`AI_DESIGN.md` §8, D-30).
-- Preserve uncertainty and limitations.
+A result is stored only when it matches the schema and every evidence identifier in it was sent to the model for this investigation and workspace. A result with one invalid reference is rejected as a whole (`AI_DESIGN.md` §8, D-30).
 
 The API must not present unsupported AI conclusions as verified facts.
+
+### 15.4 What was sent to the AI provider
+
+```http
+GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/ai-requests
+GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/ai-requests/{requestId}
+```
+
+Authorization: Workspace access required (every role).
+
+The list returns `items` with `id`, `model`, `evidenceCount` and `createdAt`. A single request also has `evidenceIds` and `context`: the exact redacted JSON text that was sent, as a string. There is one record per attempt; it is written before the call, so it exists even when the call failed. The records are deleted together with the evidence. An unknown request answers `404` with `Analysis.RequestNotFound`.
+
+### 15.5 AI settings of a workspace
+
+```http
+GET /api/v1/workspaces/{workspaceId}/ai-settings
+PUT /api/v1/workspaces/{workspaceId}/ai-settings
+```
+
+```json
+{ "analysisEnabled": true }
+```
+
+Every role may read it; Owners and Admins change it. It is `false` for a new workspace. A change is audited, needs the antiforgery token and is rate-limited. It applies from the next call to the model.
 
 ## 16. Background Job Endpoints
 

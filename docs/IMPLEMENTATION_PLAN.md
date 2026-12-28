@@ -630,63 +630,63 @@ The AI must assist with reasoning, not act as an unrestricted operator.
 
 ### 5.1. AI Provider Abstraction
 
-- [ ] Define investigation analyzer contract.
-- [ ] Define AI request model.
-- [ ] Define AI response model.
-- [ ] Define provider error categories.
-- [ ] Define provider configuration.
-- [ ] Implement an adapter for the OpenAI-compatible API with a configurable `BaseUrl` (D-19).
-- [ ] Implement an adapter for the Anthropic API (D-45).
-- [ ] Select the adapter from the server settings; an unknown provider or a missing key stops the Worker at startup.
-- [ ] Run the evaluation scenarios against each provider that has a key, and document the tested models.
-- [ ] Require per-workspace opt-in before any evidence is sent to the AI endpoint, and record exactly what was sent (D-19).
-- [ ] Run one end-to-end test against a local model server through `BaseUrl` (D-19).
+- [x] Define investigation analyzer contract.
+- [x] Define AI request model.
+- [x] Define AI response model.
+- [x] Define provider error categories.
+- [x] Define provider configuration.
+- [x] Implement an adapter for the OpenAI-compatible API with a configurable `BaseUrl` (D-19).
+- [x] Implement an adapter for the Anthropic API (D-45).
+- [x] Select the adapter from the server settings; an unknown provider or a missing key stops the Worker at startup.
+- [x] Run the evaluation scenarios against each provider that has a key, and document the tested models.
+- [x] Require per-workspace opt-in before any evidence is sent to the AI endpoint, and record exactly what was sent (D-19).
+- [x] Run one end-to-end test against a local model server through `BaseUrl` (D-19).
 
 ### 5.2. Prompt and Context Design
 
-- [ ] Define system instructions.
-- [ ] Define evidence serialization format.
-- [ ] Clearly separate trusted instructions from untrusted telemetry.
-- [ ] Include source identifiers.
-- [ ] Include investigation metadata.
-- [ ] Include data limitations.
-- [ ] Define maximum context size.
-- [ ] Define token budget.
+- [x] Define system instructions.
+- [x] Define evidence serialization format.
+- [x] Clearly separate trusted instructions from untrusted telemetry.
+- [x] Include source identifiers.
+- [x] Include investigation metadata.
+- [x] Include data limitations.
+- [x] Define maximum context size.
+- [x] Define token budget.
 
 ### 5.3. Structured Output
 
-- [ ] Define versioned analysis schema.
-- [ ] Require structured AI responses.
-- [ ] Validate required fields.
-- [ ] Validate enum values.
-- [ ] Validate evidence references.
-- [ ] Reject malformed responses.
-- [ ] Handle incomplete responses.
+- [x] Define versioned analysis schema.
+- [x] Require structured AI responses.
+- [x] Validate required fields.
+- [x] Validate enum values.
+- [x] Validate evidence references.
+- [x] Reject malformed responses.
+- [x] Handle incomplete responses.
 
 ### 5.3.1. RCA Draft
 
-- [ ] Add impact and timeline to the analysis schema, each entry citing evidence.
-- [ ] Build a root cause analysis draft from the validated result (`AI_DESIGN.md` §7.9).
-- [ ] Mark it as a draft and name the cause as likely, not confirmed.
+- [x] Add impact and timeline to the analysis schema, each entry citing evidence.
+- [x] Build a root cause analysis draft from the validated result (`AI_DESIGN.md` §7.9).
+- [x] Mark it as a draft and name the cause as likely, not confirmed.
 
 ### 5.4. Evidence Validation
 
-- [ ] Assign stable evidence identifiers.
-- [ ] Validate every referenced evidence identifier.
-- [ ] Reject unknown references.
-- [ ] Distinguish supporting and contradicting evidence.
-- [ ] Prevent unsupported conclusions from being presented as facts.
+- [x] Assign stable evidence identifiers.
+- [x] Validate every referenced evidence identifier.
+- [x] Reject unknown references.
+- [x] Distinguish supporting and contradicting evidence.
+- [x] Prevent unsupported conclusions from being presented as facts.
 
 ### 5.5. Failure Handling
 
-- [ ] Run the analysis as its own job, with its own attempts and time limit (D-69).
-- [ ] Handle provider timeouts.
-- [ ] Handle rate limits.
-- [ ] Handle token limits.
-- [ ] Handle invalid structured output.
-- [ ] Implement bounded retries.
-- [ ] Persist AI processing metadata.
-- [ ] Track token consumption where supported.
+- [x] Run the analysis as its own job, with its own attempts and time limit (D-69).
+- [x] Handle provider timeouts.
+- [x] Handle rate limits.
+- [x] Handle token limits.
+- [x] Handle invalid structured output.
+- [x] Implement bounded retries.
+- [x] Persist AI processing metadata.
+- [x] Track token consumption where supported.
 
 ### 5.6. AI Evaluation
 
@@ -725,15 +725,15 @@ AI evaluation results must be recorded with the model and prompt version.
 
 ## Acceptance Criteria
 
-- [ ] A completed evidence collection can be analyzed.
-- [ ] AI returns structured results.
-- [ ] Invalid evidence references are rejected.
-- [ ] Missing evidence is reported.
-- [ ] A completed analysis produces an RCA draft in which every claim cites evidence.
-- [ ] AI failures do not corrupt investigation state.
-- [ ] Credentials are never sent to the AI provider.
-- [ ] Evaluation scenarios produce reproducible test inputs.
-- [ ] AI output quality is assessed using explicit criteria.
+- [x] A completed evidence collection can be analyzed.
+- [x] AI returns structured results.
+- [x] Invalid evidence references are rejected.
+- [x] Missing evidence is reported.
+- [x] A completed analysis produces an RCA draft in which every claim cites evidence.
+- [x] AI failures do not corrupt investigation state.
+- [x] Credentials are never sent to the AI provider.
+- [x] Evaluation scenarios produce reproducible test inputs.
+- [x] AI output quality is assessed using explicit criteria.
 
 ## Tests
 

@@ -318,7 +318,7 @@ OpsPilot/
 │   ├── OpsPilot.Worker.Tests/
 │   ├── OpsPilot.Testing/            (shared test helpers)
 │   ├── OpsPilot.Architecture.Tests/
-│   └── OpsPilot.AI.Evaluation/
+│   └── OpsPilot.AI.Tests/
 │
 ├── deploy/
 │   ├── docker/
@@ -406,6 +406,7 @@ flowchart BT
     AIAbstractions --> Domain
     Infrastructure --> Application
     Infrastructure --> Integrations
+    Infrastructure --> AIAbstractions
     Adapters --> Integrations
     AIProvider --> AIAbstractions
     API --> Application
@@ -417,7 +418,7 @@ flowchart BT
     Worker --> AIProvider
 ```
 
-Provider contracts and their models (`IMetricsProvider`, `ILogsProvider`, `IAIProvider`, `InvestigationContext`, `InvestigationAnalysis`) live in the abstraction projects, not in Application. Prometheus, Loki and AI provider implementations reference only their abstraction project; they never reference Application (decided 2026-12-20, `OPEN_DECISIONS.md` D-01). The API references the adapters only for the connection test (ADR 0026); investigations query providers in the Worker.
+Provider contracts and their models (`IMetricsProvider`, `ILogsProvider`, `IAIProvider`) live in the abstraction projects, not in Application. Prometheus, Loki and AI provider implementations reference only their abstraction project; they never reference Application (decided 2026-12-20, `OPEN_DECISIONS.md` D-01). The API references the adapters only for the connection test (ADR 0026); investigations query providers in the Worker.
 
 ### 6.1. Mandatory Rules
 
@@ -557,6 +558,8 @@ Expected workflow:
 7. Worker executes the investigation.
 8. Worker persists progress and results.
 9. Frontend retrieves the updated status.
+
+Step 7 uses two jobs. The first collects the evidence and, when it has finished, queues the second in the same transaction. The second analyzes the stored evidence, with its own attempts and time limit, so a failed analysis never collects again (D-69, ADR 0040).
 
 ### 8.2. Queue Strategy
 
@@ -728,18 +731,7 @@ The application must not blindly make requests to arbitrary internal network add
 
 AI provider implementations must be isolated behind an abstraction.
 
-Illustrative contract:
-
-```csharp
-public interface IInvestigationAnalyzer
-{
-    Task<InvestigationAnalysis> AnalyzeAsync(
-        InvestigationContext context,
-        CancellationToken cancellationToken);
-}
-```
-
-The abstraction represents the investigation analysis capability, not a generic chat client.
+`IAIProvider` in `OpsPilot.AI.Abstractions` takes instructions, messages and a response schema, and returns text (`AI_DESIGN.md` §4). `InvestigationAnalyzer` in Application owns the analysis itself: consent, context, validation and the single correction.
 
 ### 10.2. AI Processing Pipeline
 
@@ -1123,7 +1115,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0016 | AI result validation and versioning | First phase that implements it |
 | 0017 | Prompt versioning strategy | First phase that implements it |
 | 0018 | AI evaluation framework | First phase that implements it |
-| 0019 | Customer-chosen AI provider: OpenAI-compatible and Anthropic adapters; local models (D-19, D-45) | First phase that implements it |
+| 0019 | Customer-chosen AI provider: OpenAI-compatible and Anthropic adapters; local models (D-19, D-45) | Phase 5, written |
 | 0020 | Prometheus query strategy | Part of 0005 |
 | 0021 | Loki query strategy | Part of 0005 |
 | 0022 | Integration authentication methods | Part of 0030 |
@@ -1144,6 +1136,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0037 | HTTPS through a customer-chosen reverse proxy | Phase 2.5 |
 | 0038 | Known browsers can sign in while an account is locked | Phase 2.5 |
 | 0039 | The AI may ask for more evidence from a fixed list | Before Phase 5.5 |
+| 0040 | The analysis is its own job, and what was sent is stored | Phase 5, written |
 
 Merged duplicates: AI_DESIGN "AI provider abstraction and SDK selection" is part of 0006; INTEGRATIONS_DESIGN "Provider abstraction design" is part of 0005; DATA_MODEL "PostgreSQL-backed job queue implementation" is part of 0004. The ADR tables in AI_DESIGN §19, INTEGRATIONS_DESIGN and DATA_MODEL use these numbers.
 

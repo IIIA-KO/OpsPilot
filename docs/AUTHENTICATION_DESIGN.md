@@ -644,6 +644,8 @@ Conceptual permissions may include:
 | Manage members | Yes | Yes | No | No |
 | View the integration list (no addresses) | Yes | Yes | Yes | Yes |
 | Manage and test integrations | Yes | Yes | No | No |
+| Switch AI analysis on or off | Yes | Yes | No | No |
+| View AI results and what was sent | Yes | Yes | Yes | Yes |
 | Create investigations | Yes | Yes | Yes | No |
 | View investigations | Yes | Yes | Yes | Yes |
 | Cancel own investigation | Yes | Yes | Yes | No |

@@ -385,35 +385,38 @@ Do not duplicate `ASPNETCORE_ENVIRONMENT` unless a specific application-level re
 AiProvider
 ```
 
-Proposed structure:
-
 ```json
 {
   "AiProvider": {
     "Provider": "OpenAICompatible",
-    "Model": "CONFIGURED_MODEL",
-    "ApiKey": "",
-    "BaseUrl": "",
-    "TimeoutSeconds": 90,
-    "MaxRetries": 2,
-    "MaxOutputTokens": 4000
+    "Model": "MODEL_NAME",
+    "BaseUrl": "https://api.openai.com/v1",
+    "TimeoutSeconds": 240,
+    "MaximumInputTokens": 32000,
+    "MaximumOutputTokens": 16000,
+    "MaximumConcurrentRequests": 3,
+    "MaximumResponseBytes": 2097152
   }
 }
 ```
 
-The model identifier is deployment-specific and should be selected from models supported by the configured provider.
+Only the Worker reads this section.
 
 ### 9.2 Settings
 
-| Setting | Type | Required | Description |
+| Setting | Default | Allowed | Description |
 |---|---|---|---|
-| Provider | String | Yes | Provider implementation identifier |
-| Model | String | Yes | Selected model |
-| ApiKey | Secret string | Provider-dependent | API credential |
-| BaseUrl | URI | Provider-dependent | Provider endpoint |
-| TimeoutSeconds | Integer | Yes | Maximum request duration |
-| MaxRetries | Integer | Yes | Maximum retry attempts |
-| MaxOutputTokens | Integer | Yes | Output token budget |
+| Provider | none | `OpenAICompatible`, `Anthropic` | Empty: OpsPilot collects evidence and does not analyze it |
+| Model | none | | Required with a provider. The name the provider uses |
+| BaseUrl | none | `http`, `https` | Required for `OpenAICompatible`, including a version path such as `/v1`. `http` only for an address that `Security:AiEndpoints` names |
+| ApiKey | none | | Secret. Required for `Anthropic`. In Docker the file `/run/secrets/AiProvider__ApiKey` |
+| TimeoutSeconds | 240 | 1 to 3600 | Longest time for one call. `BackgroundJobs:AnalysisTimeLimitSeconds` must be at least twice as long, because an answer can need one correction |
+| MaximumInputTokens | 32000 | 12000 to 1000000 | Budget for instructions, schema and evidence. OpsPilot counts two characters as one token, which is on the safe side. `Evidence:MaximumContextCharacters` also applies |
+| MaximumOutputTokens | 16000 | 1000 to 200000 | Includes the thinking of models that think first |
+| MaximumConcurrentRequests | 3 | 1 to 100 | Analyses that one Worker runs at the same time. Another one waits for as long as its time limit still leaves room for two calls, and then tries again later |
+| MaximumResponseBytes | 2097152 | 65536 to 104857600 | A larger answer is rejected |
+
+A local model server often has a small context by default and cuts the input without an error. Set its context to at least `MaximumInputTokens` plus `MaximumOutputTokens`; for Ollama this is `OLLAMA_CONTEXT_LENGTH`.
 
 ### 9.3 Provider Selection
 
@@ -426,7 +429,7 @@ The operator chooses one provider for the installation (D-45):
 
 The key is a secret (a Docker secret when self-hosted) and never reaches the database, the API or the browser.
 
-OpsPilot never falls back to another provider: evidence goes only to the one that is configured. Models differ in how reliably they keep to the answer format, so the documentation lists the ones that were tested.
+OpsPilot never falls back to another provider: evidence goes only to the one that is configured. Models differ in how reliably they keep to the answer format, so `AI_EVALUATION.md` lists the ones that were tested.
 
 Unsupported provider identifiers must cause a clear configuration error.
 
@@ -443,33 +446,13 @@ Unsupported provider identifiers must cause a clear configuration error.
 
 ### 9.5 AI Usage Limits
 
-AI usage limits should be configurable.
-
-Possible settings:
-
-```json
-{
-  "Investigations": {
-    "MaxAiInputTokens": 12000,
-    "MaxAiOutputTokens": 4000,
-    "MaxAiRequestsPerInvestigation": 3
-  }
-}
-```
-
-The values are initial design examples, not final production limits.
-
-The application should enforce limits before submitting requests.
-
-The hosted demo may use stricter limits than self-hosted deployments.
+`AiProvider` owns the token limits (D-53). An analysis makes at most two calls to the model per attempt: the analysis and one correction. `BackgroundJobs:AnalysisMaximumAttempts` limits the attempts.
 
 ### 9.6 Missing Provider Configuration
 
-If AI functionality requires a configured provider, the Worker should report an explicit configuration error.
+Without a provider the Worker starts and collects evidence. The investigation then fails with `Analysis.NotConfigured`, and a retry after the setup analyzes the kept evidence. Settings that are wrong or incomplete stop the start.
 
 Do not silently substitute another provider.
-
-An investigation must not be reported as successfully analyzed if the AI stage was skipped because of missing configuration.
 
 ---
 
@@ -488,10 +471,7 @@ Proposed structure:
   "Investigations": {
     "DefaultTimeRangeMinutes": 30,
     "MaximumTimeRangeHours": 24,
-    "MaximumInvestigationDurationMinutes": 10,
-    "MaxAiInputTokens": 12000,
-    "MaxAiOutputTokens": 4000,
-    "MaxAiRequestsPerInvestigation": 3
+    "MaximumInvestigationDurationMinutes": 10
   }
 }
 ```
@@ -503,9 +483,6 @@ Proposed structure:
 | DefaultTimeRangeMinutes | Integer | Default investigation time range |
 | MaximumTimeRangeHours | Integer | Maximum allowed time range, at most `Integrations:MaximumQueryRangeHours` |
 | MaximumInvestigationDurationMinutes | Integer | Investigation execution limit |
-| MaxAiInputTokens | Integer | AI context budget |
-| MaxAiOutputTokens | Integer | AI output budget |
-| MaxAiRequestsPerInvestigation | Integer | AI request limit |
 | DefaultPageSize | Integer | Page size when a list request gives none (Phase 1 default 20) |
 | MaximumPageSize | Integer | Largest accepted `pageSize` (Phase 1 default 100) |
 | MaximumPage | Integer | Largest accepted `page` (Phase 1 default 10000); bounds the list offset |
@@ -720,7 +697,9 @@ Proposed structure:
     "MaximumAttempts": 3,
     "InitialRetryDelaySeconds": 5,
     "MaximumRetryDelaySeconds": 300,
-    "ExecutionTimeLimitSeconds": 600
+    "ExecutionTimeLimitSeconds": 600,
+    "AnalysisMaximumAttempts": 3,
+    "AnalysisTimeLimitSeconds": 600
   }
 }
 ```
@@ -738,6 +717,8 @@ Proposed structure:
 | InitialRetryDelaySeconds | Integer | Initial retry delay |
 | MaximumRetryDelaySeconds | Integer | Maximum retry delay |
 | ExecutionTimeLimitSeconds | Integer | Longest time one attempt may run before it is stopped and retried |
+| AnalysisMaximumAttempts | Integer | Like `MaximumAttempts`, for the analysis job. The Worker reads it when it queues the analysis |
+| AnalysisTimeLimitSeconds | Integer | Like `ExecutionTimeLimitSeconds`, for the analysis job |
 
 ### 13.3 Validation
 
@@ -759,7 +740,7 @@ Shutdown timings are fixed in code, because they must fit the 30-second Compose 
 | Setting | Default | Description |
 |---|---|---|
 | `Retention:FinishedJobsDays` | 30 | Days after which the Worker deletes completed, failed and cancelled jobs, 1 to 3650. The investigations stay |
-| `Retention:EvidenceDays` | 90 | Days after an investigation finished when the Worker deletes its evidence, 1 to 3650. The investigation stays |
+| `Retention:EvidenceDays` | 90 | Days after an investigation finished when the Worker deletes its evidence and the record of what was sent to the AI provider, 1 to 3650. The investigation stays |
 | `Retention:AuditEventsDays` | 365 | Days after which the Worker deletes audit events, 1 to 3650 |
 
 There is no value that keeps them forever. Export audit events that you must keep longer.
@@ -796,6 +777,10 @@ Proposed structure:
     "IntegrationEndpoints": {
       "AllowedNetworks": ["10.20.0.0/16"],
       "AllowedHosts": ["prometheus"]
+    },
+    "AiEndpoints": {
+      "AllowedNetworks": [],
+      "AllowedHosts": ["host.docker.internal"]
     }
   }
 }
@@ -812,6 +797,7 @@ Proposed structure:
 | Redaction:AdditionalPatterns | String array | Operator regular expressions added to the built-in `SensitiveDataRedactor` rules; a named group `secret` masks only that group. Invalid patterns fail startup |
 | IntegrationEndpoints:AllowedNetworks | String array | Private networks (CIDR) that integrations may use |
 | IntegrationEndpoints:AllowedHosts | String array | Host names that may have a private address |
+| AiEndpoints:AllowedNetworks, AiEndpoints:AllowedHosts | String array | The same for the AI provider. Separate, because evidence is sent there (ADR 0019) |
 
 ### 14.3 Credential Encryption
 
@@ -1019,6 +1005,8 @@ Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `
 `RateLimiting:InvestigationCancellation` (default 30 requests per 60 seconds) limits cancelling per user. It is separate from creation, so that a user who has used up the creation limit can still cancel.
 
 `RateLimiting:IntegrationManagement` (default 30 requests per 60 seconds) limits integration changes per user, and `RateLimiting:IntegrationTest` (default 10 per 60 seconds) limits connection tests.
+
+`RateLimiting:AISettings` (default 10 requests per 60 seconds) limits changes of the workspace's AI setting per user.
 
 ---
 
@@ -1313,17 +1301,13 @@ It is not intended to contain production secrets.
   "AiProvider": {
     "Provider": "OpenAICompatible",
     "Model": "CONFIGURED_MODEL",
-    "TimeoutSeconds": 90,
-    "MaxRetries": 2,
-    "MaxOutputTokens": 4000
+    "BaseUrl": "https://api.openai.com/v1",
+    "TimeoutSeconds": 240
   },
   "Investigations": {
     "DefaultTimeRangeMinutes": 30,
     "MaximumTimeRangeHours": 24,
-    "MaximumInvestigationDurationMinutes": 10,
-    "MaxAiInputTokens": 12000,
-    "MaxAiOutputTokens": 4000,
-    "MaxAiRequestsPerInvestigation": 3
+    "MaximumInvestigationDurationMinutes": 10
   },
   "Evidence": {
     "MaximumEvidenceItems": 200,
@@ -1349,7 +1333,9 @@ It is not intended to contain production secrets.
     "MaximumAttempts": 3,
     "InitialRetryDelaySeconds": 5,
     "MaximumRetryDelaySeconds": 300,
-    "ExecutionTimeLimitSeconds": 600
+    "ExecutionTimeLimitSeconds": 600,
+    "AnalysisMaximumAttempts": 3,
+    "AnalysisTimeLimitSeconds": 600
   },
   "Security": {
     "IntegrationEndpoints": {

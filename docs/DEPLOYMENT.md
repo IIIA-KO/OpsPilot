@@ -776,6 +776,8 @@ Database changes should follow an expand-and-contract approach when compatibilit
 
 Avoid migrations that make rollback impossible unless explicitly documented.
 
+When you update from a version without AI analysis, stop every old Worker before you start a new one. An old Worker takes an analysis job, does nothing and marks the investigation as completed.
+
 ### 7.12 Rollback
 
 Application rollback should use a previously deployed immutable image.
@@ -1404,10 +1406,12 @@ Procedure:
 1. Verify provider availability.
 2. Check authentication and quota.
 3. Inspect provider error responses.
-4. Verify request limits and timeouts.
+4. Verify request limits and timeouts. A model on your own hardware can need more than the default 240 seconds per call (`AiProvider:TimeoutSeconds`, `CONFIGURATION.md` §9).
 5. Retry only when the error is considered transient.
 6. Preserve investigation evidence.
 7. Report the failure clearly to the user.
+
+For `Analysis.InvalidOutput`, the Worker log names the places and rules that the answer broke, and evidence IDs that do not exist, but never its text. If it happens often, choose a stronger model (`AI_EVALUATION.md`).
 
 AI provider failure must not corrupt already collected evidence.
 

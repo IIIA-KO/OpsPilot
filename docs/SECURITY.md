@@ -425,6 +425,7 @@ Decided 2026-12-20 (`OPEN_DECISIONS.md` D-23). Sections 9.1–9.4 explain the re
 - **Always blocked, even with an allowlist:** loopback (`127.0.0.0/8`, `::1`), unspecified (`0.0.0.0/8`, `::`), link-local (`169.254.0.0/16`, `fe80::/10`, which covers cloud metadata such as `169.254.169.254` and the ECS task metadata endpoint), other known metadata addresses (`fd00:ec2::254`), multicast and broadcast.
 - **Blocked by default:** private and shared ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`).
 - **Allowlist:** an operator may allow specific CIDR ranges or hostnames through one global allowlist in deployment configuration (`CONFIGURATION.md`). Workspace users and administrators cannot change or widen it through the application.
+- **AI provider:** the same rules with an allowlist of its own (`Security:AiEndpoints`), because evidence is sent there. Neither list applies to the other. `http` only for an address on the AI list (ADR 0019).
 - **Hosted demo:** the allowlist contains only the demo's own internal telemetry hostnames (see D-24); no customer endpoints are accepted.
 
 ### 9.1 Endpoint validation
@@ -556,7 +557,7 @@ Examples:
 - Database connection strings.
 - Common cloud credential formats.
 
-Redaction should happen before telemetry is included in AI context.
+Redaction happens before telemetry is stored, and again on the stored evidence right before it is included in AI context.
 
 It also applies, always, to every persisted evidence item and to OpsPilot's own logs. One shared `SensitiveDataRedactor` rule set is used in both places; operators may add patterns but cannot disable it (decided 2026-12-20, `OPEN_DECISIONS.md` D-20).
 
@@ -654,6 +655,8 @@ Before sending telemetry to an external AI provider, the operator must understan
 - Which redaction rules are active.
 
 Self-hosted deployments must allow operators to select and configure the AI provider.
+
+A workspace sends nothing until an Owner or Admin switches the analysis on. The exact redacted text that was sent is stored, readable by the members of the workspace, and deleted together with the evidence (ADR 0019, 0040).
 
 The hosted demo must use synthetic data only.
 

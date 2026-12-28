@@ -429,7 +429,6 @@ Examples:
 - `InvestigationNotFoundException`
 - `InvalidInvestigationStateException`
 - `IntegrationConnectionException`
-- `AiProviderException`
 
 Do not expose internal exception messages or stack traces to API consumers.
 
@@ -469,15 +468,15 @@ Use strongly typed options for structured configuration.
 Example:
 
 ```csharp
-public sealed class AiProviderOptions
+public sealed class AIProviderOptions
 {
     public const string SectionName = "AiProvider";
 
-    public string Provider { get; init; } = string.Empty;
+    public string? Provider { get; init; }
 
-    public string Model { get; init; } = string.Empty;
+    public string? Model { get; init; }
 
-    public int TimeoutSeconds { get; init; } = 60;
+    public int TimeoutSeconds { get; init; } = 240;
 }
 ```
 

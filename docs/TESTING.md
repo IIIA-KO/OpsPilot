@@ -685,6 +685,16 @@ Live evaluations may incur costs and produce non-deterministic results.
 
 They should therefore be isolated from ordinary CI.
 
+The tests are in `OpsPilot.AI.Tests` and are skipped unless `AI_EVALUATION_PROVIDER` is set. They send only made-up incidents:
+
+```bash
+AI_EVALUATION_PROVIDER=OpenAICompatible AI_EVALUATION_MODEL=MODEL AI_EVALUATION_BASE_URL=http://localhost:11434/v1 \
+AI_EVALUATION_OUTPUT=/path/for/results \
+dotnet test --project tests/OpsPilot.AI.Tests -c Release --filter-class '*LiveModelTests'
+```
+
+`AI_EVALUATION_API_KEY` holds the key of a hosted model, and `AI_EVALUATION_INCIDENT` runs one incident only. A rejected answer is explained by the places and rules that it broke. Record the results in `AI_EVALUATION.md`.
+
 ## 13. AI Evaluation Dataset
 
 Maintain a version-controlled dataset of synthetic investigation scenarios.

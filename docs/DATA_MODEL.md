@@ -589,7 +589,7 @@ Do not store credentials, complete provider responses, or unbounded raw query re
 
 ### Retention
 
-The Worker's maintenance deletes the evidence and collection rows of an investigation `Retention:EvidenceDays` (90 by default) after it completed, failed or was cancelled. The investigation itself stays.
+The Worker's maintenance deletes the evidence, the collection rows and the AI requests (§5.7.1) of an investigation `Retention:EvidenceDays` (90 by default) after it completed, failed or was cancelled. The investigation itself stays.
 
 ---
 
@@ -609,55 +609,18 @@ Previous results should remain available for comparison and debugging.
 | WorkspaceId | UUID | Yes | Owning workspace |
 | InvestigationId | UUID | Yes | Associated investigation |
 | Version | INTEGER | Yes | Sequential result version |
-| Provider | VARCHAR(100) | Yes | AI provider identifier |
-| Model | VARCHAR(150) | No | Model identifier |
-| Status | VARCHAR(30) | Yes | Result status |
-| Summary | TEXT | No | High-level analysis summary |
-| StructuredResult | JSONB | No | Validated structured AI response |
-| ConfidenceExplanation | TEXT | No | Explanation of confidence and uncertainty |
-| TokenUsage | JSONB | No | Optional provider usage metadata |
-| ProcessingDurationMs | BIGINT | No | Analysis duration |
+| Provider | VARCHAR(50) | Yes | AI provider identifier |
+| Model | VARCHAR(200) | Yes | Model identifier |
+| PromptVersion | VARCHAR(100) | Yes | Version of the instructions and schema |
+| SchemaVersion | VARCHAR(20) | Yes | Version of the content |
+| Content | JSONB | Yes | The validated structured AI response |
+| InputTokens, OutputTokens | INTEGER | No | Usage of all calls of this analysis, when the provider reports it |
+| DurationMs | BIGINT | Yes | Analysis duration |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 
-### Status
+There is no status: only valid results are stored. A failed analysis is a failed investigation with a reason.
 
-Initial values:
-
-- `Pending`
-- `Completed`
-- `Failed`
-
-### StructuredResult
-
-The JSON structure must follow the application-defined AI response contract.
-
-An example:
-
-```json
-{
-  "summary": "The authentication service experienced increased request latency.",
-  "hypotheses": [
-    {
-      "title": "Thread pool starvation",
-      "description": "Worker thread availability may have been insufficient.",
-      "confidence": "Medium",
-      "supportingEvidenceIds": [
-        "00000000-0000-0000-0000-000000000001"
-      ],
-      "contradictingEvidenceIds": [],
-      "recommendedNextSteps": [
-        "Inspect thread pool queue length.",
-        "Compare request latency with available worker threads."
-      ]
-    }
-  ],
-  "limitations": [
-    "No distributed trace data was available."
-  ]
-}
-```
-
-The example UUID is illustrative.
+The content follows `investigation-analysis.v1.schema.json` (AI_DESIGN §7).
 
 ### Validation Rules
 
@@ -689,9 +652,23 @@ Avoid maintaining a separate `IsLatest` flag unless there is a measured performa
 
 Only send the evidence and context necessary for the current analysis.
 
-Do not persist full prompts or provider request payloads by default.
+Do not persist full prompts or provider request payloads, with one exception: the redacted context of §5.7.1.
 
-If prompt auditing is introduced later, it must follow explicit privacy and retention rules.
+## 5.7.1 AnalysisRequest
+
+Records what was sent to the AI provider (ADR 0040). It is written before the call and never changes.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| Id | UUID | Yes | Primary key |
+| WorkspaceId, InvestigationId | UUID | Yes | Owning workspace and investigation |
+| JobId | UUID | Yes | The job that sent it. No foreign key, because finished jobs are deleted earlier |
+| Provider, Model, PromptVersion | VARCHAR | Yes | Where it went, and with which instructions |
+| Context | TEXT | Yes | The exact redacted JSON. Text and not JSONB, because JSONB would change it |
+| EvidenceIds | UUID[] | Yes | The evidence in it |
+| CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
+
+The maintenance deletes it together with the evidence of the investigation.
 
 ---
 
@@ -737,11 +714,10 @@ Initial values:
 
 ### Job Types
 
-Initial values may include:
+Values:
 
-- `RunInvestigation`
-- `CollectEvidence`
-- `AnalyzeInvestigation`
+- `RunInvestigation`: collects the evidence and queues the analysis in the write that finishes it
+- `AnalyzeInvestigation`: asks the AI provider and stores the result (ADR 0040)
 
 The implementation should avoid creating unnecessary job types for operations that can execute synchronously.
 
@@ -922,7 +898,7 @@ Initial values:
 - `Authentication.Failed`
 - `Authorization.Denied`
 
-Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `Investigation.Cancelled`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
+Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`, `.AIAnalysisEnabled`, `.AIAnalysisDisabled`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `Investigation.Cancelled`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
 
 ### Rules
 
@@ -1059,6 +1035,7 @@ CREATE TABLE workspaces (
     slug VARCHAR(100) NOT NULL UNIQUE,
     description VARCHAR(500),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    ai_analysis_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
 );
@@ -1300,28 +1277,39 @@ CREATE TABLE investigation_results (
     workspace_id UUID NOT NULL,
     investigation_id UUID NOT NULL,
     version INTEGER NOT NULL,
-    provider VARCHAR(100) NOT NULL,
-    model VARCHAR(150),
-    status VARCHAR(30) NOT NULL,
-    summary TEXT,
-    structured_result JSONB,
-    confidence_explanation TEXT,
-    token_usage JSONB,
-    processing_duration_ms BIGINT,
+    provider VARCHAR(50) NOT NULL,
+    model VARCHAR(200) NOT NULL,
+    prompt_version VARCHAR(100) NOT NULL,
+    schema_version VARCHAR(20) NOT NULL,
+    content JSONB NOT NULL,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    duration_ms BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
 
-    CONSTRAINT fk_result_investigation
-        FOREIGN KEY (workspace_id, investigation_id)
+    FOREIGN KEY (workspace_id, investigation_id)
         REFERENCES investigations(workspace_id, id),
+    UNIQUE (workspace_id, investigation_id, version)
+);
+```
 
-    CONSTRAINT uq_investigation_result_version
-        UNIQUE (investigation_id, version),
+### 8.7.1 Analysis Requests
 
-    CONSTRAINT ck_result_version
-        CHECK (version > 0),
+```sql
+CREATE TABLE analysis_requests (
+    id UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL,
+    investigation_id UUID NOT NULL,
+    job_id UUID NOT NULL,
+    provider VARCHAR(50) NOT NULL,
+    model VARCHAR(200) NOT NULL,
+    prompt_version VARCHAR(100) NOT NULL,
+    context TEXT NOT NULL,
+    evidence_ids UUID[] NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
 
-    CONSTRAINT ck_result_status
-        CHECK (status IN ('Pending', 'Completed', 'Failed'))
+    FOREIGN KEY (workspace_id, investigation_id)
+        REFERENCES investigations(workspace_id, id)
 );
 ```
 

@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis (facts, hypotheses, next steps). OpsPilot never changes the systems it observes. Self-hosted with Docker Compose; a public demo runs on AWS with synthetic telemetry only.
 
-**Current state:** Phases 0, 1, 2, 2.5, 3 and 4 are implemented: the solution, investigations, background jobs, authentication, Prometheus and Loki integrations, evidence collection, tests and Docker Compose. The analysis step is still empty. Next step: Phase 5 of `docs/IMPLEMENTATION_PLAN.md` (AI investigation).
+**Current state:** Phases 0, 1, 2, 2.5, 3, 4 and 5 are implemented: the solution, investigations, background jobs, authentication, Prometheus and Loki integrations, evidence collection, AI analysis with an RCA draft, tests and Docker Compose. Next step: Phase 5.5 of `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Stack
 
@@ -19,7 +19,7 @@ AI-assisted incident investigation for engineering teams. An engineer opens an i
 src/OpsPilot.{Domain,Application,Infrastructure,Api,Worker}
 src/Shared/                                                (compiled into Api and Worker)
 src/OpsPilot.Integrations.{Abstractions,Prometheus,Loki}
-src/OpsPilot.AI.{Abstractions,OpenAICompatible,Anthropic}  (planned, Phase 5)
+src/OpsPilot.AI.{Abstractions,OpenAICompatible,Anthropic}
 frontend/opspilot-web/
 tests/OpsPilot.*.Tests/
 docker-compose.yml, docker-compose.dev.yml
@@ -52,6 +52,7 @@ Read only the documents a task needs. Detailed rules live in the documents; do n
 | Configuration | `docs/CONFIGURATION.md` |
 | Synthetic demo | `docs/DEMO_ENVIRONMENT.md` |
 | Testing | `docs/TESTING.md` |
+| Results of the AI evaluation | `docs/AI_EVALUATION.md` |
 | Coding conventions | `docs/DEVELOPMENT_GUIDE.md` |
 | Frontend structure and behaviour | `docs/FRONTEND_DESIGN.md` |
 | Agent workflow and behaviour | `docs/AI_AGENT_GUIDE.md` |
