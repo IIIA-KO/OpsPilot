@@ -35,12 +35,15 @@ public sealed class AnalysisTests : DatabaseTest
         Assert.Equal(AnalysisPrompt.Instructions, sent.Instructions);
         AnalysisRequest request = Assert.Single(await this.RequestsAsync(id));
         Assert.Equal(Assert.Single(sent.Messages).Text, request.Context);
-        Assert.Equal(StubAIProvider.EvidenceIds(sent), request.EvidenceIds);
+        Assert.Equal(["E1", "E2", "E3"], StubAIProvider.EvidenceNames(sent));
+        Assert.Equal(3, request.EvidenceIds.Distinct().Count());
         Assert.Equal(new AnalysisOrigin("Stub", "stub-model", AnalysisPrompt.Version), request.Origin);
         InvestigationResult stored = Assert.IsType<InvestigationResult>(await this.ResultAsync(id));
         Assert.Equal((1, "1.0", 100, 20), (stored.Version, stored.SchemaVersion, stored.InputTokens, stored.OutputTokens));
         Assert.Equal(request.Origin, stored.Origin);
-        Assert.Equal("Slow database", AnalysisDetails.FromResult(stored).RcaDraft.LikelyCause?.Title);
+        LikelyCause cause = Assert.IsType<LikelyCause>(AnalysisDetails.FromResult(stored).RcaDraft.LikelyCause);
+        Assert.Equal("Slow database", cause.Title);
+        Assert.Equal(request.EvidenceIds, cause.SupportingEvidenceIds);
     }
 
     [Fact]
@@ -154,11 +157,10 @@ public sealed class AnalysisTests : DatabaseTest
     public async Task Analyze_ShouldAskOnceForACorrection_WhenTheAnswerIsInvalid()
     {
         Guid id = await this.CollectedAsync();
-        var unknown = Guid.NewGuid();
         this.Provider.Answer = (request, _) => Task.FromResult<Result<AICompletion>>(StubAIProvider.Completion(
             this.Provider.Requests.Count == 1
-                ? StubAIProvider.Report(unknown)
-                : StubAIProvider.Report(StubAIProvider.EvidenceIds(request))
+                ? StubAIProvider.Report("E99")
+                : StubAIProvider.Report(StubAIProvider.EvidenceNames(request))
         ));
 
         ProcessingResult result = await this.AnalyzeAsync();
@@ -167,7 +169,7 @@ public sealed class AnalysisTests : DatabaseTest
         Assert.Equal(2, this.Provider.Requests.Count);
         IReadOnlyList<AIMessage> repair = this.Provider.Requests.Last().Messages;
         Assert.Equal([AIRole.User, AIRole.Assistant, AIRole.User], repair.Select(x => x.Role));
-        Assert.Contains($"$.findings[0].evidenceIds: cites {unknown}, which is not in the evidence array", repair[2].Text, StringComparison.Ordinal);
+        Assert.Contains("$.findings[0].evidenceIds: cites E99, which is not in the evidence array", repair[2].Text, StringComparison.Ordinal);
         InvestigationResult stored = Assert.IsType<InvestigationResult>(await this.ResultAsync(id));
         Assert.Equal((200, 40), (stored.InputTokens, stored.OutputTokens));
     }
@@ -231,7 +233,7 @@ public sealed class AnalysisTests : DatabaseTest
         {
             Assert.IsType<InvestigationDetails>((await this.Host.CancelAsync(id)).Value);
 
-            return StubAIProvider.Completion(StubAIProvider.Report(StubAIProvider.EvidenceIds(request)));
+            return StubAIProvider.Completion(StubAIProvider.Report(StubAIProvider.EvidenceNames(request)));
         };
 
         ProcessingResult result = await this.AnalyzeAsync();
@@ -268,7 +270,7 @@ public sealed class AnalysisTests : DatabaseTest
                 other = await this.Host.RunJobAsync(await this.Host.ClaimedAsync("other"));
             }
 
-            return StubAIProvider.Completion(StubAIProvider.Report(StubAIProvider.EvidenceIds(request)));
+            return StubAIProvider.Completion(StubAIProvider.Report(StubAIProvider.EvidenceNames(request)));
         };
 
         ProcessingResult result = await this.AnalyzeAsync();

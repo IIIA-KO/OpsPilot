@@ -4,7 +4,7 @@ namespace OpsPilot.AI.Abstractions;
 
 public static class AnalysisPrompt
 {
-    public const string Version = "investigation-analysis.v1";
+    public const string Version = "investigation-analysis.v2";
 
     public static string Instructions { get; } = Read($"{Version}.md");
 

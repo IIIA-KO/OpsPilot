@@ -15,7 +15,7 @@ public sealed class StubAIProvider : IAIProvider
     public ConcurrentQueue<AIRequest> Requests { get; } = new();
 
     public Func<AIRequest, CancellationToken, Task<Result<AICompletion>>> Answer { get; set; } =
-        (request, _) => Task.FromResult<Result<AICompletion>>(Completion(Report(EvidenceIds(request))));
+        (request, _) => Task.FromResult<Result<AICompletion>>(Completion(Report(EvidenceNames(request))));
 
     public Task<Result<AICompletion>> CompleteAsync(AIRequest request, CancellationToken cancellationToken)
     {
@@ -27,18 +27,18 @@ public sealed class StubAIProvider : IAIProvider
     public static AICompletion Completion(string text, AIFinishReason reason = AIFinishReason.Completed) =>
         new(text, reason, 100, 20);
 
-    public static Guid[] EvidenceIds(AIRequest request)
+    public static string[] EvidenceNames(AIRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         using var context = JsonDocument.Parse(request.Messages[0].Text);
 
-        return [.. context.RootElement.GetProperty("evidence").EnumerateArray().Select(x => x.GetProperty("id").GetGuid())];
+        return [.. context.RootElement.GetProperty("evidence").EnumerateArray().Select(x => x.GetProperty("id").GetString()!)];
     }
 
-    public static string Report(params Guid[] evidenceIds)
+    public static string Report(params string[] evidence)
     {
-        string ids = JsonSerializer.Serialize(evidenceIds);
+        string ids = JsonSerializer.Serialize(evidence);
 
         return $$$"""
             {"schemaVersion":"1.0","summary":"The API was slow.","severityAssessment":{"level":"Medium","explanation":"Some requests were slow."},
@@ -62,7 +62,7 @@ public sealed class StubAIProvider : IAIProvider
             1,
             new AnalysisOrigin("Stub", "stub-model", AnalysisPrompt.Version),
             "1.0",
-            Report(Guid.NewGuid()),
+            Report(Guid.NewGuid().ToString()),
             new AnalysisUsage(100, 20, TimeSpan.FromSeconds(1)),
             createdAt
         );

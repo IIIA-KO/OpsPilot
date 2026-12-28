@@ -70,7 +70,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^E[0-9]{1,4}$"
             },
             "maxItems": 30,
             "minItems": 1
@@ -103,7 +103,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^E[0-9]{1,4}$"
             },
             "maxItems": 30,
             "minItems": 1
@@ -146,7 +146,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^E[0-9]{1,4}$"
             },
             "maxItems": 30,
             "minItems": 1
@@ -203,7 +203,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^E[0-9]{1,4}$"
             },
             "maxItems": 30,
             "minItems": 1
@@ -212,7 +212,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^E[0-9]{1,4}$"
             },
             "maxItems": 30
           },
@@ -282,7 +282,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^E[0-9]{1,4}$"
             },
             "maxItems": 30,
             "minItems": 2
@@ -344,7 +344,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^E[0-9]{1,4}$"
             },
             "maxItems": 30
           },

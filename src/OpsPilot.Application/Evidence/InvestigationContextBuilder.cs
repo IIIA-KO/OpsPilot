@@ -10,7 +10,17 @@ using OpsPilot.Domain.Evidence;
 
 namespace OpsPilot.Application.Evidence;
 
-public sealed record InvestigationContext(string Json, IReadOnlyList<Guid> EvidenceIds, int TotalEvidenceCount);
+public sealed record InvestigationContext(
+    string Json,
+    IReadOnlyList<Guid> EvidenceIds,
+    int TotalEvidenceCount,
+    IReadOnlySet<Guid> MetricIds,
+    bool IsIncomplete
+)
+{
+    // Models make mistakes when they copy a UUID, so they see the position in EvidenceIds instead.
+    public static string NameOf(int index) => string.Create(CultureInfo.InvariantCulture, $"E{index + 1}");
+}
 
 public sealed class InvestigationContextBuilder
 {
@@ -81,10 +91,11 @@ public sealed class InvestigationContextBuilder
 
         int free = maximumCharacters - Serialize([]).Length - ReducedNoteLength;
         List<ContextEvidence> included = [];
+        List<EvidenceItem> includedItems = [];
         foreach (EvidenceItem item in Prioritize(items))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (this.Clean(item) is not { } evidence)
+            if (this.Clean(item, InvestigationContext.NameOf(included.Count)) is not { } evidence)
             {
                 continue;
             }
@@ -94,6 +105,7 @@ public sealed class InvestigationContextBuilder
             {
                 free -= length;
                 included.Add(evidence);
+                includedItems.Add(item);
             }
         }
 
@@ -105,7 +117,14 @@ public sealed class InvestigationContextBuilder
             ));
         }
 
-        return new InvestigationContext(Serialize(included), [.. included.Select(x => x.Id)], items.Count);
+        return new InvestigationContext(
+            Serialize(included),
+            [.. includedItems.Select(x => x.Id)],
+            items.Count,
+            includedItems.Where(x => x.Type == EvidenceType.Metric).Select(x => x.Id).ToHashSet(),
+            included.Count < items.Count
+                || ordered.Any(x => x.Outcome == CollectionOutcome.Failed || x.IsTruncated || x.WithheldCount > 0)
+        );
     }
 
     // Takes one item of each signal in turn, so that no signal can use up the space of the others.
@@ -169,7 +188,7 @@ public sealed class InvestigationContextBuilder
     }
 
     // The operator can add a rule after the evidence was stored, so it is redacted again before it is sent.
-    private ContextEvidence? Clean(EvidenceItem item)
+    private ContextEvidence? Clean(EvidenceItem item, string name)
     {
         try
         {
@@ -177,7 +196,7 @@ public sealed class InvestigationContextBuilder
             JsonNode content = this.Clean(stored)!;
 
             return new ContextEvidence(
-                item.Id,
+                name,
                 item.Type,
                 item.Signal,
                 item.Source,
@@ -243,7 +262,7 @@ public sealed class InvestigationContextBuilder
     );
 
     private sealed record ContextEvidence(
-        Guid Id,
+        string Id,
         EvidenceType Type,
         EvidenceSignal? Signal,
         string Source,

@@ -1,12 +1,26 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using OpsPilot.AI.Abstractions;
+using OpsPilot.Application.Evidence;
 
 namespace OpsPilot.Application.Analysis;
 
 internal sealed record CheckedReport(AnalysisReport? Report, IReadOnlyList<string> Problems);
 
-internal static class AnalysisReportReader
+internal static partial class AnalysisReportReader
 {
+    private static readonly (string List, string Property)[] Citations =
+    [
+        ("impact", "evidenceIds"),
+        ("timeline", "evidenceIds"),
+        ("findings", "evidenceIds"),
+        ("hypotheses", "supportingEvidenceIds"),
+        ("hypotheses", "contradictingEvidenceIds"),
+        ("correlations", "evidenceIds"),
+        ("recommendedActions", "evidenceIds"),
+    ];
+
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
@@ -19,9 +33,9 @@ internal static class AnalysisReportReader
 
     private static readonly AnalysisSchema Schema = new(AnalysisPrompt.ResponseSchema);
 
-    public static CheckedReport Read(string text, IReadOnlyCollection<Guid> evidenceIds)
+    public static CheckedReport Read(string text, InvestigationContext context)
     {
-        ArgumentNullException.ThrowIfNull(evidenceIds);
+        ArgumentNullException.ThrowIfNull(context);
 
         try
         {
@@ -32,8 +46,13 @@ internal static class AnalysisReportReader
                 return new CheckedReport(null, problems);
             }
 
-            AnalysisReport report = document.RootElement.Deserialize<AnalysisReport>(Options)!;
-            problems = [.. References(report, evidenceIds.ToHashSet())];
+            JsonObject answer = JsonObject.Create(document.RootElement)!;
+            var names = context.EvidenceIds
+                .Select((id, index) => (Id: id, Name: InvestigationContext.NameOf(index)))
+                .ToDictionary(x => x.Name, x => x.Id, StringComparer.Ordinal);
+            List<string> unknown = ReplaceNames(answer, names);
+            AnalysisReport report = answer.Deserialize<AnalysisReport>(Options)! with { EvidenceNames = names };
+            problems = [.. unknown, .. References(report), .. Placeholders(report, context)];
 
             return new CheckedReport(problems.Count == 0 ? report : null, problems);
         }
@@ -48,26 +67,35 @@ internal static class AnalysisReportReader
 
     public static AnalysisReport Restore(string content) => JsonSerializer.Deserialize<AnalysisReport>(content, Options)!;
 
-    private static IEnumerable<string> References(AnalysisReport report, HashSet<Guid> known)
+    // Puts the ID of the evidence in the place of the name that the model saw.
+    private static List<string> ReplaceNames(JsonObject answer, Dictionary<string, Guid> known)
     {
-        (string Path, IReadOnlyList<Guid> Ids)[] citations =
-        [
-            .. report.Impact.Select((x, i) => ($"$.impact[{i}].evidenceIds", x.EvidenceIds)),
-            .. report.Timeline.Select((x, i) => ($"$.timeline[{i}].evidenceIds", x.EvidenceIds)),
-            .. report.Findings.Select((x, i) => ($"$.findings[{i}].evidenceIds", x.EvidenceIds)),
-            .. report.Hypotheses.Select((x, i) => ($"$.hypotheses[{i}].supportingEvidenceIds", x.SupportingEvidenceIds)),
-            .. report.Hypotheses.Select((x, i) => ($"$.hypotheses[{i}].contradictingEvidenceIds", x.ContradictingEvidenceIds)),
-            .. report.Correlations.Select((x, i) => ($"$.correlations[{i}].evidenceIds", x.EvidenceIds)),
-            .. report.RecommendedActions.Select((x, i) => ($"$.recommendedActions[{i}].evidenceIds", x.EvidenceIds)),
-        ];
-        foreach ((string path, IReadOnlyList<Guid> ids) in citations)
+        List<string> problems = [];
+        foreach ((string list, string property) in Citations)
         {
-            foreach (Guid id in ids.Where(x => !known.Contains(x)).Distinct())
+            JsonArray entries = answer[list]!.AsArray();
+            for (int i = 0; i < entries.Count; i++)
             {
-                yield return $"{path}: cites {id}, which is not in the evidence array";
+                string[] names = [.. entries[i]![property]!.AsArray().Select(x => x!.GetValue<string>())];
+                problems.AddRange(names
+                    .Where(x => !known.ContainsKey(x))
+                    .Distinct()
+                    .Select(x => $"$.{list}[{i}].{property}: cites {x.Trim()}, which is not in the evidence array"));
+                entries[i]![property] = new JsonArray([.. names.Select(x => JsonValue.Create(known.GetValueOrDefault(x)))]);
             }
         }
 
+        return problems;
+    }
+
+    // The telemetry can contain the same words, and quoting them is correct.
+    private static IEnumerable<string> Placeholders(AnalysisReport report, InvestigationContext context) =>
+        report.Hypotheses.SelectMany((x, i) => new[] { ("title", x.Title), ("description", x.Description) }
+            .Where(y => Placeholder.Matches(y.Item2).Any(z => !context.Json.Contains(z.Value, StringComparison.OrdinalIgnoreCase)))
+            .Select(y => $"$.hypotheses[{i}].{y.Item1}: contains a placeholder in brackets instead of a fact"));
+
+    private static IEnumerable<string> References(AnalysisReport report)
+    {
         for (int i = 0; i < report.Correlations.Count; i++)
         {
             if (report.Correlations[i].EvidenceIds.Distinct().Count() < 2)
@@ -99,4 +127,7 @@ internal static class AnalysisReportReader
             }
         }
     }
+
+    [GeneratedRegex(@"\[(component|behaviou?r|mechanism|condition)\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Placeholder { get; }
 }

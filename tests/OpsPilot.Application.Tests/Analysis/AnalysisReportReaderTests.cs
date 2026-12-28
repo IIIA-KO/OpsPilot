@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpsPilot.Application.Analysis;
+using OpsPilot.Application.Evidence;
 
 namespace OpsPilot.Application.Tests.Analysis;
 
@@ -20,8 +21,8 @@ public sealed class AnalysisReportReaderTests
         string stored = AnalysisReportReader.Serialize(report);
         Assert.Equal(stored, AnalysisReportReader.Serialize(AnalysisReportReader.Restore(stored)));
         Assert.True(JsonElement.DeepEquals(
-            JsonElement.Parse(Valid().ToJsonString()),
-            JsonElement.Parse(stored.Replace("+00:00", "Z", StringComparison.Ordinal))
+            JsonElement.Parse(stored.Replace("+00:00", "Z", StringComparison.Ordinal)),
+            JsonElement.Parse(Stored(Valid()).ToJsonString())
         ));
     }
 
@@ -36,10 +37,76 @@ public sealed class AnalysisReportReaderTests
     public void Read_ShouldRejectEvidenceThatWasNotSent(string list, string property)
     {
         JsonObject report = Valid();
-        var unknown = Guid.NewGuid();
-        report[list]![0]![property] = new JsonArray((property.StartsWith("contradicting", StringComparison.Ordinal) ? Second : First).ToString(), unknown.ToString());
+        report[list]![0]![property] = new JsonArray(property.StartsWith("contradicting", StringComparison.Ordinal) ? "E2" : "E1", "E3");
 
-        AssertRejected(report, $"$.{list}[0].{property}: cites {unknown}, which is not in the evidence array");
+        AssertRejected(report, $"$.{list}[0].{property}: cites E3, which is not in the evidence array");
+    }
+
+    [Theory]
+    [InlineData("00000000-0000-7000-9000-000000000001")]
+    [InlineData("e1")]
+    [InlineData("E12345")]
+    [InlineData("sentinel")]
+    public void Read_ShouldRejectAnythingButAShortEvidenceName(string name)
+    {
+        JsonObject report = Valid();
+        report["findings"]![0]!["evidenceIds"] = new JsonArray(name);
+
+        AssertRejected(report, "$.findings[0].evidenceIds[0]: must match");
+        Assert.DoesNotContain(name, Assert.Single(Read(report).Problems), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("title", "[Component] is slow")]
+    [InlineData("description", "orders-api fails because [mechanism]")]
+    public void Read_ShouldRejectPlaceholderInsteadOfAFact(string property, string text)
+    {
+        JsonObject report = Valid();
+        report["hypotheses"]![0]![property] = text;
+
+        AssertRejected(report, $"$.hypotheses[0].{property}: contains a placeholder");
+    }
+
+    [Fact]
+    public void Read_ShouldAcceptPlaceholderText_WhenTheEvidenceContainsIt()
+    {
+        JsonObject report = Valid();
+        report["hypotheses"]![0]!["description"] = "The query fails on the column [Condition].";
+
+        Assert.NotNull(Read(report, """{"message":"Invalid column [condition]"}""").Report);
+    }
+
+    [Fact]
+    public void Read_ShouldRejectConfidenceChangesOfTheModel()
+    {
+        AssertRejected(WithNoChanges(Valid()), "$: has a property that the schema does not define");
+    }
+
+    [Fact]
+    public void Read_ShouldNotVisitTheItemsOfAListThatIsTooLong()
+    {
+        JsonObject report = Valid();
+        report["recommendedActions"] = new JsonArray([.. Enumerable.Range(0, 5000).Select(_ => new JsonObject())]);
+
+        Assert.StartsWith("$.recommendedActions: allows at most", Assert.Single(Read(report).Problems), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Read_ShouldRejectHypothesisIdThatEndsWithALineBreak()
+    {
+        JsonObject report = Valid();
+        report["hypotheses"]![0]!["id"] = "hypothesis-1\n";
+
+        AssertRejected(report, "$.hypotheses[0].id: must match");
+    }
+
+    [Fact]
+    public void Read_ShouldAcceptOtherTextInBrackets()
+    {
+        JsonObject report = Valid();
+        report["hypotheses"]![0]!["description"] = "The log says [error] for items[0].";
+
+        Assert.NotNull(Read(report).Report);
     }
 
     [Theory]
@@ -75,7 +142,7 @@ public sealed class AnalysisReportReaderTests
     public void Read_ShouldRejectCorrelationOfOneItemWithItself()
     {
         JsonObject report = Valid();
-        report["correlations"]![0]!["evidenceIds"] = new JsonArray(First.ToString(), First.ToString());
+        report["correlations"]![0]!["evidenceIds"] = new JsonArray("E1", "E1");
 
         AssertRejected(report, "$.correlations[0].evidenceIds: needs at least 2 different items");
     }
@@ -93,7 +160,7 @@ public sealed class AnalysisReportReaderTests
     public void Read_ShouldRejectContradictingReferences()
     {
         JsonObject report = Valid();
-        report["hypotheses"]![0]!["contradictingEvidenceIds"] = new JsonArray(First.ToString());
+        report["hypotheses"]![0]!["contradictingEvidenceIds"] = new JsonArray("E1");
         report["hypotheses"]!.AsArray().Add(report["hypotheses"]![0]!.DeepClone());
         report["recommendedActions"]![0]!["relatedHypothesisIds"] = new JsonArray("hypothesis-9");
 
@@ -136,7 +203,7 @@ public sealed class AnalysisReportReaderTests
     [InlineData("""{"\ud800":1}""")]
     public void Read_ShouldRejectTextThatIsNotOneJsonObject(string text)
     {
-        CheckedReport read = AnalysisReportReader.Read(text, [First]);
+        CheckedReport read = AnalysisReportReader.Read(text, Context("{}", First));
 
         Assert.Null(read.Report);
         Assert.NotEmpty(read.Problems);
@@ -181,7 +248,29 @@ public sealed class AnalysisReportReaderTests
         return copy;
     }
 
-    private static CheckedReport Read(JsonObject report) => AnalysisReportReader.Read(report.ToJsonString(), [First, Second]);
+    private static JsonObject Stored(JsonObject report)
+    {
+        string json = report.ToJsonString()
+            .Replace("\"E1\"", $"\"{First}\"", StringComparison.Ordinal)
+            .Replace("\"E2\"", $"\"{Second}\"", StringComparison.Ordinal);
+        JsonObject stored = WithNoChanges(JsonNode.Parse(json)!.AsObject());
+        stored["evidenceNames"] = new JsonObject { ["E1"] = First.ToString(), ["E2"] = Second.ToString() };
+
+        return stored;
+    }
+
+    private static JsonObject WithNoChanges(JsonObject report)
+    {
+        report["confidenceChanges"] = new JsonArray();
+
+        return report;
+    }
+
+    private static InvestigationContext Context(string json, params Guid[] evidenceIds) =>
+        new(json, evidenceIds, evidenceIds.Length, new HashSet<Guid>(), false);
+
+    private static CheckedReport Read(JsonObject report, string context = "{}") =>
+        AnalysisReportReader.Read(report.ToJsonString(), Context(context, First, Second));
 
     private static void AssertRejected(JsonObject report, params string[] problems)
     {
@@ -192,16 +281,16 @@ public sealed class AnalysisReportReaderTests
         Assert.All(problems, x => Assert.Contains(read.Problems, y => y.StartsWith(x, StringComparison.Ordinal)));
     }
 
-    private static JsonObject Valid() => JsonNode.Parse($$$"""
+    private static JsonObject Valid() => JsonNode.Parse("""
         {"schemaVersion":"1.0","summary":"The API was slow.","severityAssessment":{"level":"Medium","explanation":"Some requests."},
-        "impact":[{"description":"Slow requests.","evidenceIds":["{{{First}}}"]}],
-        "timeline":[{"time":"2026-12-20T14:05:00Z","description":"Latency rose.","evidenceIds":["{{{First}}}"]}],
-        "findings":[{"title":"Latency rose","description":"It doubled.","importance":"High","evidenceIds":["{{{First}}}"]}],
+        "impact":[{"description":"Slow requests.","evidenceIds":["E1"]}],
+        "timeline":[{"time":"2026-12-20T14:05:00Z","description":"Latency rose.","evidenceIds":["E1"]}],
+        "findings":[{"title":"Latency rose","description":"It doubled.","importance":"High","evidenceIds":["E1"]}],
         "hypotheses":[{"id":"hypothesis-1","title":"Slow database","description":"Queries waited.","reasoning":"The logs name timeouts.",
-        "confidence":"Medium","supportingEvidenceIds":["{{{First}}}"],"contradictingEvidenceIds":["{{{Second}}}"],
+        "confidence":"Medium","supportingEvidenceIds":["E1"],"contradictingEvidenceIds":["E2"],
         "wouldConfirm":["Slow query log"],"wouldDisprove":["Fast queries"]}],
         "correlations":[{"title":"Same time","description":"Both rose.","relationship":"TemporalCorrelation","confidence":"Low",
-        "evidenceIds":["{{{First}}}","{{{Second}}}"]}],
+        "evidenceIds":["E1","E2"]}],
         "recommendedActions":[{"title":"Add an index","description":"Index the lookup.","type":"Mitigation","priority":"High",
         "relatedHypothesisIds":["hypothesis-1"],"evidenceIds":[],"validation":"Latency falls."}],
         "missingInformation":[],"limitations":[],"overallConfidence":{"level":"Medium","explanation":"One source."}}

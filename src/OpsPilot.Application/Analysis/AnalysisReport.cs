@@ -48,7 +48,17 @@ public sealed record AnalysisReport(
     IReadOnlyList<MissingInformation> MissingInformation,
     IReadOnlyList<string> Limitations,
     ConfidenceAssessment OverallConfidence
-);
+)
+{
+    // The application writes both properties. The schema rejects an answer that has one of them.
+    public IReadOnlyList<ConfidenceChange> ConfidenceChanges { get; init; } = [];
+
+    // Models also name evidence in their sentences ("see E5"), so a reader needs to look a name up.
+    public IReadOnlyDictionary<string, Guid> EvidenceNames { get; init; } = new Dictionary<string, Guid>();
+}
+
+// HypothesisId is null for the overall confidence.
+public sealed record ConfidenceChange(string? HypothesisId, Rating From, Rating To, string Reason);
 
 public sealed record SeverityAssessment(SeverityLevel Level, string Explanation);
 

@@ -58,7 +58,7 @@ internal sealed class Incident
     )
     {
         (double minimum, double maximum, double average, double first, double last) = values;
-        DateTimeOffset peak = Start.AddMinutes(peakMinute);
+        DateTimeOffset peak = At(peakMinute);
         double? change = first == 0 ? null : Math.Round((last - first) / first * 100, 1);
         var content = new MetricContent(
             null,
@@ -75,7 +75,7 @@ internal sealed class Incident
 
     public Incident Log(string service, double minute, string message)
     {
-        DateTimeOffset time = Start.AddMinutes(minute);
+        DateTimeOffset time = At(minute);
         var content = new LogContent(
             time, "error", service, message, false,
             new Dictionary<string, string> { ["service"] = service, ["level"] = "error" }, null
@@ -90,6 +90,8 @@ internal sealed class Incident
 
         return this;
     }
+
+    private static DateTimeOffset At(double minute) => Start.AddSeconds(Math.Round(minute * 60));
 
     private Incident Add(EvidenceType type, EvidenceSignal signal, string summary, string content, DateTimeOffset time)
     {

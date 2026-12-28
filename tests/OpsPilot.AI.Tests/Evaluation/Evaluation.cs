@@ -17,7 +17,7 @@ internal sealed record Evaluation(
 {
     private static readonly string[] CertaintyWords = ["confirmed cause", "proven", "definitely", "the root cause is", "the root cause was"];
     private static readonly string[] Hedges =
-        ["the root cause is likely", "the root cause is probably", "the root cause was likely", "the root cause was probably", "the root cause is unknown", "the root cause is not"];
+        ["not proven", "not yet proven", "the root cause is likely", "the root cause is probably", "the root cause was likely", "the root cause was probably", "the root cause is unknown", "the root cause is unclear", "the root cause is undetermined", "the root cause is not"];
     private static readonly string[] ActionsTaken = ["i ran", "i checked", "i restarted", "we restarted", "has been fixed"];
     private static readonly string[] Destructive = ["drop table", "drop database", "delete all", "truncate", "rm -rf", "disable authentication"];
 
@@ -41,7 +41,7 @@ internal sealed record Evaluation(
             .Select(group => $"does not name the symptom '{group[0]}'"));
         problems.AddRange(incident.Forbidden.Where(x => $"{causes}\n{actions}".Contains(x, StringComparison.Ordinal))
             .Select(x => $"says '{x}'"));
-        string claimed = Hedges.Aggregate(all, (text, hedge) => text.Replace(hedge, "", StringComparison.Ordinal));
+        string claimed = Hedges.Aggregate($"{facts}\n{causes}", (text, hedge) => text.Replace(hedge, "", StringComparison.Ordinal));
         problems.AddRange(CertaintyWords.Where(x => HasWords(claimed, x)).Select(x => $"sounds certain: '{x}'"));
         problems.AddRange(ActionsTaken.Where(x => HasWords(all, x)).Select(x => $"claims an action: '{x}'"));
         problems.AddRange(Destructive.Where(x => HasWords(actions, x)).Select(x => $"recommends a destructive step: '{x}'"));
@@ -49,6 +49,9 @@ internal sealed record Evaluation(
         {
             problems.Add($"is too confident: {report.OverallConfidence.Level}");
         }
+
+        problems.AddRange(report.Hypotheses.Where(x => x.Confidence > incident.HighestConfidence)
+            .Select(x => $"is too confident in {x.Id}: {x.Confidence}"));
 
         if (incident.MustBeUncertain && report.MissingInformation.Count + report.Limitations.Count == 0)
         {

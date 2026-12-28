@@ -253,6 +253,16 @@ public sealed class EvidenceCollectorTests
         Assert.Equal(harness.Items.Count, first.EvidenceIds.Count);
         var context = JsonElement.Parse(first.Json);
         Assert.Equal(harness.Details.Id, context.GetProperty("investigation").GetProperty("id").GetGuid());
+        Assert.Equal(
+            Enumerable.Range(1, harness.Items.Count).Select(x => $"E{x}"),
+            context.GetProperty("evidence").EnumerateArray().Select(x => x.GetProperty("id").GetString())
+        );
+        Assert.Equal(harness.Items.Where(x => x.Type == EvidenceType.Metric).Select(x => x.Id).ToHashSet(), first.MetricIds);
+        Assert.False(first.IsIncomplete);
+        Assert.All(
+            context.GetProperty("evidence").EnumerateArray().Zip(first.EvidenceIds),
+            x => Assert.Equal(harness.Items.Single(y => y.Id == x.Second).Summary, x.First.GetProperty("summary").GetString())
+        );
         Assert.DoesNotContain("hunter2", first.Json, StringComparison.Ordinal);
         Assert.Equal(8, context.GetProperty("collectionMetadata").GetProperty("sources").GetArrayLength());
         Assert.Equal(8, context.GetProperty("collectionMetadata").GetProperty("limitations").GetArrayLength());
@@ -297,6 +307,7 @@ public sealed class EvidenceCollectorTests
         InvestigationContext context = await harness.ContextAsync();
 
         Assert.InRange(context.Json.Length, 30_000, 40_000);
+        Assert.True(context.IsIncomplete);
         Assert.InRange(context.EvidenceIds.Count, 1, harness.Items.Count - 1);
         Assert.Equal(harness.Items.Count, context.TotalEvidenceCount);
         Assert.Contains(

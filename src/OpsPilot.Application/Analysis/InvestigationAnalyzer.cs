@@ -175,9 +175,14 @@ public sealed partial class InvestigationAnalyzer
                     break;
             }
 
-            CheckedReport read = AnalysisReportReader.Read(completion.Text, context.EvidenceIds);
-            if (read.Report is { } report)
+            bool isTooLong = completion.Text.Length > (long)this._options.MaximumOutputTokens * MaximumCharactersPerToken;
+            CheckedReport read = isTooLong
+                ? new CheckedReport(null, ["$: is longer than the output limit"])
+                : AnalysisReportReader.Read(completion.Text, context);
+            if (read.Report is { } answered)
             {
+                AnalysisReport report = ConfidenceLimits.Apply(answered, context);
+
                 return new InvestigationResult(
                     job.WorkspaceId,
                     job.InvestigationId,
@@ -196,9 +201,7 @@ public sealed partial class InvestigationAnalyzer
                 read.Problems.Count,
                 string.Join("; ", read.Problems.Take(MaximumReportedProblems))
             );
-            bool isCorrectable = !string.IsNullOrWhiteSpace(completion.Text)
-                && completion.Text.Length <= (long)this._options.MaximumOutputTokens * MaximumCharactersPerToken;
-            if (call == MaximumCalls || !isCorrectable)
+            if (call == MaximumCalls || isTooLong || string.IsNullOrWhiteSpace(completion.Text))
             {
                 return AnalysisErrors.InvalidOutput;
             }

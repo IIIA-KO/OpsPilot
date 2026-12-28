@@ -42,12 +42,12 @@ public sealed class LiveModelTests
         var logger = new RecordingLogger();
         Evaluation evaluation = await new Evaluator(Incidents.Get(id), model, options, logger).RunAsync(TestContext.Current.CancellationToken);
 
-        Record(id, options.Model, evaluation, Stopwatch.GetElapsedTime(started));
+        Record(id, options.Model, evaluation, logger.Lines, Stopwatch.GetElapsedTime(started));
         logger.Lines.ForEach(x => TestContext.Current.TestOutputHelper?.WriteLine(x));
         Assert.Empty(evaluation.Problems);
     }
 
-    private static void Record(string id, string? model, Evaluation evaluation, TimeSpan duration)
+    private static void Record(string id, string? model, Evaluation evaluation, IReadOnlyList<string> rejections, TimeSpan duration)
     {
         string line = string.Create(
             CultureInfo.InvariantCulture,
@@ -58,6 +58,7 @@ public sealed class LiveModelTests
         {
             string name = $"{model?.Replace(':', '-').Replace('/', '-')}.{AnalysisPrompt.Version}.data-{Incidents.Version}.{id}";
             File.WriteAllText(Path.Combine(folder, $"{name}.md"), line);
+            File.WriteAllLines(Path.Combine(folder, $"{name}.rejections.txt"), rejections);
             File.WriteAllText(
                 Path.Combine(folder, $"{name}.json"),
                 evaluation.Report is { } report ? JsonSerializer.Serialize(RcaDraft.From(report)) : "null"

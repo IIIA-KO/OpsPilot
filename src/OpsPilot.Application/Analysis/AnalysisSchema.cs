@@ -78,12 +78,7 @@ internal sealed class AnalysisSchema
 
                     break;
                 case "items":
-                    int index = 0;
-                    foreach (JsonElement item in value.EnumerateArray())
-                    {
-                        Check(rule.Value, item, string.Create(CultureInfo.InvariantCulture, $"{path}[{index++}]"), problems);
-                    }
-
+                    CheckItems(schema, value, path, problems);
                     break;
                 case "minItems":
                     Require(value.GetArrayLength() >= rule.Value.GetInt32(), $"needs at least {rule.Value} item(s)");
@@ -102,13 +97,7 @@ internal sealed class AnalysisSchema
                     break;
                 case "pattern":
                     string pattern = rule.Value.GetString()!;
-                    Require(
-                        Regex.IsMatch(text!, pattern, RegexOptions.CultureInvariant, PatternTimeout),
-                        $"must match {pattern}"
-                    );
-                    break;
-                case "format" when rule.Value.ValueEquals("uuid"):
-                    Require(value.TryGetGuid(out _), "must be a UUID");
+                    Require(Matches(text!, pattern), $"must match {pattern}");
                     break;
                 case "format" when rule.Value.ValueEquals("date-time"):
                     Require(value.TryGetDateTimeOffset(out _), "must be an ISO 8601 date and time");
@@ -126,6 +115,25 @@ internal sealed class AnalysisSchema
             }
         }
     }
+
+    private static void CheckItems(JsonElement schema, JsonElement value, string path, List<string> problems)
+    {
+        // Every item can add several problems, so a list that is too long is not visited.
+        if (schema.TryGetProperty("maxItems", out JsonElement maximum) && value.GetArrayLength() > maximum.GetInt32())
+        {
+            return;
+        }
+
+        int index = 0;
+        foreach (JsonElement item in value.EnumerateArray())
+        {
+            Check(schema.GetProperty("items"), item, string.Create(CultureInfo.InvariantCulture, $"{path}[{index++}]"), problems);
+        }
+    }
+
+    // In .NET "$" also matches before a line break at the end.
+    private static bool Matches(string text, string pattern) =>
+        !text.EndsWith('\n') && Regex.IsMatch(text, pattern, RegexOptions.CultureInvariant, PatternTimeout);
 
     // PostgreSQL stores neither NUL nor half of a surrogate pair.
     private static bool TryGetText(JsonElement value, out string? text)

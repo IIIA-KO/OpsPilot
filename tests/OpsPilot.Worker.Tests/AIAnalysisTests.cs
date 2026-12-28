@@ -23,7 +23,7 @@ public sealed class AIAnalysisTests
     {
         await using var prometheus = new ProviderStub(ProviderStub.Json(Metrics()));
         await using var model = new ProviderStub((request, connection, cancellationToken) =>
-            ProviderStub.Json(Answer(provider, StubAIProvider.Report(EvidenceIds(request))))(request, connection, cancellationToken));
+            ProviderStub.Json(Answer(provider, StubAIProvider.Report(EvidenceNames(request))))(request, connection, cancellationToken));
         await using TestDatabase database = await TestDatabase.CreateAsync();
         await using TestWorker worker = await StartAsync(database, provider, model.Address, prometheus.Address);
 
@@ -163,13 +163,13 @@ public sealed class AIAnalysisTests
         return $$$"""{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"service":"{{{Telemetry}}}"},"values":[[{{{time}}},"1.5"]]}]}}""";
     }
 
-    private static Guid[] EvidenceIds(string request)
+    private static string[] EvidenceNames(string request)
     {
         var body = JsonElement.Parse(request[request.IndexOf('{', StringComparison.Ordinal)..]);
         string context = body.GetProperty("messages").EnumerateArray()
             .Single(x => x.GetProperty("role").GetString() == "user").GetProperty("content").GetString()!;
 
-        return StubAIProvider.EvidenceIds(new AIRequest("", [new AIMessage(AIRole.User, context)], ""));
+        return StubAIProvider.EvidenceNames(new AIRequest("", [new AIMessage(AIRole.User, context)], ""));
     }
 
     private static string Answer(string provider, string report) =>

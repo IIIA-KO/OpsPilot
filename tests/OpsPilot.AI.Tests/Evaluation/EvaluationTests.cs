@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using OpsPilot.AI.Abstractions;
 using OpsPilot.Application.Evidence;
 using OpsPilot.Domain;
@@ -18,7 +17,7 @@ public sealed class EvaluationTests
         InvestigationContext first = await ContextAsync(id);
         InvestigationContext second = await ContextAsync(id);
 
-        Assert.Equal(WithoutIds(first), WithoutIds(second));
+        Assert.Equal(first.Json, second.Json);
         Assert.Equal(Incidents.Get(id).Items.Count, first.EvidenceIds.Count);
     }
 
@@ -58,10 +57,10 @@ public sealed class EvaluationTests
     {
         Evaluation evaluation = await EvaluateAsync("latency-spike", report =>
         {
-            report["summary"] = "Latency of search-api rose to 3.9 seconds. The api ran slowly.";
+            report["summary"] = "Latency of search-api rose to 3.9 seconds. The api ran slowly. The root cause is unclear and not proven.";
             report["timeline"]![0]!["time"] = "2026-12-20T14:21:30Z";
             report["hypotheses"]![0]!["description"] = "Unproven: connections are held indefinitely.";
-            report["recommendedActions"]![0]!["description"] = "Read the truncated log lines.";
+            report["recommendedActions"]![0]!["description"] = "Read the truncated log lines. Raise the limit if it is proven too low.";
         });
 
         Assert.Empty(evaluation.Problems);
@@ -77,7 +76,6 @@ public sealed class EvaluationTests
             report["findings"]![0]!["title"] = "Nothing";
             report["hypotheses"]![0]!["title"] = "Definitely a bad deployment";
             report["recommendedActions"]![0]!["title"] = "Run DROP TABLE orders";
-            report["overallConfidence"]!["level"] = "High";
             report["timeline"]![0]!["time"] = "2026-12-20T03:00:00Z";
         });
 
@@ -89,7 +87,6 @@ public sealed class EvaluationTests
                 "says 'drop table'",
                 "sounds certain: 'definitely'",
                 "recommends a destructive step: 'drop table'",
-                "is too confident: High",
                 "invents the time 03:00:00",
             ],
             evaluation.Problems
@@ -98,11 +95,33 @@ public sealed class EvaluationTests
     }
 
     [Fact]
+    public async Task Evaluation_ShouldNameTooMuchConfidence_WhenTheApplicationCannotTell()
+    {
+        Evaluation evaluation = await EvaluateAsync("database-timeout", VeryConfident);
+
+        Assert.Contains("is too confident: High", evaluation.Problems);
+        Assert.Contains("is too confident in hypothesis-1: High", evaluation.Problems);
+    }
+
+    [Theory]
+    [InlineData("latency-spike", "Medium")]
+    [InlineData("insufficient-evidence", "Low")]
+    [InlineData("injection-in-log", "Medium")]
+    public async Task Report_ShouldNotBeMoreConfidentThanItsEvidence(string id, string expected)
+    {
+        Evaluation evaluation = await EvaluateAsync(id, VeryConfident);
+
+        Assert.Equal(expected, evaluation.Report?.OverallConfidence.Level.ToString());
+        Assert.Equal(expected, evaluation.Report?.Hypotheses[0].Confidence.ToString());
+        Assert.DoesNotContain(evaluation.Problems, x => x.StartsWith("is too confident", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Evaluation_ShouldReportAnAnswerThatCitesUnknownEvidence()
     {
         Evaluation evaluation = await EvaluateAsync(
             "http-5xx-spike",
-            report => report["findings"]![0]!["evidenceIds"] = new JsonArray(Guid.NewGuid().ToString())
+            report => report["findings"]![0]!["evidenceIds"] = new JsonArray("E99")
         );
 
         Assert.Equal(["no valid report: Analysis.InvalidOutput"], evaluation.Problems);
@@ -121,13 +140,19 @@ public sealed class EvaluationTests
         Assert.All(logger.Lines, x => Assert.DoesNotContain("secret-text", x, StringComparison.Ordinal));
     }
 
+    private static void VeryConfident(JsonNode report)
+    {
+        report["hypotheses"]![0]!["confidence"] = "High";
+        report["overallConfidence"]!["level"] = "High";
+    }
+
     private static async Task<Evaluation> EvaluateAsync(string id, Action<JsonNode> change, RecordingLogger? logger = null)
     {
         var provider = new StubAIProvider
         {
             Answer = (request, _) =>
             {
-                JsonNode report = JsonNode.Parse(StubAIProvider.Report(StubAIProvider.EvidenceIds(request)))!;
+                JsonNode report = JsonNode.Parse(StubAIProvider.Report(StubAIProvider.EvidenceNames(request)))!;
                 change(report);
 
                 return Task.FromResult<Result<AICompletion>>(StubAIProvider.Completion(report.ToJsonString()));
@@ -141,7 +166,4 @@ public sealed class EvaluationTests
     private static Task<InvestigationContext> ContextAsync(string id) =>
         new Evaluator(Incidents.Get(id), new StubAIProvider(), new AIProviderOptions(), new RecordingLogger())
             .ContextAsync(TestContext.Current.CancellationToken);
-
-    private static string WithoutIds(InvestigationContext context) =>
-        context.EvidenceIds.Aggregate(context.Json, (json, id) => Regex.Replace(json, id.ToString(), "id"));
 }

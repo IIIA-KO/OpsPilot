@@ -158,7 +158,7 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
             """,
             WorkspaceOne,
             id,
-            StubAIProvider.Report(requestId)
+            StubAIProvider.Report(requestId.ToString())
         );
 
         return (id, requestId);

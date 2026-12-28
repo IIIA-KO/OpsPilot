@@ -1,6 +1,7 @@
 namespace OpsPilot.Application.Analysis;
 
 public sealed record LikelyCause(
+    string Id,
     string Title,
     string Description,
     string Reasoning,
@@ -22,7 +23,8 @@ public sealed record RcaDraft(
     IReadOnlyList<RecommendedAction> ProposedFixes,
     IReadOnlyList<RecommendedAction> NextSteps,
     IReadOnlyList<MissingInformation> OpenQuestions,
-    IReadOnlyList<string> Limitations
+    IReadOnlyList<string> Limitations,
+    IReadOnlyList<ConfidenceChange> ConfidenceChanges
 )
 {
     private const string DraftNotice =
@@ -45,6 +47,7 @@ public sealed record RcaDraft(
             report.Findings,
             ranked is [Hypothesis top, ..]
                 ? new LikelyCause(
+                    top.Id,
                     top.Title,
                     top.Description,
                     top.Reasoning,
@@ -59,7 +62,8 @@ public sealed record RcaDraft(
             [.. actions[true]],
             [.. actions[false]],
             report.MissingInformation,
-            report.Limitations
+            report.Limitations,
+            report.ConfidenceChanges
         );
     }
 }

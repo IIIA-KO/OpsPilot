@@ -103,6 +103,7 @@ public sealed class EvidenceTests : DatabaseTest
         Assert.Equal(ProviderErrors.Unavailable.Code, gap.ErrorCode);
         Assert.Equal(ProviderErrors.Unavailable.Description, gap.ErrorMessage);
         InvestigationContext context = await this.ContextAsync(id);
+        Assert.True(context.IsIncomplete);
         Assert.Contains("ErrorLogs from Loki", context.Json, StringComparison.Ordinal);
         Assert.Contains("is missing", context.Json, StringComparison.Ordinal);
     }
