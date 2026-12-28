@@ -9,8 +9,10 @@ Add a run for every new model, prompt version or dataset version. Results of dif
 | Model | Provider | Result | Verdict |
 |---|---|---|---|
 | `gemma4:e4b` (8.0B, Q4_K_M) on Ollama 0.32.13 | `OpenAICompatible` | 9 of 10 small incidents passed. With real collected evidence, 3 of 4 runs completed, each only after a correction (§5). | Good enough to try OpsPilot out, not to rely on. Read its confidence ratings with care (§3). |
+| `claude-haiku-5-5` | `Anthropic` | 1 of 1 small incident passed, without a correction (§6). | Promising, but one incident is not enough for a verdict. |
+| `gemini-3.5-flash-lite` | `OpenAICompatible` | 1 of 1 small incident passed, without a correction (§6). | Fast, but too confident in this report. One incident is not enough for a verdict. |
 
-Not tested: the hosted models of Anthropic, OpenAI and Google, because no key was available. Their adapters are tested only against made-up responses, never against the real service.
+Not tested: the hosted models of OpenAI (§6).
 
 ## 2. Results
 
@@ -74,3 +76,24 @@ One run before these, with 14 items, ended with `Analysis.InvalidOutput` after 3
 - **No visible problem.** In the run with 12 items the telemetry showed nothing unusual. The report said so, but still guessed a cause at Medium confidence, and its description repeats the template of the prompt with `[Component]`, `[Mechanism]` and `[Condition]` left in. **Known defect:** no check rejects such a description yet.
 
 - **Context.** Ollama cuts a long input without an error. Start it with `OLLAMA_CONTEXT_LENGTH=64000`.
+
+## 6. Hosted models
+
+2026-12-28, prompt `investigation-analysis.v1`, dataset version 2, incident `database-timeout`.
+
+| Model | Result | Calls | Claims with unknown numbers | Overall confidence | Time |
+|---|---|---|---|---|---|
+| `claude-haiku-5-5` | Pass | 1 | 0 of 17 | Medium | 34 s |
+| `gemini-3.5-flash-lite` | Pass | 1 | 0 of 9 | High | 10 s |
+
+- **Schema size.** Before this run the Anthropic API refused every request with "The compiled grammar is too large". Of eight simpler versions it accepted only the one that defines repeated parts once and leaves out all limits, formats and patterns. The adapter now sends that version. OpsPilot still checks the answer against the full schema.
+
+- **Gemini.** `gemini-3.5-flash-lite` refused the full schema too, because of "too many states". It accepts the schema without `maxItems`, so the `OpenAICompatible` adapter no longer sends `maxItems`. `gemma4:e4b` passed `database-timeout` again with this change: 1 call, 1 of 9 claims with unknown numbers, Medium, 137 s.
+
+- **Too confident, `gemini-3.5-flash-lite`.** It names the same cause, but rates it High. The evidence shows one held connection and a pool of 20, so the prompt allows Medium at most. The report names no other cause and no limitation. The automatic check does not find this.
+
+- **OpenAI.** Not tested yet: the account had no credit. OpenAI reports this with status 429, like too many requests. OpsPilot now names it `Analysis.ProviderNoCredit` and does not retry.
+
+- **Cause, `claude-haiku-5-5`.** The likely cause fits the evidence: the report export that held a database connection. The report says itself that one connection does not exhaust a pool of 20, and asks for the missing pool metrics.
+
+- **Mistakes that the checks did not find, `claude-haiku-5-5`.** Claude read both reports; no engineer has reviewed them yet. The summary says that the failure lasted until about 14:16, but errors and latency were still high at 14:30. The report asks when the export started, although the log shows it: 100 seconds before 14:10:42, which is about 10 seconds before the first pool error. It also lists the steady request rate as evidence against the likely cause, which it is not.
