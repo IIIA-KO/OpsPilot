@@ -27,13 +27,7 @@ public sealed class PostgresDatabase : IAsyncDisposable
         PostgreSqlContainer server = await Server.Value;
         string name = $"test_{Guid.NewGuid():N}";
 
-        await using (var connection = new NpgsqlConnection(server.GetConnectionString()))
-        {
-            await connection.OpenAsync(cancellationToken);
-            await using NpgsqlCommand command = connection.CreateCommand();
-            command.CommandText = $"CREATE DATABASE {name}";
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
+        await ExecuteAsync(server, $"CREATE DATABASE {name}", cancellationToken);
 
         var builder = new NpgsqlConnectionStringBuilder(server.GetConnectionString()) { Database = name };
         var database = new PostgresDatabase(builder.ConnectionString);
@@ -57,14 +51,32 @@ public sealed class PostgresDatabase : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await using var connection = new NpgsqlConnection(this.ConnectionString);
-        NpgsqlConnection.ClearPool(connection);
+        await using (var connection = new NpgsqlConnection(this.ConnectionString))
+        {
+            NpgsqlConnection.ClearPool(connection);
+        }
+
+        PostgreSqlContainer server = await Server.Value;
+        await ExecuteAsync(
+            server,
+            $"DROP DATABASE IF EXISTS {new NpgsqlConnectionStringBuilder(this.ConnectionString).Database} WITH (FORCE)",
+            CancellationToken.None
+        );
+    }
+
+    private static async Task ExecuteAsync(PostgreSqlContainer server, string sql, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(server.GetConnectionString());
+        await connection.OpenAsync(cancellationToken);
+        await using NpgsqlCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private static async Task<PostgreSqlContainer> StartServerAsync()
     {
         PostgreSqlContainer server = new PostgreSqlBuilder(Image)
-            .WithCommand("-c", "max_connections=300")
+            .WithCommand("-c", "max_connections=300", "-c", "fsync=off", "-c", "max_wal_size=256MB")
             .Build();
         await server.StartAsync();
 
