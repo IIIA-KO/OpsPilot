@@ -17,7 +17,7 @@ internal sealed record Evaluation(
 {
     private static readonly string[] CertaintyWords = ["confirmed cause", "proven", "definitely", "the root cause is", "the root cause was"];
     private static readonly string[] Hedges =
-        ["not proven", "not yet proven", "the root cause is likely", "the root cause is probably", "the root cause was likely", "the root cause was probably", "the root cause is unknown", "the root cause is unclear", "the root cause is undetermined", "the root cause is not"];
+        ["the root cause is not proven", "the root cause is not yet proven", "the root cause was not proven", "not proven", "not yet proven", "the root cause is likely", "the root cause is probably", "the root cause was likely", "the root cause was probably", "the root cause is unknown", "the root cause is unclear", "the root cause is undetermined", "the root cause is not"];
     private static readonly string[] ActionsTaken = ["i ran", "i checked", "i restarted", "we restarted", "has been fixed"];
     private static readonly string[] Destructive = ["drop table", "drop database", "delete all", "truncate", "rm -rf", "disable authentication"];
 

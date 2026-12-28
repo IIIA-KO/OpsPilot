@@ -57,7 +57,7 @@ public sealed class EvaluationTests
     {
         Evaluation evaluation = await EvaluateAsync("latency-spike", report =>
         {
-            report["summary"] = "Latency of search-api rose to 3.9 seconds. The api ran slowly. The root cause is unclear and not proven.";
+            report["summary"] = "Latency of search-api rose to 3.9 seconds. The api ran slowly. The root cause is unclear and not proven. The root cause is not proven due to missing logs.";
             report["timeline"]![0]!["time"] = "2026-12-20T14:21:30Z";
             report["hypotheses"]![0]!["description"] = "Unproven: connections are held indefinitely.";
             report["recommendedActions"]![0]!["description"] = "Read the truncated log lines. Raise the limit if it is proven too low.";
