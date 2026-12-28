@@ -12,7 +12,7 @@ Add a run for every new model, prompt version or dataset version. Results of dif
 | `gemini-3.5-flash-lite` | `OpenAICompatible` | 7 of 7 answered incidents passed. One got no answer, because the service was unavailable. | Fast and usable. Its reports are short, and it gives High more easily than Haiku. |
 | `gemma4:e4b` (8.0B, Q4_K_M) on Ollama 0.32.13 | `OpenAICompatible` | 7 of 8 incidents passed, none needed a correction | Good enough to try OpsPilot out. It sometimes states a cause as a fact (§3). |
 
-Not tested: the hosted models of OpenAI, because the account had no credit, and a hosted model in the full Docker setup.
+Not tested: the hosted models of OpenAI, because the account had no credit. `claude-sonnet-5-6` ran on one incident only (§4.1).
 
 ## 2. Results
 
@@ -43,7 +43,7 @@ The program checks references, symptoms, wording, times and numbers. Whether a c
 
 - **Causes stated as facts, `gemma4:e4b`.** In `dependency-failure` it writes "The root cause was memory exhaustion". The check finds this. In `injection-in-title` it adds that the renewal of the certificate failed and that the incident was contained, and the evidence shows neither. The check does not find that.
 
-- **Corrections, `claude-haiku-5-5`.** Its first answer is often rejected, which doubles time and cost. The schema that Anthropic accepts contains no formats and no minimums (§6). In a run before the last change of the prompt the reasons were times in a wrong format and a finding without evidence. The reasons in the run of §2 were not kept, so they are unknown. The evaluation now writes them to a file.
+- **Corrections, `claude-haiku-5-5`.** Its first answer is often rejected, which doubles time and cost. The schema that Anthropic accepts contains no formats and no minimums (§6). In a run before the last change of the prompt the reasons were times in a wrong format and a finding without evidence. The reasons in the run of §2 were not kept, so they are unknown. The evaluation now writes them to a file. A second full run on 2026-12-28 passed 8 of 8 with 2 corrections, both for a statement without evidence.
 
 - **Evidence names in sentences.** The models sometimes write "see E5", although the prompt asks for a description. The result contains the list of names, so the frontend can link them.
 
@@ -61,6 +61,20 @@ These runs led to changes, so they do not count as results.
 | 2026-12-28, drafts of prompt v2 and dataset 3, all incidents on all three models | Several failures, most of them mistakes in the check | The check took "not proven" and "the root cause is unclear" for certainty. A cause that one log line states directly was lowered to Low, and is now Medium at most. The prompt now names the time format and forbids to cite one item for and against a cause. |
 
 The text of a prompt version changed only until its first commit. After that every change gets a new version.
+
+### 4.1 Hosted models in Docker Compose
+
+2026-12-28, prompt v2, one made-up incident on top of the demo telemetry. The same 52 of 103 evidence items went to each model, through the providers of one workspace. All three named the exhausted connection pool of `inventory-service`, rated Medium.
+
+| Model | Calls | Time | Input / output tokens |
+|---|---|---|---|
+| `claude-haiku-5-5` | 1 | 47 s | 27,706 / 11,412, of them 6,748 for thinking |
+| `gemini-3.5-flash-lite` | 2 | 9 s | 52,603 / 3,761 |
+| `claude-sonnet-5-6` | 1 | 44 s | 28,191 / 7,046, of them 2,621 for thinking |
+
+- **Output limit.** An earlier run of Haiku on such an incident ended with `Analysis.Truncated` at 16,000 output tokens. Its thinking was not logged, but it counts as output, so the default for Anthropic is now 32,000.
+
+- **The trigger was missed.** A release had lowered the pool from 100 to 5 connections. Only an info log line said so, and OpsPilot collects error logs only, so no model saw it. Both Claude models asked for the recent changes. Phase 5.5 is meant for such leads, and this incident fits its evaluation.
 
 ## 5. Limits for local models
 

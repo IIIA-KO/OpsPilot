@@ -1209,6 +1209,8 @@ Scheduled workflows may include:
 - Performance smoke tests.
 
 The paid live AI evaluation suite is not scheduled. It runs only when a prompt, model or output schema changes, or manually (`OPEN_DECISIONS.md` D-46).
+
+A test of a hosted model never starts a local one: a local model takes minutes of full GPU load and drains a laptop battery. Run a local model only when the change concerns local models, or when the owner asks for it.
 - Dependency vulnerability scanning.
 - Container image scanning.
 
