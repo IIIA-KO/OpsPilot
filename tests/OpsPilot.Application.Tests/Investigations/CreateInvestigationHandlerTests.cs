@@ -81,9 +81,10 @@ public sealed class CreateInvestigationHandlerTests
 
         await harness.CreateHandler().HandleAsync(Command(harness, workspaceId), CancellationToken.None);
 
-        (Investigation investigation, Guid initiator, JobType type) = Assert.Single(harness.Scheduler.Scheduled);
+        (Investigation investigation, Guid initiator, JobType type, Guid? aiProviderId) = Assert.Single(harness.Scheduler.Scheduled);
         Assert.Equal(Assert.Single(harness.Repository.Saved), investigation);
         Assert.Equal(harness.CurrentUser.UserId, initiator);
+        Assert.Null(aiProviderId);
         Assert.Equal(JobType.RunInvestigation, type);
         Assert.Equal(1, harness.UnitOfWork.Saves);
         Assert.Empty(harness.Idempotency.Entries);

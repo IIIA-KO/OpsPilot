@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Evidence;
 using OpsPilot.Domain.Integrations;
@@ -24,6 +25,10 @@ internal sealed class OpsPilotDbContext : DbContext
     public DbSet<EvidenceCollection> EvidenceCollections => this.Set<EvidenceCollection>();
 
     public DbSet<AnalysisRequest> AnalysisRequests => this.Set<AnalysisRequest>();
+
+    public DbSet<AnalysisRun> AnalysisRuns => this.Set<AnalysisRun>();
+
+    public DbSet<AIProviderConnection> AIProviders => this.Set<AIProviderConnection>();
 
     public DbSet<InvestigationResult> InvestigationResults => this.Set<InvestigationResult>();
 

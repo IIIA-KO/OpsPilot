@@ -5,7 +5,7 @@ namespace OpsPilot.AI.Abstractions;
 public static class AIProviderErrors
 {
     public static readonly Error Unauthorized =
-        Error.Problem("Analysis.ProviderUnauthorized", "The AI provider rejected the server's API key.");
+        Error.Problem("Analysis.ProviderUnauthorized", "The AI provider rejected the API key.");
 
     // One answer for unknown, refused and blocked addresses, so that it does not name internal hosts.
     public static readonly Error Unavailable =

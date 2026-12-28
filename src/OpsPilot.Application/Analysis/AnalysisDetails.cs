@@ -11,6 +11,8 @@ public sealed record AnalysisDetails(
     int? InputTokens,
     int? OutputTokens,
     long DurationMilliseconds,
+    int? IncludedEvidenceCount,
+    int? TotalEvidenceCount,
     DateTimeOffset CreatedAt
 )
 {
@@ -29,6 +31,8 @@ public sealed record AnalysisDetails(
             result.InputTokens,
             result.OutputTokens,
             result.DurationMilliseconds,
+            result.IncludedEvidenceCount,
+            result.TotalEvidenceCount,
             result.CreatedAt
         );
     }

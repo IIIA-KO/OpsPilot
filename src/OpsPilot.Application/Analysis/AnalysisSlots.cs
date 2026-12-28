@@ -1,27 +1,48 @@
+using System.Collections.Concurrent;
 using OpsPilot.AI.Abstractions;
-using OpsPilot.Application.Jobs;
 
 namespace OpsPilot.Application.Analysis;
 
 public sealed class AnalysisSlots : IDisposable
 {
     private readonly SemaphoreSlim _slots;
-    private readonly TimeSpan _maximumWait;
+    private readonly ConcurrentDictionary<Guid, bool> _testing = new();
 
-    public AnalysisSlots(AIProviderOptions options, JobOptions jobs)
+    public AnalysisSlots(AILimits limits)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(jobs);
+        ArgumentNullException.ThrowIfNull(limits);
 
-        this._slots = new SemaphoreSlim(options.MaximumConcurrentRequests);
-        // Leaves enough of the job's time for the analysis and its correction.
-        this._maximumWait = TimeSpan.FromSeconds(Math.Max(0, jobs.AnalysisTimeLimitSeconds - 2 * options.TimeoutSeconds));
+        this._slots = new SemaphoreSlim(limits.MaximumConcurrentRequests);
     }
 
-    public Task<bool> TryTakeAsync(CancellationToken cancellationToken) =>
-        this._slots.WaitAsync(this._maximumWait, cancellationToken);
+    public Task<bool> TryTakeAsync(TimeSpan maximumWait, CancellationToken cancellationToken) =>
+        this._slots.WaitAsync(maximumWait, cancellationToken);
 
     public void Release() => this._slots.Release();
+
+    // One test per workspace, so that a server that never answers cannot take the slots of the others.
+    public bool TryTakeForTest(Guid workspaceId)
+    {
+        if (!this._testing.TryAdd(workspaceId, true))
+        {
+            return false;
+        }
+
+        if (this._slots.Wait(TimeSpan.Zero))
+        {
+            return true;
+        }
+
+        this._testing.TryRemove(workspaceId, out _);
+
+        return false;
+    }
+
+    public void ReleaseTest(Guid workspaceId)
+    {
+        this._testing.TryRemove(workspaceId, out _);
+        this._slots.Release();
+    }
 
     public void Dispose() => this._slots.Dispose();
 }

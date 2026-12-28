@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Workspaces;
 using OpsPilot.Infrastructure.Persistence.Records;
 
@@ -16,6 +17,13 @@ internal sealed class WorkspaceConfiguration : IEntityTypeConfiguration<Workspac
         builder.Property(x => x.Slug).HasMaxLength(100);
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.AIAnalysisEnabled).HasColumnName("ai_analysis_enabled").HasDefaultValue(false).IsConcurrencyToken();
+        builder.Property(x => x.DefaultAIProviderId).HasColumnName("default_ai_provider_id").IsConcurrencyToken();
+        builder.HasOne<AIProviderConnection>()
+            .WithMany()
+            .HasForeignKey(x => new { x.Id, x.DefaultAIProviderId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id })
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.IsActive).HasDefaultValue(true).ValueGeneratedNever();
         builder.HasIndex(x => x.Slug).IsUnique();
     }

@@ -10,26 +10,26 @@ public sealed class OpenAICompatibleProvider : IAIProvider
     public const string ProviderName = "OpenAICompatible";
 
     private readonly IAIHttpClient _client;
-    private readonly AIProviderOptions _options;
+    private readonly AIProviderSettings _settings;
     private readonly Uri _address;
     private readonly Dictionary<string, string> _headers = [];
 
-    public OpenAICompatibleProvider(IAIHttpClient client, AIProviderOptions options)
+    public OpenAICompatibleProvider(IAIHttpClient client, AIProviderSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(settings);
 
         this._client = client;
-        this._options = options;
-        this._address = new Uri($"{options.BaseUri?.AbsoluteUri.TrimEnd('/')}/chat/completions");
-        if (!string.IsNullOrWhiteSpace(options.ApiKey))
+        this._settings = settings;
+        this._address = new Uri($"{settings.BaseUri.AbsoluteUri.TrimEnd('/')}/chat/completions");
+        if (!string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            this._headers["Authorization"] = $"Bearer {options.ApiKey}";
+            this._headers["Authorization"] = $"Bearer {settings.ApiKey}";
         }
     }
 
     public string Name => ProviderName;
 
-    public string Model => this._options.Model!;
+    public string Model => this._settings.Model;
 
     public async Task<Result<AICompletion>> CompleteAsync(AIRequest request, CancellationToken cancellationToken)
     {
@@ -39,6 +39,7 @@ public sealed class OpenAICompatibleProvider : IAIProvider
             this._address,
             this._headers,
             this.Body(request),
+            this._settings.Timeout,
             cancellationToken
         );
         if (result is not JsonDocument document)
@@ -76,7 +77,7 @@ public sealed class OpenAICompatibleProvider : IAIProvider
             ["model"] = this.Model,
             ["messages"] = messages,
             // Reasoning models reject the older max_tokens.
-            ["max_completion_tokens"] = this._options.MaximumOutputTokens,
+            ["max_completion_tokens"] = this._settings.MaximumOutputTokens,
             ["response_format"] = new JsonObject
             {
                 ["type"] = "json_schema",
@@ -132,9 +133,15 @@ public sealed class OpenAICompatibleProvider : IAIProvider
             Text(message, "content") ?? string.Empty,
             reason,
             Number(usage, "prompt_tokens"),
-            Number(usage, "completion_tokens")
+            Number(usage, "completion_tokens"),
+            Number(Details(usage), "reasoning_tokens")
         );
     }
+
+    private static JsonElement Details(JsonElement usage) =>
+        usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty("completion_tokens_details", out JsonElement details)
+            ? details
+            : default;
 
     private static string? Text(JsonElement element, string name) =>
         element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String

@@ -3,6 +3,8 @@ WORKDIR /src
 COPY .editorconfig global.json Directory.Build.props Directory.Packages.props ./
 COPY src/OpsPilot.Domain/OpsPilot.Domain.csproj src/OpsPilot.Domain/
 COPY src/OpsPilot.AI.Abstractions/OpsPilot.AI.Abstractions.csproj src/OpsPilot.AI.Abstractions/
+COPY src/OpsPilot.AI.Anthropic/OpsPilot.AI.Anthropic.csproj src/OpsPilot.AI.Anthropic/
+COPY src/OpsPilot.AI.OpenAICompatible/OpsPilot.AI.OpenAICompatible.csproj src/OpsPilot.AI.OpenAICompatible/
 COPY src/OpsPilot.Integrations.Abstractions/OpsPilot.Integrations.Abstractions.csproj src/OpsPilot.Integrations.Abstractions/
 COPY src/OpsPilot.Integrations.Loki/OpsPilot.Integrations.Loki.csproj src/OpsPilot.Integrations.Loki/
 COPY src/OpsPilot.Integrations.Prometheus/OpsPilot.Integrations.Prometheus.csproj src/OpsPilot.Integrations.Prometheus/

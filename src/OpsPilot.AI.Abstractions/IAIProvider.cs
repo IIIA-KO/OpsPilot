@@ -21,7 +21,13 @@ public enum AIRole
     Assistant = 1,
 }
 
-public sealed record AICompletion(string Text, AIFinishReason FinishReason, int? InputTokens, int? OutputTokens);
+public sealed record AICompletion(
+    string Text,
+    AIFinishReason FinishReason,
+    int? InputTokens,
+    int? OutputTokens,
+    int? ThinkingTokens = null
+);
 
 public enum AIFinishReason
 {

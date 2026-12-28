@@ -9,7 +9,23 @@ public interface IAnalysisRepository
 
     void Add(InvestigationResult result);
 
-    Task<InvestigationResult?> GetLatestResultAsync(
+    void Add(AnalysisRun run);
+
+    // Without a version: the first result.
+    Task<InvestigationResult?> GetResultAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        int? version,
+        CancellationToken cancellationToken
+    );
+
+    Task<IReadOnlyList<InvestigationResult>> ListResultsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    );
+
+    Task<IReadOnlyList<AnalysisRun>> ListRunsAsync(
         Guid workspaceId,
         Guid investigationId,
         CancellationToken cancellationToken

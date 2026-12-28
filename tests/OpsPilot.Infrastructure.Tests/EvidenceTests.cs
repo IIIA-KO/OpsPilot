@@ -378,7 +378,7 @@ public sealed class EvidenceTests : DatabaseTest
             TestHost.WorkspaceOne,
             $"Loki {name}",
             IntegrationProviderType.Loki,
-            Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create("https://loki.test.invalid").Value),
+            Assert.IsType<HttpEndpoint>(HttpEndpoint.Create("https://loki.test.invalid", IntegrationErrors.InvalidBaseUrl).Value),
             Assert.IsType<IntegrationSettings>(IntegrationSettings.Create(null, null, 30, 120).Value),
             TestHost.Start
         ).Value);

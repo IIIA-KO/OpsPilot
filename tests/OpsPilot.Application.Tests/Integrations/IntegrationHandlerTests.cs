@@ -94,7 +94,7 @@ public sealed class IntegrationHandlerTests
         this._integration.ReplaceCredentials(null, ApplicationHarness.Now);
         Assert.IsType<Success>(this._integration.Update(
             this._integration.Name,
-            Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create(address).Value),
+            Assert.IsType<HttpEndpoint>(HttpEndpoint.Create(address, IntegrationErrors.InvalidBaseUrl).Value),
             this._integration.Settings,
             ApplicationHarness.Now
         ).Value);

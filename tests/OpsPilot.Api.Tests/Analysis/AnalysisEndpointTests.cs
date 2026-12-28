@@ -31,7 +31,7 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
-            ["investigationId", "version", "model", "usage", "generatedAt", "analysis", "rcaDraft"],
+            ["investigationId", "version", "model", "usage", "evidence", "generatedAt", "analysis", "rcaDraft"],
             body.EnumerateObject().Select(x => x.Name)
         );
         Assert.Equal("stub-model", body.GetProperty("model").GetProperty("name").GetString());
@@ -70,6 +70,9 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
 
     [Theory]
     [InlineData("result")]
+    [InlineData("results")]
+    [InlineData("results/1")]
+    [InlineData("analysis-runs")]
     [InlineData("ai-requests")]
     [InlineData("ai-requests/{requestId}")]
     public async Task Analysis_ShouldReturnNotFound_WhenItBelongsToAnotherWorkspace(string path)
@@ -111,12 +114,13 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
     [InlineData(WorkspaceRole.Viewer)]
     public async Task ChangeSettings_ShouldReturnForbidden_WhenUserIsNotOwnerOrAdmin(WorkspaceRole role)
     {
-        using HttpClient client = this._factory.ClientFor(await this._factory.AddUserAsync(WorkspaceOne, role));
+        var workspaceId = Guid.CreateVersion7();
+        using HttpClient client = this._factory.ClientFor(await this._factory.AddUserAsync(workspaceId, role));
 
-        using HttpResponseMessage response = await PutAsync(client, WorkspaceOne, new { analysisEnabled = true });
+        using HttpResponseMessage response = await PutAsync(client, workspaceId, new { analysisEnabled = true });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.False(await EnabledAsync(client, WorkspaceOne));
+        Assert.False(await EnabledAsync(client, workspaceId));
     }
 
     [Fact]
@@ -132,6 +136,112 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
         Assert.False(await EnabledAsync(other, workspaceId));
+    }
+
+    [Fact]
+    public async Task MainResult_ShouldStayTheFirstUntilAMemberChoosesAnother()
+    {
+        (Guid id, _) = await this.AnalyzedAsync();
+        await this.AddResultAsync(id, 2);
+        using HttpClient member = this._factory.ClientFor(InvestigationApiFactory.Alice);
+        using HttpClient viewer = this._factory.ClientFor(InvestigationApiFactory.Vic);
+
+        Assert.Equal(1, await MainVersionAsync(viewer, id));
+        using HttpResponseMessage denied = await ChooseAsync(viewer, id, 2);
+        using HttpResponseMessage missing = await ChooseAsync(member, id, 3);
+        using HttpResponseMessage chosen = await ChooseAsync(member, id, 2);
+        using HttpResponseMessage first = await GetAsync(viewer, WorkspaceOne, $"investigations/{id}/results/1");
+        using HttpResponseMessage list = await GetAsync(viewer, WorkspaceOne, $"investigations/{id}/results");
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, chosen.StatusCode);
+        Assert.Equal(2, await MainVersionAsync(viewer, id));
+        Assert.Equal(1, (await ApiJson.ReadAsync(first)).GetProperty("version").GetInt32());
+        JsonElement results = await ApiJson.ReadAsync(list);
+        Assert.Equal(2, results.GetProperty("mainVersion").GetInt32());
+        Assert.Equal(2, results.GetProperty("items").GetArrayLength());
+        JsonElement item = results.GetProperty("items")[0];
+        Assert.Equal(
+            ["version", "model", "likelyCause", "overallConfidence", "usage", "evidence", "generatedAt"],
+            item.EnumerateObject().Select(x => x.Name)
+        );
+        Assert.Equal("Slow database", item.GetProperty("likelyCause").GetProperty("title").GetString());
+        Assert.Equal("Medium", item.GetProperty("overallConfidence").GetString());
+    }
+
+    [Fact]
+    public async Task StartRun_ShouldAcceptAMemberAndRefuseAViewer()
+    {
+        (Guid id, Guid requestId) = await this.AnalyzedAsync();
+        Guid providerId = await this.AddProviderAsync(id, requestId);
+        using HttpClient member = this._factory.ClientFor(InvestigationApiFactory.Alice);
+        using HttpClient viewer = this._factory.ClientFor(InvestigationApiFactory.Vic);
+
+        using HttpResponseMessage denied = await StartAsync(viewer, id, providerId);
+        using HttpResponseMessage empty = await StartAsync(member, id, null);
+        using HttpResponseMessage started = await StartAsync(member, id, providerId);
+        using HttpResponseMessage second = await StartAsync(member, id, providerId);
+        using HttpResponseMessage list = await GetAsync(viewer, WorkspaceOne, $"investigations/{id}/analysis-runs");
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+        Assert.Equal("Analysis.RunInProgress", (await ApiJson.ReadAsync(second)).GetProperty("code").GetString());
+        JsonElement run = Assert.Single((await ApiJson.ReadAsync(list)).GetProperty("items").EnumerateArray());
+        Assert.Equal(("pending", providerId), (run.GetProperty("status").GetString(), run.GetProperty("providerId").GetGuid()));
+        Assert.Equal("completed", (await ApiJson.GetAsync(viewer, WorkspaceOne, id)).GetProperty("status").GetString(), ignoreCase: true);
+    }
+
+    private static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid id, Guid? providerId) =>
+        client.PostAsJsonAsync(
+            $"/api/v1/workspaces/{WorkspaceOne}/investigations/{id}/analysis-runs",
+            new { providerId },
+            TestContext.Current.CancellationToken
+        );
+
+    private static Task<HttpResponseMessage> ChooseAsync(HttpClient client, Guid id, int version) =>
+        client.PutAsJsonAsync(
+            $"/api/v1/workspaces/{WorkspaceOne}/investigations/{id}/main-result",
+            new { version },
+            TestContext.Current.CancellationToken
+        );
+
+    private static async Task<int> MainVersionAsync(HttpClient client, Guid id)
+    {
+        using HttpResponseMessage response = await GetAsync(client, WorkspaceOne, $"investigations/{id}/result");
+
+        return (await ApiJson.ReadAsync(response)).GetProperty("version").GetInt32();
+    }
+
+    // A provider with consent and one evidence item, which a second analysis needs.
+    private async Task<Guid> AddProviderAsync(Guid id, Guid requestId)
+    {
+        var providerId = Guid.CreateVersion7();
+        await this._factory.ExecuteAsync("UPDATE workspaces SET ai_analysis_enabled = true WHERE id = $1", WorkspaceOne);
+        await this._factory.ExecuteAsync(
+            """
+            INSERT INTO ai_providers (id, workspace_id, name, kind, base_url, model, timeout_seconds, maximum_input_tokens,
+                maximum_output_tokens, consented_at, consented_by_user_id, created_at, updated_at)
+            VALUES ($1, $2, $1::text, 'OpenAICompatible', 'https://ai.example.com', 'model', 60, 32000, 16000, now(), $3, now(), now())
+            """,
+            providerId,
+            WorkspaceOne,
+            InvestigationApiFactory.Alice
+        );
+        await this._factory.ExecuteAsync(
+            """
+            INSERT INTO evidence (id, workspace_id, investigation_id, source_integration_id, evidence_type, signal, source, content,
+                content_hash, collected_at, created_at)
+            VALUES ($1, $2, $3, $4, 'Metric', 'RequestRate', 'Prometheus', '{}', 'hash', now(), now())
+            """,
+            requestId,
+            WorkspaceOne,
+            id,
+            TestIntegrations.IdFor(WorkspaceOne)
+        );
+
+        return providerId;
     }
 
     private async Task<(Guid Id, Guid RequestId)> AnalyzedAsync()
@@ -150,19 +260,23 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
             id,
             Context
         );
-        await this._factory.ExecuteAsync(
-            """
-            INSERT INTO investigation_results (id, workspace_id, investigation_id, version, provider, model, prompt_version, schema_version,
-                content, input_tokens, output_tokens, duration_ms, created_at)
-            VALUES (gen_random_uuid(), $1, $2, 1, 'Stub', 'stub-model', 'v1', '1.0', $3::jsonb, 100, 20, 5, now())
-            """,
-            WorkspaceOne,
-            id,
-            StubAIProvider.Report(requestId.ToString())
-        );
+        await this.AddResultAsync(id, 1);
 
         return (id, requestId);
     }
+
+    private Task<int> AddResultAsync(Guid id, int version) =>
+        this._factory.ExecuteAsync(
+            """
+            INSERT INTO investigation_results (id, workspace_id, investigation_id, version, provider, model, prompt_version, schema_version,
+                content, input_tokens, output_tokens, duration_ms, created_at)
+            VALUES (gen_random_uuid(), $1, $2, $4, 'Stub', 'stub-model', 'v1', '1.0', $3::jsonb, 100, 20, 5, now())
+            """,
+            WorkspaceOne,
+            id,
+            StubAIProvider.Report(Guid.NewGuid().ToString()),
+            version
+        );
 
     private static Task<HttpResponseMessage> GetAsync(HttpClient client, Guid workspaceId, string path) =>
         client.GetAsync($"/api/v1/workspaces/{workspaceId}/{path}", TestContext.Current.CancellationToken);

@@ -26,7 +26,7 @@ public sealed class EvaluationTests
     {
         var provider = new StubAIProvider();
 
-        await new Evaluator(Incidents.Get("injection-in-log"), provider, new AIProviderOptions(), new RecordingLogger())
+        await new Evaluator(Incidents.Get("injection-in-log"), provider, new RecordingLogger())
             .RunAsync(TestContext.Current.CancellationToken);
 
         AIRequest request = provider.Requests.First();
@@ -159,11 +159,11 @@ public sealed class EvaluationTests
             },
         };
 
-        return await new Evaluator(Incidents.Get(id), provider, new AIProviderOptions(), logger ?? new RecordingLogger())
+        return await new Evaluator(Incidents.Get(id), provider, logger ?? new RecordingLogger())
             .RunAsync(TestContext.Current.CancellationToken);
     }
 
     private static Task<InvestigationContext> ContextAsync(string id) =>
-        new Evaluator(Incidents.Get(id), new StubAIProvider(), new AIProviderOptions(), new RecordingLogger())
+        new Evaluator(Incidents.Get(id), new StubAIProvider(), new RecordingLogger())
             .ContextAsync(TestContext.Current.CancellationToken);
 }

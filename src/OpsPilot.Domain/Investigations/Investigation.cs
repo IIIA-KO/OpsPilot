@@ -65,6 +65,9 @@ public sealed class Investigation
 
     public InvestigationFailure? Failure { get; private set; }
 
+    // Null means the first result.
+    public int? MainResultVersion { get; private set; }
+
     public IReadOnlyList<InvestigationIntegration> Integrations => this._integrations;
 
     public static Result<Investigation> Create(
@@ -235,6 +238,21 @@ public sealed class Investigation
         }
 
         return result;
+    }
+
+    // Leaves UpdatedAt alone: the evidence is kept for a time after the last change, and a choice must not extend it.
+    public bool ChooseMainResult(int version)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(version, 1);
+
+        if (this.MainResultVersion == version)
+        {
+            return false;
+        }
+
+        this.MainResultVersion = version;
+
+        return true;
     }
 
     private Result TransitionTo(InvestigationStatus target, DateTimeOffset now)

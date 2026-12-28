@@ -31,7 +31,7 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
                 workspaceId,
                 $"Integration {i}",
                 IntegrationProviderType.Prometheus,
-                Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create("https://provider.test.invalid").Value),
+                Assert.IsType<HttpEndpoint>(HttpEndpoint.Create("https://provider.test.invalid", IntegrationErrors.InvalidBaseUrl).Value),
                 Assert.IsType<IntegrationSettings>(IntegrationSettings.Create(null, null, 30, 120).Value),
                 Now
             ).Value));
@@ -163,6 +163,9 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
         CancellationToken cancellationToken
     ) => Task.FromResult<IReadOnlyList<EvidenceItem>>([.. this.Items]);
 
+    public Task<bool> HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
+        Task.FromResult(this.Items.Count > 0);
+
     public void Add(EvidenceCollection collection, IEnumerable<EvidenceItem> items)
     {
         this.Collections.Add(collection);
@@ -176,12 +179,12 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
 
     public Task<JobWriteResult> WriteAsync(
         ClaimedJob job,
-        Func<Investigation, JobDisposition> decide,
+        Func<JobSubject, JobDisposition> decide,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
-        Assert.Equal(JobDispositionKind.Keep, decide(this._investigation).Kind);
+        Assert.Equal(JobDispositionKind.Keep, decide(new JobSubject(this._investigation)).Kind);
 
         return Task.FromResult(JobWriteResult.LeaseLost);
     }

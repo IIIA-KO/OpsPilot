@@ -13,6 +13,9 @@ internal static class RateLimitingExtensions
     public const string InvestigationCancellationPolicy = "investigation-cancellation";
     public const string IntegrationManagementPolicy = "integration-management";
     public const string AISettingsPolicy = "ai-settings";
+    public const string AIProviderManagementPolicy = "ai-provider-management";
+    public const string AIProviderTestPolicy = "ai-provider-test";
+    public const string AnalysisRunPolicy = "analysis-run";
     public const string IntegrationTestPolicy = "integration-test";
     public const string AnonymousAuthenticationPolicy = "authentication";
     public const string PasswordChangePolicy = "password-change";
@@ -41,6 +44,18 @@ internal static class RateLimitingExtensions
                 .Validate(
                     options => IsValid(options.AISettings),
                     $"{RateLimitingOptions.SectionName}:AISettings needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.AIProviderManagement),
+                    $"{RateLimitingOptions.SectionName}:AIProviderManagement needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.AIProviderTest),
+                    $"{RateLimitingOptions.SectionName}:AIProviderTest needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.AnalysisRun),
+                    $"{RateLimitingOptions.SectionName}:AnalysisRun needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
                 .Validate(
                     options => IsValid(options.IntegrationTest),
@@ -74,6 +89,12 @@ internal static class RateLimitingExtensions
                     FixedWindow(context, UserPartition(context), options => options.IntegrationManagement));
                 rateLimiter.AddPolicy(AISettingsPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.AISettings));
+                rateLimiter.AddPolicy(AIProviderManagementPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.AIProviderManagement));
+                rateLimiter.AddPolicy(AIProviderTestPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.AIProviderTest));
+                rateLimiter.AddPolicy(AnalysisRunPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.AnalysisRun));
                 rateLimiter.AddPolicy(IntegrationTestPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.IntegrationTest));
                 rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>

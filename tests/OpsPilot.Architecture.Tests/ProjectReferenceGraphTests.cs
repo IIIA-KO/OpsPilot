@@ -52,12 +52,6 @@ public sealed class ProjectReferenceGraphTests
     [Theory]
     [InlineData("AI.Anthropic")]
     [InlineData("AI.OpenAICompatible")]
-    public void AIAdapters_ShouldBeReferencedOnlyByTheWorker(string adapter)
-    {
-        Assert.Equal(["Worker"], Graph.Value.Where(x => x.Value.Contains(adapter)).Select(x => x.Key));
-    }
-
-    [Theory]
     [InlineData("Integrations.Prometheus")]
     [InlineData("Integrations.Loki")]
     public void ProviderAdapters_ShouldBeReferencedOnlyByHosts(string adapter)

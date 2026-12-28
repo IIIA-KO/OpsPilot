@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using OpsPilot.AI.Abstractions;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Analysis;
+using OpsPilot.Application.Analysis.StartAnalysisRun;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CancelInvestigation;
@@ -44,6 +47,8 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
             .AddScoped<WorkspaceAuthorization>()
             .AddScoped<CreateInvestigationHandler>()
             .AddScoped<CancelInvestigationHandler>()
+            .AddSingleton(new AILimits())
+            .AddScoped<StartAnalysisRunHandler>()
             .BuildServiceProvider(validateScopes: true);
     }
 
@@ -85,6 +90,17 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
         return Assert.IsType<InvestigationDetails>(result.Value).Id;
     }
 
+    public async Task<Guid> StartAnalysisRunAsync(Guid investigationId, Guid providerId)
+    {
+        await using AsyncServiceScope scope = this._services.CreateAsyncScope();
+        Result<AnalysisRunDetails> result = await scope.ServiceProvider.GetRequiredService<StartAnalysisRunHandler>().HandleAsync(
+            new StartAnalysisRunCommand(WorkspaceId, investigationId, providerId),
+            TestContext.Current.CancellationToken
+        );
+
+        return Assert.IsType<AnalysisRunDetails>(result.Value).Id;
+    }
+
     public async Task CancelAsync(Guid investigationId)
     {
         await using AsyncServiceScope scope = this._services.CreateAsyncScope();
@@ -110,7 +126,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
         ));
         JobWriteResult write = await queue.WriteAsync(
             job,
-            investigation => ProcessingDecisions.Begin(investigation, past),
+            subject => ProcessingDecisions.Begin(subject, past),
             past,
             TestContext.Current.CancellationToken
         );

@@ -4,12 +4,32 @@ public static class AnalysisErrors
 {
     public static readonly Error NotConfigured = Error.Problem(
         "Analysis.NotConfigured",
-        "The evidence was collected, but no AI provider is configured on this server. Ask the operator to set one up, then retry."
+        "The evidence was collected, but the workspace has no default AI provider. An Owner or Admin can choose one, then retry."
     );
 
     public static readonly Error NotEnabled = Error.Problem(
         "Analysis.NotEnabled",
         "The evidence was collected, but AI analysis is not enabled for this workspace. An Owner or Admin can enable it, then retry."
+    );
+
+    public static readonly Error NotConsented = Error.Problem(
+        "Analysis.NotConsented",
+        "The workspace has not agreed to send evidence to this AI provider. An Owner or Admin can agree, then try again."
+    );
+
+    public static readonly Error ProviderDeleted = Error.Problem(
+        "Analysis.ProviderDeleted",
+        "The AI provider of this analysis was deleted."
+    );
+
+    public static readonly Error ProviderChanged = Error.Problem(
+        "Analysis.ProviderChanged",
+        "The address of the AI provider changed during the analysis, so nothing more was sent."
+    );
+
+    public static readonly Error ApiKeyUnavailable = Error.Problem(
+        "Analysis.ApiKeyUnavailable",
+        "The API key of the AI provider cannot be read. An Owner or Admin can enter it again."
     );
 
     public static readonly Error NoEvidence = Error.Problem(
@@ -45,6 +65,42 @@ public static class AnalysisErrors
     public static readonly Error RequestNotFound =
         Error.NotFound("Analysis.RequestNotFound", "The AI request does not exist.");
 
-    public static readonly Error EnabledRequired =
-        Error.Validation("Analysis.EnabledRequired", "Say whether AI analysis is enabled.");
+    public static readonly Error SettingsRequired =
+        Error.Validation("Analysis.SettingsRequired", "Send analysisEnabled, defaultProviderId or both.");
+
+    public static readonly Error ProviderRequired =
+        Error.Validation("Analysis.ProviderRequired", "Choose the AI provider for the analysis.");
+
+    public static readonly Error VersionRequired =
+        Error.Validation("Analysis.VersionRequired", "Choose the version of the result.");
+
+    public static readonly Error ResultNotFound =
+        Error.NotFound("Analysis.ResultNotFound", "The investigation has no result with this version.");
+
+    public static readonly Error NotCompleted = Error.Conflict(
+        "Analysis.NotCompleted",
+        "Only a completed investigation can be analyzed again. Retry a failed one instead."
+    );
+
+    public static readonly Error Disabled =
+        Error.Conflict("Analysis.Disabled", "AI analysis is not enabled for this workspace.");
+
+    public static readonly Error ConsentMissing = Error.Conflict(
+        "Analysis.ConsentMissing",
+        "The workspace has not agreed to send evidence to this AI provider."
+    );
+
+    public static readonly Error EvidenceRemoved = Error.Conflict(
+        "Analysis.EvidenceRemoved",
+        "The evidence of this investigation is gone, so it cannot be analyzed again."
+    );
+
+    public static readonly Error RunInProgress =
+        Error.Conflict("Analysis.RunInProgress", "Another analysis of this investigation is still running.");
+
+    public static readonly Error RunFinished =
+        Error.Conflict("Analysis.RunFinished", "The analysis has already finished.");
+
+    public static Error LimitReached(int maximum) =>
+        Error.Conflict("Analysis.LimitReached", $"An investigation can be analyzed at most {maximum} times.");
 }

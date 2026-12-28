@@ -13,7 +13,8 @@ builder
     .ConfigureAuthentication()
     .ConfigureRateLimiting()
     .ConfigureInvestigations()
-    .ConfigureIntegrations();
+    .ConfigureIntegrations()
+    .ConfigureAIProviders();
 
 WebApplication app = builder.Build();
 

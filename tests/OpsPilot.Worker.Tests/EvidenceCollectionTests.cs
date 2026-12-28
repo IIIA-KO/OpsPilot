@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations.ProcessInvestigation;
+using OpsPilot.Domain;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
@@ -37,7 +38,7 @@ public sealed class EvidenceCollectionTests
         Guid id = await database.CreateInvestigationAsync(null, lokiId);
         await database.WaitForStatusAsync(id, "Failed");
 
-        Assert.Equal("Analysis.NotConfigured", (await database.InvestigationAsync(id)).FailureCode);
+        Assert.Equal("Analysis.NotEnabled", (await database.InvestigationAsync(id)).FailureCode);
         Assert.Equal(3, await database.CountAsync("SELECT count(*) FROM evidence WHERE evidence_type = 'Metric'"));
         Assert.Equal(1, await database.CountAsync("SELECT count(*) FROM evidence WHERE evidence_type = 'Log'"));
         Assert.Equal(3, prometheus.Requests.Count);

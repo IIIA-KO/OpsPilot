@@ -1,5 +1,4 @@
 using OpsPilot.Application.Jobs;
-using OpsPilot.Domain.Investigations;
 
 namespace OpsPilot.Application.Abstractions;
 
@@ -21,7 +20,7 @@ public interface IJobQueue
 
     Task<JobWriteResult> WriteAsync(
         ClaimedJob job,
-        Func<Investigation, JobDisposition> decide,
+        Func<JobSubject, JobDisposition> decide,
         DateTimeOffset now,
         CancellationToken cancellationToken
     );

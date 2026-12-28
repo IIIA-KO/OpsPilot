@@ -9,6 +9,7 @@ public interface IAIHttpClient
         Uri address,
         IReadOnlyDictionary<string, string> headers,
         string body,
+        TimeSpan timeout,
         CancellationToken cancellationToken
     );
 }

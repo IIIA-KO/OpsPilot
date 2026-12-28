@@ -5,6 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\OpsPilot.AI.Anthropic\OpsPilot.AI.Anthropic.csproj" />
+    <ProjectReference Include="..\OpsPilot.AI.OpenAICompatible\OpsPilot.AI.OpenAICompatible.csproj" />
     <ProjectReference Include="..\OpsPilot.Application\OpsPilot.Application.csproj" />
     <ProjectReference Include="..\OpsPilot.Infrastructure\OpsPilot.Infrastructure.csproj" />
     <ProjectReference Include="..\OpsPilot.Integrations.Loki\OpsPilot.Integrations.Loki.csproj" />
@@ -27,6 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\AI\*.cs" LinkBase="AI" />
     <Compile Include="..\Shared\Health\*.cs" LinkBase="Health" />
     <Compile Include="..\Shared\Integrations\*.cs" LinkBase="Integrations" />
     <Compile Include="..\Shared\Logging\*.cs" LinkBase="Logging" />

@@ -47,7 +47,9 @@ public static class IntegrationExtensions
             services.TryAddSingleton<IAddressPolicy>(provider => provider.GetRequiredService<AddressPolicy>());
             services.TryAddSingleton<IEndpointPolicy>(provider => provider.GetRequiredService<AddressPolicy>());
             services.TryAddSingleton<IHostResolver, HostResolver>();
-            services.TryAddSingleton<ICredentialProtector, CredentialProtector>();
+            services.TryAddSingleton<CredentialProtector>();
+            services.TryAddSingleton<ICredentialProtector>(provider => provider.GetRequiredService<CredentialProtector>());
+            services.TryAddSingleton<IApiKeyProtector>(provider => provider.GetRequiredService<CredentialProtector>());
             services.TryAddSingleton<IIntegrationHttpClient, IntegrationHttpClient>();
             services.TryAddSingleton<IntegrationProviderRegistry>();
             services.TryAddSingleton<IntegrationConnector>();

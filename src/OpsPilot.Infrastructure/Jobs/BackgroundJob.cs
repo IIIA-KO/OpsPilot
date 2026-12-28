@@ -25,6 +25,8 @@ internal sealed class BackgroundJob
 
     public JobType JobType { get; set; }
 
+    public Guid? AIProviderId { get; set; }
+
     public BackgroundJobStatus Status { get; set; }
 
     public int Attempts { get; set; }

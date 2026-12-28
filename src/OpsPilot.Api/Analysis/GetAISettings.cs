@@ -13,7 +13,7 @@ internal sealed class GetAISettings : IEndpoint
         app.MapGet("workspaces/{workspaceId:guid}/ai-settings", HandleAsync)
             .WithTags(Tags.Analysis)
             .WithName("GetAISettings")
-            .WithSummary("Get whether AI analysis is enabled for the workspace.")
+            .WithSummary("Get whether AI analysis is enabled for the workspace, and its default AI provider.")
             .Produces<AISettingsResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);

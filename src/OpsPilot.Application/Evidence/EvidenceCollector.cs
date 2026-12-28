@@ -337,10 +337,9 @@ public sealed partial class EvidenceCollector
 
         return this._jobQueue.WriteAsync(
             job,
-            investigation =>
+            subject =>
             {
-                if (investigation.Status == InvestigationStatus.CollectingEvidence
-                    && investigation.CancellationRequestedAt is null)
+                if (subject.Investigation is { Status: InvestigationStatus.CollectingEvidence, CancellationRequestedAt: null })
                 {
                     foreach (CollectedSignal signal in collected)
                     {

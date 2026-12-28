@@ -40,6 +40,14 @@ internal sealed class EvidenceRepository : IEvidenceRepository
             .ToListAsync(cancellationToken);
     }
 
+    public Task<bool> HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken)
+    {
+        return this._context.Evidence.AnyAsync(
+            x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId,
+            cancellationToken
+        );
+    }
+
     public void Add(EvidenceCollection collection, IEnumerable<EvidenceItem> items)
     {
         this._context.EvidenceCollections.Add(collection);
@@ -58,11 +66,14 @@ internal sealed class EvidenceRepository : IEvidenceRepository
         await using IDbContextTransaction transaction =
             await this._context.Database.BeginTransactionAsync(cancellationToken);
 
-        List<FinishedInvestigation> finished = await this._context.Database.SqlQuery<FinishedInvestigation>($"""
+        List<FinishedInvestigation> candidates = await this._context.Database.SqlQuery<FinishedInvestigation>($"""
             SELECT i.workspace_id, i.id
             FROM investigations AS i
             WHERE i.status IN ('Completed', 'Failed', 'Cancelled')
                 AND i.updated_at < {cutoff}
+                AND NOT EXISTS (
+                    SELECT 1 FROM background_jobs AS j
+                    WHERE j.investigation_id = i.id AND j.status IN ('Pending', 'Processing'))
                 AND (
                     EXISTS (
                         SELECT 1 FROM evidence_collections AS c
@@ -77,10 +88,23 @@ internal sealed class EvidenceRepository : IEvidenceRepository
             LIMIT {CleanupBatchSize}
             FOR UPDATE SKIP LOCKED
             """).ToListAsync(cancellationToken);
-        if (finished.Count == 0)
+        if (candidates.Count == 0)
         {
             return 0;
         }
+
+        // Looks again under the lock, because a new analysis may have been queued since the first query began.
+        // The write changes the row version, so an analysis that starts now conflicts and sees that the evidence is gone.
+        Guid[] candidateIds = [.. candidates.Select(x => x.Id)];
+        List<FinishedInvestigation> finished = await this._context.Database.SqlQuery<FinishedInvestigation>($"""
+            UPDATE investigations AS i
+            SET updated_at = i.updated_at
+            WHERE i.id = ANY({candidateIds})
+                AND NOT EXISTS (
+                    SELECT 1 FROM background_jobs AS j
+                    WHERE j.investigation_id = i.id AND j.status IN ('Pending', 'Processing'))
+            RETURNING i.workspace_id, i.id
+            """).ToListAsync(cancellationToken);
 
         Guid[] workspaceIds = [.. finished.Select(x => x.WorkspaceId).Distinct()];
         Guid[] investigationIds = [.. finished.Select(x => x.Id)];

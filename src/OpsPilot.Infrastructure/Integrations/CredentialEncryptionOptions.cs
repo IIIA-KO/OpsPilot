@@ -1,4 +1,4 @@
-using OpsPilot.Domain.Integrations;
+using OpsPilot.Domain;
 
 namespace OpsPilot.Infrastructure.Integrations;
 

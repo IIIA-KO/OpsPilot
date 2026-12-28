@@ -1,17 +1,17 @@
-namespace OpsPilot.Domain.Integrations;
+namespace OpsPilot.Domain;
 
-public sealed record IntegrationEndpoint
+public sealed record HttpEndpoint
 {
     public const int MaxLength = 2048;
 
-    private IntegrationEndpoint(string value)
+    private HttpEndpoint(string value)
     {
         this.Value = value;
     }
 
     public string Value { get; }
 
-    public static Result<IntegrationEndpoint> Create(string? value)
+    public static Result<HttpEndpoint> Create(string? value, Error invalid)
     {
         string text = value?.Trim() ?? string.Empty;
         if (text.Length is 0 or > MaxLength
@@ -22,17 +22,17 @@ public sealed record IntegrationEndpoint
             || uri.Port is 0
             || uri.UserInfo.Length > 0)
         {
-            return IntegrationErrors.InvalidBaseUrl;
+            return invalid;
         }
 
         string normalized = uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/');
 
-        return normalized.Length > MaxLength ? IntegrationErrors.InvalidBaseUrl : new IntegrationEndpoint(normalized);
+        return normalized.Length > MaxLength ? invalid : new HttpEndpoint(normalized);
     }
 
     public Uri ToUri() => new(this.Value, UriKind.Absolute);
 
-    public bool HasSameOrigin(IntegrationEndpoint other)
+    public bool HasSameOrigin(HttpEndpoint other)
     {
         ArgumentNullException.ThrowIfNull(other);
 

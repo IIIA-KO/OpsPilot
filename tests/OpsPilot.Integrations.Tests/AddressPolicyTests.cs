@@ -1,4 +1,5 @@
 using System.Net;
+using OpsPilot.Domain;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
@@ -83,7 +84,7 @@ public sealed class AddressPolicyTests
     [InlineData("http://prometheus:9090", true)]
     public void AllowsConfiguration_ShouldCheckAddressWrittenInUrl(string url, bool expected)
     {
-        IntegrationEndpoint endpoint = Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create(url).Value);
+        HttpEndpoint endpoint = Assert.IsType<HttpEndpoint>(HttpEndpoint.Create(url, IntegrationErrors.InvalidBaseUrl).Value);
 
         Assert.Equal(expected, Policy().AllowsConfiguration(endpoint));
     }

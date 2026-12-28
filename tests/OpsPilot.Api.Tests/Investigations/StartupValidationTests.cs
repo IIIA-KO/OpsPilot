@@ -63,6 +63,8 @@ public sealed class StartupValidationTests
     [InlineData("--Security:CredentialEncryption:KeyVersion=", "Security:CredentialEncryption")]
     [InlineData("--Security:IntegrationEndpoints:AllowedNetworks:0=10.0.0.0", "Security:IntegrationEndpoints")]
     [InlineData("--Security:IntegrationEndpoints:AllowedHosts:0=http://prometheus", "Security:IntegrationEndpoints")]
+    [InlineData("--Security:AiEndpoints:AllowedNetworks:0=10.0.0.0", "Security:AiEndpoints")]
+    [InlineData("--AiLimits:MaximumInputTokens=10", "AiLimits")]
     [InlineData("--DataProtection:KeysPath=/nonexistent/opspilot-keys", "DataProtection:KeysPath")]
     public async Task Startup_ShouldFail_WhenSecuritySettingIsInvalid(string setting, string name)
     {

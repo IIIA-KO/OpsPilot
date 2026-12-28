@@ -4,6 +4,7 @@ using OpsPilot.Application.Analysis.ChangeAISettings;
 using OpsPilot.Application.Analysis.GetAISettings;
 using OpsPilot.Application.Tests.Fakes;
 using OpsPilot.Domain;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Workspaces;
 
@@ -13,6 +14,8 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
 {
     private readonly ApplicationHarness _harness = new();
     private readonly HashSet<Guid> _enabled = [];
+    private readonly Dictionary<Guid, Guid> _defaults = [];
+    private readonly FakeAIProviderRepository _providers = new();
 
     [Theory]
     [InlineData(WorkspaceRole.Owner)]
@@ -21,9 +24,9 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
     {
         Guid workspaceId = this._harness.JoinWorkspace(role);
 
-        Assert.Equal(new AISettings(true), (await this.ChangeAsync(workspaceId, true)).Value);
-        Assert.Equal(new AISettings(true), (await this.ChangeAsync(workspaceId, true)).Value);
-        Assert.Equal(new AISettings(false), (await this.ChangeAsync(workspaceId, false)).Value);
+        Assert.Equal(new AISettings(true, null), (await this.ChangeAsync(workspaceId, true)).Value);
+        Assert.Equal(new AISettings(true, null), (await this.ChangeAsync(workspaceId, true)).Value);
+        Assert.Equal(new AISettings(false, null), (await this.ChangeAsync(workspaceId, false)).Value);
 
         Assert.Equal(
             ["Workspace.AIAnalysisEnabled", "Workspace.AIAnalysisDisabled"],
@@ -52,7 +55,7 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
     {
         Guid workspaceId = this._harness.JoinWorkspace(WorkspaceRole.Owner);
 
-        Assert.Equal(AnalysisErrors.EnabledRequired, (await this.ChangeAsync(workspaceId, null)).Value);
+        Assert.Equal(AnalysisErrors.SettingsRequired, (await this.ChangeAsync(workspaceId, null)).Value);
     }
 
     [Fact]
@@ -61,22 +64,71 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
         Guid workspaceId = this._harness.JoinWorkspace(WorkspaceRole.Viewer);
         var handler = new GetAISettingsHandler(this._harness.Authorization(), this);
 
-        Assert.Equal(new AISettings(false), (await handler.HandleAsync(new(workspaceId), CancellationToken.None)).Value);
+        Assert.Equal(new AISettings(false, null), (await handler.HandleAsync(new(workspaceId), CancellationToken.None)).Value);
         Assert.IsType<Error>((await handler.HandleAsync(new(Guid.NewGuid()), CancellationToken.None)).Value);
     }
 
-    Task<bool> IWorkspaceAISettings.IsAnalysisEnabledAsync(Guid workspaceId, CancellationToken cancellationToken) =>
-        Task.FromResult(this._enabled.Contains(workspaceId));
+    [Fact]
+    public async Task Change_ShouldSetTheDefaultProviderAndKeepTheSwitch()
+    {
+        Guid workspaceId = this._harness.JoinWorkspace(WorkspaceRole.Admin);
+        Guid own = this.AddProvider(workspaceId);
+        Guid foreign = this.AddProvider(Guid.NewGuid());
+
+        Assert.Equal(new AISettings(false, own), (await this.ChangeAsync(workspaceId, null, own)).Value);
+        Assert.Equal(new AISettings(false, own), (await this.ChangeAsync(workspaceId, null, own)).Value);
+        Assert.Equal(AIProviderConnectionErrors.NotFound, (await this.ChangeAsync(workspaceId, true, foreign)).Value);
+
+        AuditEntry entry = Assert.Single(this._harness.Audit.Entries);
+        Assert.Equal("Workspace.DefaultAIProviderChanged", entry.Action);
+        Assert.Equal(own.ToString(), entry.Metadata?["providerId"]);
+        Assert.Empty(this._enabled);
+    }
+
+    Task<AISettings> IWorkspaceAISettings.GetAsync(Guid workspaceId, CancellationToken cancellationToken) =>
+        Task.FromResult(new AISettings(
+            this._enabled.Contains(workspaceId),
+            this._defaults.TryGetValue(workspaceId, out Guid providerId) ? providerId : null
+        ));
+
+    Task<bool> IWorkspaceAISettings.SetDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken)
+    {
+        bool changed = !this._defaults.TryGetValue(workspaceId, out Guid current) || current != providerId;
+        this._defaults[workspaceId] = providerId;
+
+        return Task.FromResult(changed);
+    }
+
+    Task IWorkspaceAISettings.ClearDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
     Task<bool> IWorkspaceAISettings.SetAnalysisEnabledAsync(Guid workspaceId, bool enabled, CancellationToken cancellationToken) =>
         Task.FromResult(enabled ? this._enabled.Add(workspaceId) : this._enabled.Remove(workspaceId));
 
-    private Task<Result<AISettings>> ChangeAsync(Guid workspaceId, bool? enabled) =>
+    private Guid AddProvider(Guid workspaceId)
+    {
+        AIProviderConnection provider = Assert.IsType<AIProviderConnection>(AIProviderConnection.Create(
+            workspaceId,
+            "Claude",
+            AIProviderKind.Anthropic,
+            Assert.IsType<HttpEndpoint>(
+                HttpEndpoint.Create("https://ai.example.com", AIProviderConnectionErrors.InvalidBaseUrl).Value),
+            "model",
+            AIProviderLimits.Of(60, 32_000, 16_000),
+            ApplicationHarness.Now
+        ).Value);
+        this._providers.Add(provider);
+
+        return provider.Id;
+    }
+
+    private Task<Result<AISettings>> ChangeAsync(Guid workspaceId, bool? enabled, Guid? providerId = null) =>
         new ChangeAISettingsHandler(
             this._harness.Authorization(),
             this._harness.CurrentUser,
             this,
+            this._providers,
             this._harness.Audit,
             this._harness.UnitOfWork
-        ).HandleAsync(new ChangeAISettingsCommand(workspaceId, enabled), CancellationToken.None);
+        ).HandleAsync(new ChangeAISettingsCommand(workspaceId, enabled, providerId), CancellationToken.None);
 }

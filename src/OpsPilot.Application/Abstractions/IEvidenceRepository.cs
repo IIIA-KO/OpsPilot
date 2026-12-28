@@ -16,6 +16,8 @@ public interface IEvidenceRepository
         CancellationToken cancellationToken
     );
 
+    Task<bool> HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken);
+
     void Add(EvidenceCollection collection, IEnumerable<EvidenceItem> items);
 
     void Replace(EvidenceCollection collection, IEnumerable<EvidenceItem> items);

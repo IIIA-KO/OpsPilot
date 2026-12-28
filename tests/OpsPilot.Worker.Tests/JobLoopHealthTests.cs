@@ -110,7 +110,7 @@ public sealed class JobLoopHealthTests
 
         public Task<JobWriteResult> WriteAsync(
             ClaimedJob job,
-            Func<Investigation, JobDisposition> decide,
+            Func<JobSubject, JobDisposition> decide,
             DateTimeOffset now,
             CancellationToken cancellationToken
         ) => throw new NotSupportedException();

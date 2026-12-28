@@ -24,17 +24,47 @@ internal sealed class AnalysisRepository : IAnalysisRepository
         this._context.InvestigationResults.Add(result);
     }
 
-    public Task<InvestigationResult?> GetLatestResultAsync(
+    public void Add(AnalysisRun run)
+    {
+        this._context.AnalysisRuns.Add(run);
+    }
+
+    public Task<InvestigationResult?> GetResultAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        int? version,
+        CancellationToken cancellationToken
+    )
+    {
+        return this.Results(workspaceId, investigationId)
+            .Where(x => version == null || x.Version == version)
+            .OrderBy(x => x.Version)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<InvestigationResult>> ListResultsAsync(
         Guid workspaceId,
         Guid investigationId,
         CancellationToken cancellationToken
     )
     {
-        return this._context.InvestigationResults
+        return await this.Results(workspaceId, investigationId)
+            .OrderBy(x => x.Version)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AnalysisRun>> ListRunsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await this._context.AnalysisRuns
             .AsNoTracking()
             .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId)
-            .OrderByDescending(x => x.Version)
-            .FirstOrDefaultAsync(cancellationToken);
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<AnalysisRequestSummary>> ListRequestsAsync(
@@ -59,6 +89,11 @@ internal sealed class AnalysisRepository : IAnalysisRepository
     {
         return this.Requests(workspaceId, investigationId).SingleOrDefaultAsync(x => x.Id == requestId, cancellationToken);
     }
+
+    private IQueryable<InvestigationResult> Results(Guid workspaceId, Guid investigationId) =>
+        this._context.InvestigationResults
+            .AsNoTracking()
+            .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId);
 
     private IQueryable<AnalysisRequest> Requests(Guid workspaceId, Guid investigationId) =>
         this._context.AnalysisRequests

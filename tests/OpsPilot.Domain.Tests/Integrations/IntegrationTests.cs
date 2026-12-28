@@ -147,8 +147,8 @@ public sealed class IntegrationTests
             Now
         ).Value);
 
-    private static IntegrationEndpoint Endpoint(string url) =>
-        Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create(url).Value);
+    private static HttpEndpoint Endpoint(string url) =>
+        Assert.IsType<HttpEndpoint>(HttpEndpoint.Create(url, IntegrationErrors.InvalidBaseUrl).Value);
 
     private static IntegrationSettings Settings(int timeout = 30) =>
         Assert.IsType<IntegrationSettings>(IntegrationSettings.Create(timeout, null, 30, 120).Value);

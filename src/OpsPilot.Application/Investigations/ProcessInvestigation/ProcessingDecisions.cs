@@ -1,5 +1,6 @@
 using OpsPilot.Application.Jobs;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Investigations;
 
 namespace OpsPilot.Application.Investigations.ProcessInvestigation;
@@ -9,68 +10,109 @@ public static class ProcessingDecisions
     public const string AccessRevokedCode = "Jobs.AccessRevoked";
     public const string LeaseExpiredCode = "Jobs.LeaseExpired";
 
-    public static JobDisposition Begin(Investigation investigation, DateTimeOffset now)
+    private const string AccessRevokedMessage = "The user who started the job can no longer run investigations here.";
+
+    public static JobDisposition Begin(JobSubject subject, DateTimeOffset now)
     {
-        return Guard(investigation, now, () =>
-        {
-            if (investigation.Status == InvestigationStatus.Queued)
+        return Guard(
+            subject,
+            now,
+            investigation =>
             {
-                Ensure(investigation.StartEvidenceCollection(now));
-            }
+                if (investigation.Status == InvestigationStatus.Queued)
+                {
+                    Ensure(investigation.StartEvidenceCollection(now));
+                }
 
-            return JobDisposition.Keep;
-        });
+                return JobDisposition.Keep;
+            },
+            _ => JobDisposition.Keep
+        );
     }
 
-    public static JobDisposition EvidenceCollected(Investigation investigation, DateTimeOffset now)
+    public static JobDisposition EvidenceCollected(JobSubject subject, DateTimeOffset now)
     {
-        return Guard(investigation, now, () =>
-        {
-            if (investigation.Status == InvestigationStatus.CollectingEvidence)
+        return Guard(
+            subject,
+            now,
+            investigation =>
             {
-                Ensure(investigation.StartAnalysis(now));
+                if (investigation.Status == InvestigationStatus.CollectingEvidence)
+                {
+                    Ensure(investigation.StartAnalysis(now));
+                }
+
+                return JobDisposition.Complete;
+            },
+            _ => throw new InvalidOperationException("An analysis run collects no evidence.")
+        );
+    }
+
+    public static JobDisposition Analyzed(JobSubject subject, int resultVersion, DateTimeOffset now)
+    {
+        return Guard(
+            subject,
+            now,
+            investigation =>
+            {
+                Ensure(investigation.Complete(now));
+                return JobDisposition.Complete;
+            },
+            run =>
+            {
+                Ensure(run.Complete(resultVersion, now));
+                return JobDisposition.Complete;
             }
-
-            return JobDisposition.Complete;
-        });
+        );
     }
 
-    public static JobDisposition Analyzed(Investigation investigation, DateTimeOffset now)
+    public static JobDisposition AccessRevoked(JobSubject subject, DateTimeOffset now)
     {
-        return Guard(investigation, now, () =>
-        {
-            Ensure(investigation.Complete(now));
-            return JobDisposition.Complete;
-        });
-    }
+        var error = new JobError(AccessRevokedCode, AccessRevokedMessage);
 
-    public static JobDisposition AccessRevoked(Investigation investigation, DateTimeOffset now)
-    {
-        return Guard(investigation, now, () =>
-        {
-            Ensure(investigation.Cancel(now));
-            return JobDisposition.CancelBecause(
-                new JobError(AccessRevokedCode, "The user who started the job can no longer run investigations here.")
-            );
-        });
+        return Guard(
+            subject,
+            now,
+            investigation =>
+            {
+                Ensure(investigation.Cancel(now));
+                return JobDisposition.CancelBecause(error);
+            },
+            run =>
+            {
+                Ensure(run.Fail(error.Code, error.Message, now));
+                return JobDisposition.CancelBecause(error);
+            }
+        );
     }
 
     public static JobDisposition Failed(
-        Investigation investigation,
+        JobSubject subject,
         InvestigationFailure failure,
         JobError error,
         DateTimeOffset now
     )
     {
-        return Guard(investigation, now, () =>
-        {
-            Ensure(investigation.Fail(failure, now));
-            return JobDisposition.Fail(error);
-        });
+        ArgumentNullException.ThrowIfNull(failure);
+
+        return Guard(
+            subject,
+            now,
+            investigation =>
+            {
+                Ensure(investigation.Fail(failure, now));
+                return JobDisposition.Fail(error);
+            },
+            run =>
+            {
+                Ensure(run.Fail(failure.Code, failure.Message, now));
+                return JobDisposition.Fail(error);
+            }
+        );
     }
 
     public static JobDisposition TransientFailure(
-        Investigation investigation,
+        JobSubject subject,
         ClaimedJob job,
         JobError error,
         TimeSpan delay,
@@ -79,25 +121,54 @@ public static class ProcessingDecisions
     {
         ArgumentNullException.ThrowIfNull(job);
 
-        return job.Attempts >= job.MaxAttempts
-            ? Failed(investigation, InvestigationFailure.From(InvestigationErrors.ProcessingFailed), error, now)
-            : Guard(investigation, now, () => JobDisposition.Retry(error, now + delay));
+        if (job.Attempts >= job.MaxAttempts)
+        {
+            return Failed(subject, InvestigationFailure.From(InvestigationErrors.ProcessingFailed), error, now);
+        }
+
+        var retry = JobDisposition.Retry(error, now + delay);
+
+        return Guard(subject, now, _ => retry, _ => retry);
     }
 
-    public static JobDisposition Exhausted(Investigation investigation, DateTimeOffset now)
+    public static JobDisposition Exhausted(JobSubject subject, DateTimeOffset now)
     {
         return Failed(
-            investigation,
+            subject,
             InvestigationFailure.From(InvestigationErrors.ProcessingInterrupted),
             new JobError(LeaseExpiredCode, "The job lease expired after the last attempt."),
             now
         );
     }
 
-    private static JobDisposition Guard(Investigation investigation, DateTimeOffset now, Func<JobDisposition> proceed)
+    private static JobDisposition Guard(
+        JobSubject subject,
+        DateTimeOffset now,
+        Func<Investigation, JobDisposition> proceed,
+        Func<AnalysisRun, JobDisposition> proceedWithRun
+    )
     {
-        ArgumentNullException.ThrowIfNull(investigation);
+        ArgumentNullException.ThrowIfNull(subject);
 
+        return subject.Run is { } run ? Guard(run, proceedWithRun) : Guard(subject.Investigation, now, proceed);
+    }
+
+    private static JobDisposition Guard(AnalysisRun run, Func<AnalysisRun, JobDisposition> proceed) =>
+        run.Status switch
+        {
+            AnalysisRunStatus.Completed => JobDisposition.Complete,
+            AnalysisRunStatus.Failed => JobDisposition.Fail(
+                new JobError(run.FailureCode ?? InvestigationErrors.ProcessingFailed.Code, "The analysis had already failed.")
+            ),
+            _ => proceed(run),
+        };
+
+    private static JobDisposition Guard(
+        Investigation investigation,
+        DateTimeOffset now,
+        Func<Investigation, JobDisposition> proceed
+    )
+    {
         switch (investigation.Status)
         {
             case InvestigationStatus.Completed:
@@ -117,7 +188,7 @@ public static class ProcessingDecisions
 
         if (investigation.CancellationRequestedAt is null)
         {
-            return proceed();
+            return proceed(investigation);
         }
 
         Ensure(investigation.Cancel(now));

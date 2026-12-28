@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations.ProcessInvestigation;
 using OpsPilot.Application.Jobs;
+using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Investigations;
 using OpsPilot.Infrastructure.Persistence;
 
@@ -89,7 +90,8 @@ internal sealed class JobQueue : IJobQueue
                 job.InitiatedByUserId,
                 token,
                 job.Attempts,
-                job.MaxAttempts
+                job.MaxAttempts,
+                job.AIProviderId
             )
             : null;
     }
@@ -125,7 +127,7 @@ internal sealed class JobQueue : IJobQueue
 
     public async Task<JobWriteResult> WriteAsync(
         ClaimedJob job,
-        Func<Investigation, JobDisposition> decide,
+        Func<JobSubject, JobDisposition> decide,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
@@ -179,7 +181,7 @@ internal sealed class JobQueue : IJobQueue
                 job.Id,
                 job.WorkspaceId,
                 job.InvestigationId,
-                investigation => ProcessingDecisions.Exhausted(investigation, now),
+                subject => ProcessingDecisions.Exhausted(subject, now),
                 now,
                 cancellationToken
             );
@@ -219,7 +221,7 @@ internal sealed class JobQueue : IJobQueue
         Guid jobId,
         Guid workspaceId,
         Guid investigationId,
-        Func<Investigation, JobDisposition> decide,
+        Func<JobSubject, JobDisposition> decide,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
@@ -245,7 +247,14 @@ internal sealed class JobQueue : IJobQueue
                 cancellationToken
             );
 
-            JobDisposition disposition = decide(investigation);
+            AnalysisRun? run = job.JobType == JobType.ReanalyzeInvestigation
+                ? await this._context.AnalysisRuns.SingleAsync(
+                    x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId && x.JobId == jobId,
+                    cancellationToken
+                )
+                : null;
+
+            JobDisposition disposition = decide(new JobSubject(investigation, run));
             Apply(job, disposition, now);
             if (disposition.Kind == JobDispositionKind.Keep)
             {

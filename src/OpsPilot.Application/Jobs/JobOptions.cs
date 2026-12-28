@@ -26,7 +26,7 @@ public sealed class JobOptions
 
     public int AnalysisMaximumAttempts { get; init; } = 3;
 
-    public int AnalysisTimeLimitSeconds { get; init; } = 600;
+    public int AnalysisTimeLimitSeconds { get; init; } = 720;
 
     public bool IsValid =>
         this.PollingIntervalMilliseconds is > 0 and <= MaximumSeconds * 1000

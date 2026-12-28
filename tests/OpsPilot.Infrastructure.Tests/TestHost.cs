@@ -1,10 +1,16 @@
+using System.Collections.Concurrent;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.AI.Abstractions;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.AIProviders;
+using OpsPilot.Application.AIProviders.DeleteAIProvider;
 using OpsPilot.Application.Analysis;
+using OpsPilot.Application.Analysis.ChooseMainResult;
+using OpsPilot.Application.Analysis.StartAnalysisRun;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Evidence;
 using OpsPilot.Application.Integrations;
@@ -16,6 +22,7 @@ using OpsPilot.Application.Investigations.RetryInvestigation;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Application.Security;
 using OpsPilot.Domain;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Investigations;
 using OpsPilot.Domain.Workspaces;
@@ -63,9 +70,13 @@ internal sealed class TestHost : IAsyncDisposable
             .AddLogging()
             .AddScoped<EvidenceCollector>()
             .AddScoped<InvestigationContextBuilder>()
-            .AddSingleton(new AIProviderOptions { MaximumConcurrentRequests = 2, MaximumOutputTokens = 1000 })
+            .AddSingleton(new AILimits { MaximumConcurrentRequests = 2, MaximumAnalysesPerInvestigation = 4 })
+            .AddSingleton<IApiKeyProtector>(this.Models)
+            .AddSingleton<IAIEndpointPolicy>(this.Models)
+            .AddSingleton<IAIProviderFactory>(this.Models)
+            .AddSingleton<AIProviderConnector>()
             .AddSingleton<AnalysisSlots>()
-            .AddScoped(services => ActivatorUtilities.CreateInstance<InvestigationAnalyzer>(services, this.Provider))
+            .AddScoped<InvestigationAnalyzer>()
             .AddScoped<InvestigationSteps>()
             .AddScoped<IInvestigationSteps>(services => new MixedSteps(
                 this.Telemetry.IsUsed ? services.GetRequiredService<InvestigationSteps>() : this.Steps,
@@ -76,6 +87,10 @@ internal sealed class TestHost : IAsyncDisposable
             .AddScoped<CancelInvestigationHandler>()
             .AddScoped<RetryInvestigationHandler>()
             .AddScoped<ProcessInvestigationHandler>()
+            .AddScoped<StartAnalysisRunHandler>()
+            .AddScoped<ChooseMainResultHandler>()
+            .AddScoped<AIProviderChanges>()
+            .AddScoped<DeleteAIProviderHandler>()
             .BuildServiceProvider(validateScopes: true);
     }
 
@@ -90,7 +105,9 @@ internal sealed class TestHost : IAsyncDisposable
     // Off for tests about collection and jobs, which need no analysis.
     public bool UseProvider { get; set; }
 
-    public StubAIProvider Provider { get; } = new();
+    public FakeModels Models { get; } = new();
+
+    public StubAIProvider Provider => this.Models.First;
 
     public SaveHook Saves { get; } = new();
 
@@ -170,6 +187,48 @@ internal sealed class TestHost : IAsyncDisposable
             TestContext.Current.CancellationToken
         ));
 
+    public Task<Guid> AddProviderAsync(
+        string model = "stub-model",
+        bool consent = true,
+        Guid? workspaceId = null,
+        AIProviderLimits? limits = null
+    ) =>
+        this.QueryAsync(async context =>
+        {
+            AIProviderConnection provider = Assert.IsType<AIProviderConnection>(AIProviderConnection.Create(
+                workspaceId ?? WorkspaceOne,
+                $"Provider {model}",
+                AIProviderKind.OpenAICompatible,
+                Assert.IsType<HttpEndpoint>(
+                    HttpEndpoint.Create($"https://{model}.example.com", AIProviderConnectionErrors.InvalidBaseUrl).Value),
+                model,
+                limits ?? AIProviderLimits.Of(240, 32_000, 1000),
+                Start
+            ).Value);
+            if (consent)
+            {
+                provider.GrantConsent(Alice, Start);
+            }
+
+            context.AIProviders.Add(provider);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            return provider.Id;
+        });
+
+    public Task ChangeProviderAsync(Guid id, Action<AIProviderConnection> change) =>
+        this.QueryAsync(async context =>
+        {
+            change(await context.AIProviders.SingleAsync(x => x.Id == id, TestContext.Current.CancellationToken));
+
+            return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+    public Task SetDefaultProviderAsync(Guid? id) =>
+        this.QueryAsync(context => context.Workspaces
+            .Where(x => x.Id == WorkspaceOne)
+            .ExecuteUpdateAsync(x => x.SetProperty(y => y.DefaultAIProviderId, id), TestContext.Current.CancellationToken));
+
     public Task<ClaimedJob?> ClaimAsync(string worker = "worker") =>
         this.RunAsync((IJobQueue queue) =>
             queue.ClaimAsync(worker, Lease, this.Clock.GetUtcNow(), TestContext.Current.CancellationToken));
@@ -177,10 +236,10 @@ internal sealed class TestHost : IAsyncDisposable
     public async Task<ClaimedJob> ClaimedAsync(string worker = "worker") =>
         Assert.IsType<ClaimedJob>(await this.ClaimAsync(worker));
 
-    public Task<JobWriteResult> WriteAsync(ClaimedJob job, Func<Investigation, DateTimeOffset, JobDisposition> decide) =>
+    public Task<JobWriteResult> WriteAsync(ClaimedJob job, Func<JobSubject, DateTimeOffset, JobDisposition> decide) =>
         this.RunAsync((IJobQueue queue) => queue.WriteAsync(
             job,
-            investigation => decide(investigation, this.Clock.GetUtcNow()),
+            subject => decide(subject, this.Clock.GetUtcNow()),
             this.Clock.GetUtcNow(),
             TestContext.Current.CancellationToken
         ));
@@ -228,6 +287,33 @@ internal sealed class TestHost : IAsyncDisposable
         await this._services.DisposeAsync();
         await this._database.DisposeAsync();
     }
+}
+
+// Two models by name, so that a test sees which one gets the evidence.
+internal sealed class FakeModels : IApiKeyProtector, IAIEndpointPolicy, IAIProviderFactory
+{
+    public StubAIProvider First { get; } = new();
+
+    public StubAIProvider Second { get; } = new() { Model = "second-model" };
+
+    public ConcurrentQueue<AIProviderSettings> Connections { get; } = new();
+
+    public bool AllowsAddresses { get; set; } = true;
+
+    public IAIProvider Create(AIProviderSettings settings)
+    {
+        this.Connections.Enqueue(settings);
+
+        return settings.Model == this.Second.Model ? this.Second : this.First;
+    }
+
+    public bool AllowsConfiguration(HttpEndpoint endpoint) => this.AllowsAddresses;
+
+    public Result<ProtectedCredentials> Protect(CredentialOwner owner, string apiKey) =>
+        new ProtectedCredentials(Encoding.UTF8.GetBytes(apiKey), "1");
+
+    public Result<string> Unprotect(CredentialOwner owner, ProtectedCredentials apiKey) =>
+        Encoding.UTF8.GetString(apiKey.Ciphertext);
 }
 
 internal sealed class TestCurrentUser : ICurrentUser

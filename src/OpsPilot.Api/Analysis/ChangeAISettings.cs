@@ -15,7 +15,7 @@ internal sealed class ChangeAISettings : IEndpoint
             .RequireRateLimiting(RateLimitingExtensions.AISettingsPolicy)
             .WithTags(Tags.Analysis)
             .WithName("ChangeAISettings")
-            .WithSummary("Enable or disable AI analysis, as an Owner or Admin. When enabled, redacted evidence is sent to the AI provider of this server.")
+            .WithSummary("Enable or disable AI analysis and choose the default AI provider, as an Owner or Admin. Evidence goes only to a provider that the workspace consented to.")
             .Produces<AISettingsResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -33,7 +33,7 @@ internal sealed class ChangeAISettings : IEndpoint
     )
     {
         Result<AISettings> result = await handler.HandleAsync(
-            new ChangeAISettingsCommand(workspaceId, request.AnalysisEnabled),
+            new ChangeAISettingsCommand(workspaceId, request.AnalysisEnabled, request.DefaultProviderId),
             cancellationToken
         );
 
@@ -44,5 +44,5 @@ internal sealed class ChangeAISettings : IEndpoint
         };
     }
 
-    internal sealed record Request(bool? AnalysisEnabled);
+    internal sealed record Request(bool? AnalysisEnabled, Guid? DefaultProviderId);
 }

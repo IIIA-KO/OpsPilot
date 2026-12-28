@@ -4,6 +4,7 @@ using OpsPilot.Application.Investigations.CancelInvestigation;
 using OpsPilot.Application.Investigations.CreateInvestigation;
 using OpsPilot.Application.Investigations.GetInvestigation;
 using OpsPilot.Application.Investigations.ListInvestigations;
+using OpsPilot.Domain;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Workspaces;
 
@@ -44,7 +45,7 @@ internal sealed class ApplicationHarness
             workspaceId,
             name,
             IntegrationProviderType.Prometheus,
-            Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create("https://prometheus.test.invalid").Value),
+            Assert.IsType<HttpEndpoint>(HttpEndpoint.Create("https://prometheus.test.invalid", IntegrationErrors.InvalidBaseUrl).Value),
             Assert.IsType<IntegrationSettings>(IntegrationSettings.Create(null, null, 30, 120).Value),
             Now
         ).Value);

@@ -134,7 +134,7 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
 
         Assert.Equal(
             AIProviderErrors.InvalidResponse,
-            (await this.PostAsync(stub.Address, new AIProviderOptions { MaximumResponseBytes = 65_536 })).Value
+            (await this.PostAsync(stub.Address, new AILimits { MaximumResponseBytes = 65_536 })).Value
         );
     }
 
@@ -153,7 +153,7 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
 
         Assert.Equal(
             AIProviderErrors.Timeout,
-            (await this.PostAsync(stub.Address, new AIProviderOptions { TimeoutSeconds = 1 })).Value
+            (await this.PostAsync(stub.Address, timeout: TimeSpan.FromSeconds(1))).Value
         );
     }
 
@@ -183,6 +183,7 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
             stub.Address,
             new Dictionary<string, string> { ["Authorization"] = $"Bearer {key}" },
             "{}",
+            TimeSpan.FromSeconds(30),
             TestContext.Current.CancellationToken
         );
 
@@ -197,7 +198,7 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
         using var client = new AIHttpClient(
             new OnlyLoopback(),
             new FixedResolver(IPAddress.Loopback, IPAddress.Parse("10.0.0.5")),
-            new AIProviderOptions(),
+            new AILimits(),
             TimeProvider.System,
             this
         );
@@ -218,7 +219,7 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
         using var client = new AIHttpClient(
             new AddressPolicy(new EndpointOptions()),
             new FixedResolver(IPAddress.Parse(address)),
-            new AIProviderOptions(),
+            new AILimits(),
             TimeProvider.System,
             this
         );
@@ -247,21 +248,27 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
         Func<TState, Exception?, string> formatter
     ) => this._logs.Enqueue($"{formatter(state, exception)} {exception}");
 
-    private AIHttpClient Client(AIProviderOptions? options = null) =>
-        new(this, this, options ?? new AIProviderOptions(), TimeProvider.System, this);
+    private AIHttpClient Client(AILimits? limits = null) =>
+        new(this, this, limits ?? new AILimits(), TimeProvider.System, this);
 
-    private async Task<Result<JsonDocument>> PostAsync(Uri address, AIProviderOptions? options = null)
+    private async Task<Result<JsonDocument>> PostAsync(Uri address, AILimits? limits = null, TimeSpan? timeout = null)
     {
-        using AIHttpClient client = this.Client(options);
+        using AIHttpClient client = this.Client(limits);
 
-        return await PostAsync(client, address, TestContext.Current.CancellationToken);
+        return await PostAsync(client, address, TestContext.Current.CancellationToken, timeout);
     }
 
-    private static Task<Result<JsonDocument>> PostAsync(AIHttpClient client, Uri address, CancellationToken cancellationToken) =>
+    private static Task<Result<JsonDocument>> PostAsync(
+        AIHttpClient client,
+        Uri address,
+        CancellationToken cancellationToken,
+        TimeSpan? timeout = null
+    ) =>
         client.PostJsonAsync(
             address,
             new Dictionary<string, string> { ["x-api-key"] = Secret },
             $$"""{"text":"{{Secret}}"}""",
+            timeout ?? TimeSpan.FromSeconds(30),
             cancellationToken
         );
 

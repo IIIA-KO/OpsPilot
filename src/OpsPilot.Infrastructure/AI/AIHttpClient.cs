@@ -16,7 +16,7 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
     private static readonly TimeSpan ErrorBodyTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
 
-    private readonly AIProviderOptions _options;
+    private readonly AILimits _limits;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AIHttpClient> _logger;
     private readonly HttpClient _client;
@@ -24,12 +24,12 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
     public AIHttpClient(
         IAddressPolicy policy,
         IHostResolver resolver,
-        AIProviderOptions options,
+        AILimits limits,
         TimeProvider timeProvider,
         ILogger<AIHttpClient> logger
     )
     {
-        this._options = options;
+        this._limits = limits;
         this._timeProvider = timeProvider;
         this._logger = logger;
         this._client = GuardedHttp.CreateClient(policy, resolver, ConnectTimeout);
@@ -39,6 +39,7 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
         Uri address,
         IReadOnlyDictionary<string, string> headers,
         string body,
+        TimeSpan timeout,
         CancellationToken cancellationToken
     )
     {
@@ -47,7 +48,7 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
         ArgumentNullException.ThrowIfNull(body);
 
         using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeLimit.CancelAfter(TimeSpan.FromSeconds(this._options.TimeoutSeconds));
+        timeLimit.CancelAfter(timeout);
 
         try
         {
@@ -102,7 +103,7 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
             return this.Fail(error, $"HTTP status {(int)response.StatusCode}");
         }
 
-        return await GuardedHttp.ReadAsync(response, this._options.MaximumResponseBytes, cancellationToken) is { } content
+        return await GuardedHttp.ReadAsync(response, this._limits.MaximumResponseBytes, cancellationToken) is { } content
             ? JsonDocument.Parse(content)
             : this.Fail(AIProviderErrors.InvalidResponse, "response too large");
     }

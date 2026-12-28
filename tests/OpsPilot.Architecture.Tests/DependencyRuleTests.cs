@@ -2,6 +2,7 @@ using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
 using OpsPilot.AI.Abstractions;
 using OpsPilot.Application;
+using OpsPilot.Application.Analysis;
 using OpsPilot.Domain;
 using OpsPilot.Infrastructure;
 using OpsPilot.Integrations.Abstractions;
@@ -72,7 +73,12 @@ public sealed class DependencyRuleTests
     public void Api_ShouldNotQueryProviders()
     {
         Types().That().ResideInAssembly(Api)
-            .Should().NotDependOnAny(typeof(IMetricsProvider), typeof(ILogsProvider), typeof(IIntegrationHttpClient), typeof(IAIProvider), typeof(IAIHttpClient))
+            .Should().NotDependOnAny(typeof(IMetricsProvider), typeof(ILogsProvider), typeof(IIntegrationHttpClient))
+            .Check(Architecture);
+        Types().That().ResideInAssembly(Api).And().DoNotResideInNamespace("OpsPilot.Hosting.AI")
+            .Should().NotDependOnAny(
+                Types().That().ResideInAssembly(Anthropic).Or().ResideInAssembly(OpenAICompatible)
+                    .Or().Are(typeof(IAIProvider), typeof(IAIHttpClient), typeof(IAIProviderFactory), typeof(InvestigationAnalyzer)))
             .Check(Architecture);
         Types().That().ResideInAssembly(Api).And().DoNotResideInNamespace("OpsPilot.Hosting.Integrations")
             .Should().NotDependOnAny(
@@ -121,6 +127,18 @@ public sealed class DependencyRuleTests
     }
 
     [Theory]
+    [InlineData("AIProviders", "Accounts")]
+    [InlineData("Accounts", "AIProviders")]
+    [InlineData("AIProviders", "Analysis")]
+    [InlineData("Analysis", "AIProviders")]
+    [InlineData("AIProviders", "Evidence")]
+    [InlineData("Evidence", "AIProviders")]
+    [InlineData("AIProviders", "Integrations")]
+    [InlineData("Integrations", "AIProviders")]
+    [InlineData("AIProviders", "Investigations")]
+    [InlineData("Investigations", "AIProviders")]
+    [InlineData("AIProviders", "Workspaces")]
+    [InlineData("Workspaces", "AIProviders")]
     [InlineData("Accounts", "Integrations")]
     [InlineData("Accounts", "Investigations")]
     [InlineData("Accounts", "Workspaces")]
@@ -159,6 +177,7 @@ public sealed class DependencyRuleTests
     }
 
     [Theory]
+    [InlineData("AIProviders")]
     [InlineData("Analysis")]
     [InlineData("Integrations")]
     public void UseCases_ShouldNotDependOnEachOther(string feature)

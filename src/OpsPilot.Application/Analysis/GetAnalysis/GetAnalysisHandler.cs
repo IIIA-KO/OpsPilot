@@ -37,17 +37,27 @@ public sealed class GetAnalysisHandler
             return accessError;
         }
 
-        if (await this._investigations.GetAsync(query.WorkspaceId, query.InvestigationId, cancellationToken) is null)
-        {
-            return InvestigationErrors.NotFound;
-        }
-
-        InvestigationResult? result = await this._analyses.GetLatestResultAsync(
+        Investigation? investigation = await this._investigations.GetAsync(
             query.WorkspaceId,
             query.InvestigationId,
             cancellationToken
         );
+        if (investigation is null)
+        {
+            return InvestigationErrors.NotFound;
+        }
 
-        return result is null ? AnalysisErrors.NotAvailable : AnalysisDetails.FromResult(result);
+        InvestigationResult? result = await this._analyses.GetResultAsync(
+            query.WorkspaceId,
+            query.InvestigationId,
+            query.Version ?? investigation.MainResultVersion,
+            cancellationToken
+        );
+        if (result is not null)
+        {
+            return AnalysisDetails.FromResult(result);
+        }
+
+        return query.Version is null ? AnalysisErrors.NotAvailable : AnalysisErrors.ResultNotFound;
     }
 }

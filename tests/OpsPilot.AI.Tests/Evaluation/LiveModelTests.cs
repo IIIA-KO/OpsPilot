@@ -7,6 +7,7 @@ using OpsPilot.AI.Abstractions;
 using OpsPilot.AI.Anthropic;
 using OpsPilot.AI.OpenAICompatible;
 using OpsPilot.Application.Analysis;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Infrastructure.AI;
 using OpsPilot.Infrastructure.Http;
 
@@ -24,25 +25,27 @@ public sealed class LiveModelTests
         string? provider = Setting("PROVIDER");
         Assert.SkipWhen(provider is null, "AI_EVALUATION_PROVIDER is not set.");
         Assert.SkipWhen(Setting("INCIDENT") is { } only && only != id, "AI_EVALUATION_INCIDENT names another incident.");
-        var options = new AIProviderOptions
+        bool isAnthropic = provider == AnthropicProvider.ProviderName;
+        var settings = new AIProviderSettings
         {
-            Provider = provider,
-            Model = Setting("MODEL"),
-            BaseUrl = Setting("BASE_URL"),
+            Kind = isAnthropic ? AIProviderKind.Anthropic : AIProviderKind.OpenAICompatible,
+            Model = Setting("MODEL")!,
+            BaseUri = new Uri(Setting("BASE_URL") ?? AIProviderSettings.AnthropicBaseUrl),
             ApiKey = Setting("API_KEY"),
-            TimeoutSeconds = 600,
+            Timeout = TimeSpan.FromMinutes(10),
+            MaximumOutputTokens = isAnthropic ? 32_000 : 16_000,
         };
         using var client = new AIHttpClient(
-            new AnyAddress(), new HostResolver(), options, TimeProvider.System, NullLogger<AIHttpClient>.Instance);
-        IAIProvider model = provider == AnthropicProvider.ProviderName
-            ? new AnthropicProvider(client, options)
-            : new OpenAICompatibleProvider(client, options);
+            new AnyAddress(), new HostResolver(), new AILimits(), TimeProvider.System, NullLogger<AIHttpClient>.Instance);
+        IAIProvider model = isAnthropic
+            ? new AnthropicProvider(client, settings)
+            : new OpenAICompatibleProvider(client, settings);
 
         long started = Stopwatch.GetTimestamp();
         var logger = new RecordingLogger();
-        Evaluation evaluation = await new Evaluator(Incidents.Get(id), model, options, logger).RunAsync(TestContext.Current.CancellationToken);
+        Evaluation evaluation = await new Evaluator(Incidents.Get(id), model, logger).RunAsync(TestContext.Current.CancellationToken);
 
-        Record(id, options.Model, evaluation, logger.Lines, Stopwatch.GetElapsedTime(started));
+        Record(id, settings.Model, evaluation, logger.Lines, Stopwatch.GetElapsedTime(started));
         logger.Lines.ForEach(x => TestContext.Current.TestOutputHelper?.WriteLine(x));
         Assert.Empty(evaluation.Problems);
     }

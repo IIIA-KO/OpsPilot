@@ -1,11 +1,13 @@
 using Microsoft.Extensions.Logging;
 using OpsPilot.AI.Abstractions;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.AIProviders;
 using OpsPilot.Application.Analysis;
 using OpsPilot.Application.Evidence;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Application.Security;
 using OpsPilot.Domain;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Evidence;
 using OpsPilot.Domain.Investigations;
@@ -13,8 +15,9 @@ using OpsPilot.Domain.Investigations;
 namespace OpsPilot.AI.Tests.Evaluation;
 
 // Runs the real context builder and analyzer, with one incident in place of the database.
-internal sealed class Evaluator(Incident incident, IAIProvider provider, AIProviderOptions options, ILogger<InvestigationAnalyzer> logger)
-    : IEvidenceRepository, IAnalysisRepository, IWorkspaceAISettings, IJobQueue, IAIProvider
+internal sealed class Evaluator(Incident incident, IAIProvider provider, ILogger<InvestigationAnalyzer> logger)
+    : IEvidenceRepository, IAnalysisRepository, IWorkspaceAISettings, IJobQueue, IAIProvider,
+        IAIProviderRepository, IApiKeyProtector, IAIEndpointPolicy, IAIProviderFactory
 {
     private int _calls;
 
@@ -31,9 +34,12 @@ internal sealed class Evaluator(Incident incident, IAIProvider provider, AIProvi
     {
         // The only attempt, so that a provider error comes back as a result.
         var job = new ClaimedJob(
-            Guid.Empty, JobType.AnalyzeInvestigation, incident.Details.WorkspaceId, incident.Details.Id, Guid.Empty, "lease", 1, 1);
-        using var slots = new AnalysisSlots(options, new JobOptions());
-        var analyzer = new InvestigationAnalyzer(this.ContextBuilder, this, this, this, options, slots, TimeProvider.System, logger, this);
+            Guid.Empty, JobType.AnalyzeInvestigation, incident.Details.WorkspaceId, incident.Details.Id, Guid.Empty, "lease", 1, 1, Guid.Empty);
+        var limits = new AILimits();
+        using var slots = new AnalysisSlots(limits);
+        var analyzer = new InvestigationAnalyzer(
+            this.ContextBuilder, this, this, this, new AIProviderConnector(this, this, this), this, limits, new JobOptions(), slots,
+            TimeProvider.System, logger);
 
         Result<InvestigationResult> result = await analyzer.AnalyzeAsync(incident.Details, job, cancellationToken);
 
@@ -53,9 +59,30 @@ internal sealed class Evaluator(Incident incident, IAIProvider provider, AIProvi
     Task<IReadOnlyList<EvidenceCollection>> IEvidenceRepository.ListCollectionsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
         Task.FromResult(incident.Collections);
 
-    Task<bool> IWorkspaceAISettings.IsAnalysisEnabledAsync(Guid workspaceId, CancellationToken cancellationToken) => Task.FromResult(true);
+    Task<AISettings> IWorkspaceAISettings.GetAsync(Guid workspaceId, CancellationToken cancellationToken) =>
+        Task.FromResult(new AISettings(true, Guid.Empty));
 
-    Task<JobWriteResult> IJobQueue.WriteAsync(ClaimedJob job, Func<Investigation, JobDisposition> decide, DateTimeOffset now, CancellationToken cancellationToken)
+    // The limits of a real workspace that keeps the defaults. The provider itself comes from the test.
+    Task<AIProviderConnection?> IAIProviderRepository.ReadCurrentAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken)
+    {
+        var connection = (AIProviderConnection)AIProviderConnection.Create(
+            workspaceId,
+            "Evaluation",
+            AIProviderKind.OpenAICompatible,
+            (HttpEndpoint)HttpEndpoint.Create("https://ai.example.com", AIProviderConnectionErrors.InvalidBaseUrl).Value!,
+            provider.Model,
+            AIProviderLimits.Of(240, 32_000, 16_000),
+            Incident.End).Value!;
+        connection.GrantConsent(Guid.NewGuid(), Incident.End);
+
+        return Task.FromResult<AIProviderConnection?>(connection);
+    }
+
+    bool IAIEndpointPolicy.AllowsConfiguration(HttpEndpoint endpoint) => true;
+
+    IAIProvider IAIProviderFactory.Create(AIProviderSettings settings) => this;
+
+    Task<JobWriteResult> IJobQueue.WriteAsync(ClaimedJob job, Func<JobSubject, JobDisposition> decide, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var investigation = (Investigation)Investigation.Create(
             job.WorkspaceId, Guid.NewGuid(), incident.Details.Title, null, Incident.Start, Incident.End,
@@ -63,7 +90,7 @@ internal sealed class Evaluator(Incident incident, IAIProvider provider, AIProvi
         investigation.StartEvidenceCollection(now);
         investigation.StartAnalysis(now);
 
-        return Task.FromResult(JobWriteResult.Written(decide(investigation).Kind, investigation.Status));
+        return Task.FromResult(JobWriteResult.Written(decide(new JobSubject(investigation)).Kind, investigation.Status));
     }
 
     void IAnalysisRepository.Add(AnalysisRequest request)
@@ -72,7 +99,39 @@ internal sealed class Evaluator(Incident incident, IAIProvider provider, AIProvi
 
     void IAnalysisRepository.Add(InvestigationResult result) => throw new NotSupportedException();
 
-    Task<InvestigationResult?> IAnalysisRepository.GetLatestResultAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
+    Task<IReadOnlyList<InvestigationResult>> IAnalysisRepository.ListResultsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<InvestigationResult>>([]);
+
+    void IAnalysisRepository.Add(AnalysisRun run) => throw new NotSupportedException();
+
+    Task<InvestigationResult?> IAnalysisRepository.GetResultAsync(Guid workspaceId, Guid investigationId, int? version, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<AnalysisRun>> IAnalysisRepository.ListRunsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    void IAIProviderRepository.Add(AIProviderConnection connection) => throw new NotSupportedException();
+
+    Task<AIProviderConnection?> IAIProviderRepository.GetAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<IReadOnlyList<AIProviderConnection>> IAIProviderRepository.ListAsync(Guid workspaceId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<bool> IAIProviderRepository.IsNameTakenAsync(Guid workspaceId, string name, Guid exceptProviderId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Result<ProtectedCredentials> IApiKeyProtector.Protect(CredentialOwner owner, string apiKey) => throw new NotSupportedException();
+
+    Result<string> IApiKeyProtector.Unprotect(CredentialOwner owner, ProtectedCredentials apiKey) => throw new NotSupportedException();
+
+    Task<bool> IWorkspaceAISettings.SetDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task IWorkspaceAISettings.ClearDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<bool> IEvidenceRepository.HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     Task<IReadOnlyList<AnalysisRequestSummary>> IAnalysisRepository.ListRequestsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>

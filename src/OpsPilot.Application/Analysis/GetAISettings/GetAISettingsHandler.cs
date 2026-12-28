@@ -32,6 +32,6 @@ public sealed class GetAISettingsHandler
             return accessError;
         }
 
-        return new AISettings(await this._settings.IsAnalysisEnabledAsync(query.WorkspaceId, cancellationToken));
+        return await this._settings.GetAsync(query.WorkspaceId, cancellationToken);
     }
 }

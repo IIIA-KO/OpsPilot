@@ -15,6 +15,8 @@ internal sealed class WorkspaceRecord
 
     public bool AIAnalysisEnabled { get; set; }
 
+    public Guid? DefaultAIProviderId { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

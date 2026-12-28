@@ -28,6 +28,7 @@ internal sealed class InvestigationConfiguration : IEntityTypeConfiguration<Inve
         builder.Property(x => x.StartedAt);
         builder.Property(x => x.CompletedAt);
         builder.Property(x => x.CancellationRequestedAt);
+        builder.Property(x => x.MainResultVersion);
 
         builder.ComplexProperty(x => x.TimeRange, range =>
         {

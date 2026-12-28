@@ -1,8 +1,8 @@
 using OpsPilot.Domain.Integrations;
 
-namespace OpsPilot.Domain.Tests.Integrations;
+namespace OpsPilot.Domain.Tests;
 
-public sealed class IntegrationEndpointTests
+public sealed class HttpEndpointTests
 {
     [Theory]
     [InlineData("https://prometheus.example.com", "https://prometheus.example.com")]
@@ -31,15 +31,15 @@ public sealed class IntegrationEndpointTests
     [InlineData("https://exa\nmple.com")]
     public void Create_ShouldReturnError_WhenUrlIsNotAPlainHttpAddress(string? input)
     {
-        Assert.Equal(IntegrationErrors.InvalidBaseUrl, Assert.IsType<Error>(IntegrationEndpoint.Create(input).Value));
+        Assert.Equal(IntegrationErrors.InvalidBaseUrl, Assert.IsType<Error>(HttpEndpoint.Create(input, IntegrationErrors.InvalidBaseUrl).Value));
     }
 
     [Fact]
     public void Create_ShouldReturnError_WhenUrlIsTooLong()
     {
-        string input = $"https://example.com/{new string('a', IntegrationEndpoint.MaxLength)}";
+        string input = $"https://example.com/{new string('a', HttpEndpoint.MaxLength)}";
 
-        Assert.IsType<Error>(IntegrationEndpoint.Create(input).Value);
+        Assert.IsType<Error>(HttpEndpoint.Create(input, IntegrationErrors.InvalidBaseUrl).Value);
     }
 
     [Theory]
@@ -53,6 +53,6 @@ public sealed class IntegrationEndpointTests
         Assert.Equal(expected, Create("https://example.com").HasSameOrigin(Create(other)));
     }
 
-    private static IntegrationEndpoint Create(string input) =>
-        Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create(input).Value);
+    private static HttpEndpoint Create(string input) =>
+        Assert.IsType<HttpEndpoint>(HttpEndpoint.Create(input, IntegrationErrors.InvalidBaseUrl).Value);
 }

@@ -18,6 +18,8 @@ namespace OpsPilot.Infrastructure.Tests;
 
 public sealed class AnalysisTests : DatabaseTest
 {
+    private Guid _providerId;
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private StubAIProvider Provider => this.Host.Provider;
@@ -37,9 +39,10 @@ public sealed class AnalysisTests : DatabaseTest
         Assert.Equal(Assert.Single(sent.Messages).Text, request.Context);
         Assert.Equal(["E1", "E2", "E3"], StubAIProvider.EvidenceNames(sent));
         Assert.Equal(3, request.EvidenceIds.Distinct().Count());
-        Assert.Equal(new AnalysisOrigin("Stub", "stub-model", AnalysisPrompt.Version), request.Origin);
+        Assert.Equal(new AnalysisOrigin("Stub", "stub-model", AnalysisPrompt.Version, this._providerId, "Provider stub-model"), request.Origin);
         InvestigationResult stored = Assert.IsType<InvestigationResult>(await this.ResultAsync(id));
         Assert.Equal((1, "1.0", 100, 20), (stored.Version, stored.SchemaVersion, stored.InputTokens, stored.OutputTokens));
+        Assert.Equal((3, 3), (stored.IncludedEvidenceCount, stored.TotalEvidenceCount));
         Assert.Equal(request.Origin, stored.Origin);
         LikelyCause cause = Assert.IsType<LikelyCause>(AnalysisDetails.FromResult(stored).RcaDraft.LikelyCause);
         Assert.Equal("Slow database", cause.Title);
@@ -100,8 +103,8 @@ public sealed class AnalysisTests : DatabaseTest
         ClaimedJob job = await this.Host.ClaimedAsync();
         await this.Host.RunAsync(async (AnalysisSlots slots) =>
         {
-            Assert.True(await slots.TryTakeAsync(Token));
-            Assert.True(await slots.TryTakeAsync(Token));
+            Assert.True(await slots.TryTakeAsync(TimeSpan.Zero, Token));
+            Assert.True(await slots.TryTakeAsync(TimeSpan.Zero, Token));
             Task<ProcessingResult> waiting = this.Host.RunJobAsync(job);
             await Task.Delay(200, Token);
             Assert.False(waiting.IsCompleted);
@@ -332,7 +335,7 @@ public sealed class AnalysisTests : DatabaseTest
             Assert.Null(await repository.GetRequestAsync(TestHost.WorkspaceTwo, id, requestId, Token));
             Assert.Null(await repository.GetRequestAsync(TestHost.WorkspaceOne, Guid.NewGuid(), requestId, Token));
             Assert.Empty(await repository.ListRequestsAsync(TestHost.WorkspaceTwo, id, Token));
-            Assert.Null(await repository.GetLatestResultAsync(TestHost.WorkspaceTwo, id, Token));
+            Assert.Null(await repository.GetResultAsync(TestHost.WorkspaceTwo, id, null, Token));
 
             return true;
         });
@@ -373,7 +376,7 @@ public sealed class AnalysisTests : DatabaseTest
     {
         await this.Host.RunAsync(async (IWorkspaceAISettings settings) =>
         {
-            Assert.False(await settings.IsAnalysisEnabledAsync(TestHost.WorkspaceOne, Token));
+            Assert.False((await settings.GetAsync(TestHost.WorkspaceOne, Token)).AnalysisEnabled);
             Assert.False(await settings.SetAnalysisEnabledAsync(TestHost.WorkspaceOne, false, Token));
             Assert.True(await settings.SetAnalysisEnabledAsync(TestHost.WorkspaceOne, true, Token));
 
@@ -412,6 +415,8 @@ public sealed class AnalysisTests : DatabaseTest
         this.Host.Telemetry.IsUsed = true;
         this.Host.UseProvider = true;
         await this.ConsentAsync(consent);
+        this._providerId = await this.Host.AddProviderAsync();
+        await this.Host.SetDefaultProviderAsync(this._providerId);
         Guid id = (await this.Host.CreatedAsync("Slow API, password=hunter2")).Id;
         ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
         Assert.Equal(ProcessingOutcome.Completed, result.Outcome);
@@ -435,7 +440,7 @@ public sealed class AnalysisTests : DatabaseTest
         this.Host.QueryAsync(x => x.AnalysisRequests.AsNoTracking().Where(y => y.InvestigationId == id).ToListAsync(Token));
 
     private Task<InvestigationResult?> ResultAsync(Guid id) =>
-        this.Host.RunAsync((IAnalysisRepository x) => x.GetLatestResultAsync(TestHost.WorkspaceOne, id, Token));
+        this.Host.RunAsync((IAnalysisRepository x) => x.GetResultAsync(TestHost.WorkspaceOne, id, null, Token));
 
     private Task<int> ExecuteAsync(string sql) =>
         this.Host.QueryAsync(context => context.Database.ExecuteSqlRawAsync(sql, Token));

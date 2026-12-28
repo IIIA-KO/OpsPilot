@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using OpsPilot.Application.Abstractions;
-using OpsPilot.Domain.Integrations;
+using OpsPilot.Domain;
 
 namespace OpsPilot.Infrastructure.Http;
 
@@ -74,7 +74,7 @@ internal sealed class AddressPolicy : IAddressPolicy, IEndpointPolicy
             || this._allowedHosts.Contains(NormalizeHost(host));
     }
 
-    public bool AllowsConfiguration(IntegrationEndpoint endpoint)
+    public bool AllowsConfiguration(HttpEndpoint endpoint)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
 

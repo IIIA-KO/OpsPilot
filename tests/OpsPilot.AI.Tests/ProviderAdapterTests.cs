@@ -4,6 +4,7 @@ using OpsPilot.AI.Abstractions;
 using OpsPilot.AI.Anthropic;
 using OpsPilot.AI.OpenAICompatible;
 using OpsPilot.Domain;
+using OpsPilot.Domain.AIProviders;
 
 namespace OpsPilot.AI.Tests;
 
@@ -20,11 +21,11 @@ public sealed class ProviderAdapterTests
     [Fact]
     public async Task OpenAICompatible_ShouldSendMessagesSchemaAndKey()
     {
-        this._client.Answer = """{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}],"usage":{"prompt_tokens":12,"completion_tokens":3}}""";
+        this._client.Answer = """{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}],"usage":{"prompt_tokens":12,"completion_tokens":3,"completion_tokens_details":{"reasoning_tokens":2}}}""";
 
         AICompletion completion = await this.CompleteAsync(this.OpenAICompatible("https://ai.example.com/v1/", "test-key"));
 
-        Assert.Equal(new AICompletion("{}", AIFinishReason.Completed, 12, 3), completion);
+        Assert.Equal(new AICompletion("{}", AIFinishReason.Completed, 12, 3, 2), completion);
         Assert.Equal("https://ai.example.com/v1/chat/completions", this._client.Address?.AbsoluteUri);
         Assert.Equal("Bearer test-key", this._client.Headers["Authorization"]);
         JsonElement body = this._client.Body;
@@ -68,11 +69,11 @@ public sealed class ProviderAdapterTests
     [Fact]
     public async Task Anthropic_ShouldSendMessagesSchemaAndVersion()
     {
-        this._client.Answer = """{"content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"{"},{"type":"text","text":"}"}],"stop_reason":"end_turn","usage":{"input_tokens":12,"output_tokens":3}}""";
+        this._client.Answer = """{"content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"{"},{"type":"text","text":"}"}],"stop_reason":"end_turn","usage":{"input_tokens":12,"output_tokens":3,"output_tokens_details":{"thinking_tokens":2}}}""";
 
         AICompletion completion = await this.CompleteAsync(this.Anthropic());
 
-        Assert.Equal(new AICompletion("{}", AIFinishReason.Completed, 12, 3), completion);
+        Assert.Equal(new AICompletion("{}", AIFinishReason.Completed, 12, 3, 2), completion);
         Assert.Equal("https://api.anthropic.com/v1/messages", this._client.Address?.AbsoluteUri);
         Assert.Equal("test-key", this._client.Headers["x-api-key"]);
         Assert.Equal("2026-10-21", this._client.Headers["anthropic-version"]);
@@ -151,10 +152,21 @@ public sealed class ProviderAdapterTests
     private IAIProvider[] Providers() => [this.OpenAICompatible("https://ai.example.com", null), this.Anthropic()];
 
     private OpenAICompatibleProvider OpenAICompatible(string baseUrl, string? key) =>
-        new(this._client, new AIProviderOptions { Model = "test-model", BaseUrl = baseUrl, ApiKey = key });
+        new(this._client, Settings(AIProviderKind.OpenAICompatible, baseUrl, key));
 
     private AnthropicProvider Anthropic() =>
-        new(this._client, new AIProviderOptions { Model = "test-model", ApiKey = "test-key" });
+        new(this._client, Settings(AIProviderKind.Anthropic, AIProviderSettings.AnthropicBaseUrl, "test-key"));
+
+    private static AIProviderSettings Settings(AIProviderKind kind, string baseUrl, string? key) =>
+        new()
+        {
+            Kind = kind,
+            BaseUri = new Uri(baseUrl),
+            Model = "test-model",
+            ApiKey = key,
+            Timeout = TimeSpan.FromSeconds(30),
+            MaximumOutputTokens = 16_000,
+        };
 
     private async Task<AICompletion> CompleteAsync(IAIProvider provider)
     {

@@ -2,6 +2,8 @@ namespace OpsPilot.Domain.Analysis;
 
 public sealed record AnalysisUsage(int? InputTokens, int? OutputTokens, TimeSpan Duration);
 
+public sealed record EvidenceCoverage(int Included, int Total);
+
 public sealed class InvestigationResult
 {
     public const int SchemaVersionMaxLength = 20;
@@ -21,6 +23,7 @@ public sealed class InvestigationResult
         string schemaVersion,
         string content,
         AnalysisUsage usage,
+        EvidenceCoverage coverage,
         DateTimeOffset now
     )
     {
@@ -29,6 +32,7 @@ public sealed class InvestigationResult
         ArgumentException.ThrowIfNullOrWhiteSpace(schemaVersion);
         ArgumentException.ThrowIfNullOrWhiteSpace(content);
         ArgumentNullException.ThrowIfNull(usage);
+        ArgumentNullException.ThrowIfNull(coverage);
 
         this.Id = Guid.CreateVersion7(now);
         this.WorkspaceId = workspaceId;
@@ -40,6 +44,8 @@ public sealed class InvestigationResult
         this.InputTokens = usage.InputTokens;
         this.OutputTokens = usage.OutputTokens;
         this.DurationMilliseconds = (long)usage.Duration.TotalMilliseconds;
+        this.IncludedEvidenceCount = coverage.Included;
+        this.TotalEvidenceCount = coverage.Total;
         this.CreatedAt = now.ToUniversalTime();
     }
 
@@ -62,6 +68,11 @@ public sealed class InvestigationResult
     public int? OutputTokens { get; }
 
     public long DurationMilliseconds { get; }
+
+    // Null for results from before the counts were stored.
+    public int? IncludedEvidenceCount { get; }
+
+    public int? TotalEvidenceCount { get; }
 
     public DateTimeOffset CreatedAt { get; }
 }

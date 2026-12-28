@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using OpsPilot.Application.Jobs;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Investigations;
 using OpsPilot.Infrastructure.Jobs;
 using OpsPilot.Infrastructure.Persistence.Records;
@@ -35,6 +36,13 @@ internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<Back
             .WithMany()
             .HasForeignKey(x => new { x.WorkspaceId, x.InvestigationId })
             .HasPrincipalKey(x => new { x.WorkspaceId, x.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.AIProviderId).HasColumnName("ai_provider_id");
+        builder.HasOne<AIProviderConnection>()
+            .WithMany()
+            .HasForeignKey(x => new { x.WorkspaceId, x.AIProviderId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id })
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UserRecord>().WithMany().HasForeignKey(x => x.InitiatedByUserId).OnDelete(DeleteBehavior.Restrict);
 

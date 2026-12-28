@@ -166,7 +166,7 @@ public sealed class IntegrationPersistenceTests : DatabaseTest
             workspaceId,
             name,
             IntegrationProviderType.Loki,
-            Assert.IsType<IntegrationEndpoint>(IntegrationEndpoint.Create("https://loki.example.com").Value),
+            Assert.IsType<HttpEndpoint>(HttpEndpoint.Create("https://loki.example.com", IntegrationErrors.InvalidBaseUrl).Value),
             Assert.IsType<IntegrationSettings>(IntegrationSettings.Create(45, "app", 30, 120).Value),
             TestHost.Start
         ).Value);

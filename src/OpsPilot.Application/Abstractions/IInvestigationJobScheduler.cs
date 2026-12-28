@@ -5,5 +5,8 @@ namespace OpsPilot.Application.Abstractions;
 
 public interface IInvestigationJobScheduler
 {
-    void Schedule(Investigation investigation, Guid initiatedByUserId, JobType type);
+    // Returns the ID of the new job. The provider belongs to the job, so that a later change does not redirect it.
+    Guid Schedule(Investigation investigation, Guid initiatedByUserId, JobType type, Guid? aiProviderId = null);
+
+    Task<bool> HasActiveJobAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken);
 }

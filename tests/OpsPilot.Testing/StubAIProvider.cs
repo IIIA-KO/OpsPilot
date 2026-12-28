@@ -10,7 +10,7 @@ public sealed class StubAIProvider : IAIProvider
 {
     public string Name => "Stub";
 
-    public string Model => "stub-model";
+    public string Model { get; init; } = "stub-model";
 
     public ConcurrentQueue<AIRequest> Requests { get; } = new();
 
@@ -64,6 +64,7 @@ public sealed class StubAIProvider : IAIProvider
             "1.0",
             Report(Guid.NewGuid().ToString()),
             new AnalysisUsage(100, 20, TimeSpan.FromSeconds(1)),
+            new EvidenceCoverage(1, 1),
             createdAt
         );
 }

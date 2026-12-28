@@ -12,30 +12,28 @@ public sealed class AnthropicProvider : IAIProvider
 
     private const string ApiVersion = "2026-10-21";
 
-    private static readonly Uri DefaultBaseUri = new("https://api.anthropic.com");
-
     private readonly IAIHttpClient _client;
-    private readonly AIProviderOptions _options;
+    private readonly AIProviderSettings _settings;
     private readonly Uri _address;
     private readonly Dictionary<string, string> _headers;
 
-    public AnthropicProvider(IAIHttpClient client, AIProviderOptions options)
+    public AnthropicProvider(IAIHttpClient client, AIProviderSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(settings);
 
         this._client = client;
-        this._options = options;
-        this._address = new Uri($"{(options.BaseUri ?? DefaultBaseUri).AbsoluteUri.TrimEnd('/')}/v1/messages");
+        this._settings = settings;
+        this._address = new Uri($"{settings.BaseUri.AbsoluteUri.TrimEnd('/')}/v1/messages");
         this._headers = new Dictionary<string, string>
         {
-            ["x-api-key"] = options.ApiKey!,
+            ["x-api-key"] = settings.ApiKey!,
             ["anthropic-version"] = ApiVersion,
         };
     }
 
     public string Name => ProviderName;
 
-    public string Model => this._options.Model!;
+    public string Model => this._settings.Model;
 
     public async Task<Result<AICompletion>> CompleteAsync(AIRequest request, CancellationToken cancellationToken)
     {
@@ -45,6 +43,7 @@ public sealed class AnthropicProvider : IAIProvider
             this._address,
             this._headers,
             this.Body(request),
+            this._settings.Timeout,
             cancellationToken
         );
         if (result is not JsonDocument document)
@@ -81,7 +80,7 @@ public sealed class AnthropicProvider : IAIProvider
         return new JsonObject
         {
             ["model"] = this.Model,
-            ["max_tokens"] = this._options.MaximumOutputTokens,
+            ["max_tokens"] = this._settings.MaximumOutputTokens,
             ["system"] = request.Instructions,
             ["messages"] = messages,
             ["output_config"] = new JsonObject
@@ -117,8 +116,19 @@ public sealed class AnthropicProvider : IAIProvider
         };
         root.TryGetProperty("usage", out JsonElement usage);
 
-        return new AICompletion(text.ToString(), reason, Number(usage, "input_tokens"), Number(usage, "output_tokens"));
+        return new AICompletion(
+            text.ToString(),
+            reason,
+            Number(usage, "input_tokens"),
+            Number(usage, "output_tokens"),
+            Number(Details(usage), "thinking_tokens")
+        );
     }
+
+    private static JsonElement Details(JsonElement usage) =>
+        usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty("output_tokens_details", out JsonElement details)
+            ? details
+            : default;
 
     private static string? Text(JsonElement element, string name) =>
         element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String

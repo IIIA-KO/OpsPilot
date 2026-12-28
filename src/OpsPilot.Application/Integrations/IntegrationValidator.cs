@@ -5,7 +5,7 @@ using OpsPilot.Integrations.Abstractions;
 
 namespace OpsPilot.Application.Integrations;
 
-public sealed record ValidConfiguration(IntegrationEndpoint Endpoint, IntegrationSettings Settings);
+public sealed record ValidConfiguration(HttpEndpoint Endpoint, IntegrationSettings Settings);
 
 public sealed class IntegrationValidator
 {
@@ -46,18 +46,18 @@ public sealed class IntegrationValidator
             errors.AddRange(settingsError is ValidationError several ? several.Errors : [settingsError]);
         }
 
-        Result<IntegrationEndpoint> endpoint = IntegrationEndpoint.Create(configuration?.BaseUrl);
+        Result<HttpEndpoint> endpoint = HttpEndpoint.Create(configuration?.BaseUrl, IntegrationErrors.InvalidBaseUrl);
         if (endpoint is Error endpointError)
         {
             errors.Add(endpointError);
         }
-        else if (endpoint is IntegrationEndpoint valid && !this._policy.AllowsConfiguration(valid))
+        else if (endpoint is HttpEndpoint valid && !this._policy.AllowsConfiguration(valid))
         {
             errors.Add(IntegrationErrors.EndpointNotAllowed);
         }
 
         return errors.Count == 0
-            && endpoint is IntegrationEndpoint validEndpoint
+            && endpoint is HttpEndpoint validEndpoint
             && settings is IntegrationSettings validSettings
                 ? new ValidConfiguration(validEndpoint, validSettings)
                 : new ValidationError([.. errors]);

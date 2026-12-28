@@ -34,6 +34,7 @@ internal sealed partial class LoggingAIProvider : IAIProvider
                 completion.FinishReason,
                 completion.InputTokens,
                 completion.OutputTokens,
+                completion.ThinkingTokens,
                 (long)this._timeProvider.GetElapsedTime(started).TotalMilliseconds
             );
         }
@@ -43,7 +44,7 @@ internal sealed partial class LoggingAIProvider : IAIProvider
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "AI provider {Provider} answered with model {Model}: {FinishReason}, {InputTokens} input tokens, {OutputTokens} output tokens, {DurationMs} ms"
+        Message = "AI provider {Provider} answered with model {Model}: {FinishReason}, {InputTokens} input tokens, {OutputTokens} output tokens, {ThinkingTokens} of them for thinking, {DurationMs} ms"
     )]
     private partial void LogCompletion(
         string provider,
@@ -51,6 +52,7 @@ internal sealed partial class LoggingAIProvider : IAIProvider
         AIFinishReason finishReason,
         int? inputTokens,
         int? outputTokens,
+        int? thinkingTokens,
         long durationMs
     );
 }

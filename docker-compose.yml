@@ -28,6 +28,22 @@ x-connection-string: &database
   ConnectionStrings__DefaultConnection: >-
     Host=postgres;Port=5432;Database=opspilot;Username=opspilot;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD};Maximum Pool Size=30
 
+# What the operator allows. The API and the Worker need the same values: the API checks a provider when a workspace
+# saves it, the Worker when it sends evidence. A setting without a value here comes from .env, and is not set at all
+# when .env does not have it.
+x-ai: &ai
+  AiLimits__MaximumTimeoutSeconds:
+  AiLimits__MaximumInputTokens:
+  AiLimits__MaximumOutputTokens:
+  AiLimits__MaximumConcurrentRequests:
+  AiLimits__MaximumProvidersPerWorkspace:
+  AiLimits__MaximumAnalysesPerInvestigation:
+  Security__AiEndpoints__AllowedHosts__0:
+  Security__AiEndpoints__AllowedNetworks__0:
+
+# Docker Desktop has this name already; Linux needs it to reach a model server on the host.
+x-model-server-on-host: &model-server-on-host ["host.docker.internal:host-gateway"]
+
 x-wait-for-database: &wait-for-database
   postgres:
     condition: service_healthy
@@ -87,7 +103,7 @@ services:
       dockerfile: deploy/docker/api.Dockerfile
     image: opspilot-api:dev
     environment:
-      <<: *database
+      <<: [*database, *ai]
       DataProtection__KeysPath: /keys
     volumes:
       # Losing these keys signs every user out.
@@ -96,6 +112,7 @@ services:
     secrets:
       - source: credential_encryption_key
         target: Security__CredentialEncryption__Key
+    extra_hosts: *model-server-on-host
     depends_on: *wait-for-database
     ports:
       - "127.0.0.1:8080:8080"
@@ -114,25 +131,16 @@ services:
       dockerfile: deploy/docker/worker.Dockerfile
     image: opspilot-worker:dev
     environment:
-      <<: *database
-      # A setting without a value here comes from .env, and is not set at all when .env does not have it.
+      <<: [*database, *ai]
+      BackgroundJobs__AnalysisTimeLimitSeconds:
+      # No longer used. The Worker stops with an explanation when .env still has them.
       AiProvider__Provider:
       AiProvider__Model:
       AiProvider__BaseUrl:
-      AiProvider__TimeoutSeconds:
-      AiProvider__MaximumInputTokens:
-      AiProvider__MaximumOutputTokens:
-      AiProvider__MaximumConcurrentRequests:
-      BackgroundJobs__AnalysisTimeLimitSeconds:
-      Security__AiEndpoints__AllowedHosts__0:
-      Security__AiEndpoints__AllowedNetworks__0:
     secrets:
       - source: credential_encryption_key
         target: Security__CredentialEncryption__Key
-      - source: ai_api_key
-        target: AiProvider__ApiKey
-    # Docker Desktop has this name already; Linux needs it to reach a model server on the host.
-    extra_hosts: ["host.docker.internal:host-gateway"]
+    extra_hosts: *model-server-on-host
     depends_on: *wait-for-database
     expose:
       - "8080"
@@ -193,9 +201,6 @@ services:
 secrets:
   credential_encryption_key:
     file: ./secrets/credential_encryption_key
-  # Without a key file this is an empty file, which means: no key.
-  ai_api_key:
-    file: ${AI_API_KEY_FILE:-./deploy/docker/no-ai-key}
 
 volumes:
   postgres_data:

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Analysis;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Application.Security;
@@ -19,6 +20,7 @@ public sealed class ProcessInvestigationHandler
     private readonly IInvestigationSteps _steps;
     private readonly IInvestigationJobScheduler _scheduler;
     private readonly IAnalysisRepository _analyses;
+    private readonly IWorkspaceAISettings _aiSettings;
     private readonly WorkspaceAccess _access;
     private readonly IAuditWriter _audit;
     private readonly SensitiveDataRedactor _redactor;
@@ -31,6 +33,7 @@ public sealed class ProcessInvestigationHandler
         IInvestigationSteps steps,
         IInvestigationJobScheduler scheduler,
         IAnalysisRepository analyses,
+        IWorkspaceAISettings aiSettings,
         IWorkspaceMembershipReader membershipReader,
         IAuditWriter audit,
         SensitiveDataRedactor redactor,
@@ -43,6 +46,7 @@ public sealed class ProcessInvestigationHandler
         this._steps = steps;
         this._scheduler = scheduler;
         this._analyses = analyses;
+        this._aiSettings = aiSettings;
         this._access = new WorkspaceAccess(membershipReader);
         this._audit = audit;
         this._redactor = redactor;
@@ -60,9 +64,9 @@ public sealed class ProcessInvestigationHandler
 
         using var timeLimit = new CancellationTokenSource(
             TimeSpan.FromSeconds(
-                job.Type == JobType.AnalyzeInvestigation
-                    ? this._options.AnalysisTimeLimitSeconds
-                    : this._options.ExecutionTimeLimitSeconds
+                job.Type == JobType.RunInvestigation
+                    ? this._options.ExecutionTimeLimitSeconds
+                    : this._options.AnalysisTimeLimitSeconds
             ),
             this._timeProvider
         );
@@ -99,9 +103,9 @@ public sealed class ProcessInvestigationHandler
             JobDisposition? decided = null;
             JobWriteResult revoked = await this.WriteAsync(
                 job,
-                (investigation, now) =>
+                (subject, now) =>
                 {
-                    decided = ProcessingDecisions.AccessRevoked(investigation, now);
+                    decided = ProcessingDecisions.AccessRevoked(subject, now);
                     // Added here, so the job write saves it, and a lost lease never reaches it.
                     if (decided.Error?.Code == ProcessingDecisions.AccessRevokedCode)
                     {
@@ -131,7 +135,7 @@ public sealed class ProcessInvestigationHandler
         return job.Type switch
         {
             JobType.RunInvestigation => await this.CollectAsync(job, details, execution, cancellationToken),
-            JobType.AnalyzeInvestigation => await this.AnalyzeAsync(job, details, execution, cancellationToken),
+            JobType.AnalyzeInvestigation or JobType.ReanalyzeInvestigation => await this.AnalyzeAsync(job, details, execution, cancellationToken),
             _ => throw new InvalidOperationException($"There is no handler for the job type {job.Type}."),
         };
     }
@@ -154,15 +158,22 @@ public sealed class ProcessInvestigationHandler
             }
         }
 
+        AISettings settings = await this._aiSettings.GetAsync(job.WorkspaceId, cancellationToken);
+
         return Outcome(await this.WriteAsync(
             job,
-            (investigation, now) =>
+            (subject, now) =>
             {
-                JobDisposition disposition = ProcessingDecisions.EvidenceCollected(investigation, now);
+                JobDisposition disposition = ProcessingDecisions.EvidenceCollected(subject, now);
                 // Added here, so that this job ends and the next one starts in the same transaction.
-                if (investigation.Status == InvestigationStatus.Analyzing)
+                if (subject.Investigation.Status == InvestigationStatus.Analyzing)
                 {
-                    this._scheduler.Schedule(investigation, job.InitiatedByUserId, JobType.AnalyzeInvestigation);
+                    this._scheduler.Schedule(
+                        subject.Investigation,
+                        job.InitiatedByUserId,
+                        JobType.AnalyzeInvestigation,
+                        settings.DefaultProviderId
+                    );
                 }
 
                 return disposition;
@@ -191,10 +202,12 @@ public sealed class ProcessInvestigationHandler
 
         return Outcome(await this.WriteAsync(
             job,
-            (investigation, now) =>
+            (subject, now) =>
             {
-                bool analyzing = investigation.Status == InvestigationStatus.Analyzing;
-                JobDisposition disposition = ProcessingDecisions.Analyzed(investigation, now);
+                bool analyzing = subject.Run is { } run
+                    ? run.Status == AnalysisRunStatus.Pending
+                    : subject.Investigation.Status == InvestigationStatus.Analyzing;
+                JobDisposition disposition = ProcessingDecisions.Analyzed(subject, result.Version, now);
                 if (analyzing && disposition.Kind == JobDispositionKind.Complete)
                 {
                     this._analyses.Add(result);
@@ -220,7 +233,11 @@ public sealed class ProcessInvestigationHandler
 
     private void AuditAccessRevoked(ClaimedJob job)
     {
-        this._audit.Add(new AuditEntry(AuditActorType.Worker, "Investigation.Cancelled", AuditOutcome.Success)
+        this._audit.Add(new AuditEntry(
+            AuditActorType.Worker,
+            job.Type == JobType.ReanalyzeInvestigation ? "Investigation.AnalysisStopped" : "Investigation.Cancelled",
+            AuditOutcome.Success
+        )
         {
             WorkspaceId = job.WorkspaceId,
             ResourceType = "Investigation",
@@ -258,7 +275,7 @@ public sealed class ProcessInvestigationHandler
         );
         JobWriteResult write = await this.WriteAsync(
             job,
-            (investigation, now) => ProcessingDecisions.TransientFailure(investigation, job, error, delay, now),
+            (subject, now) => ProcessingDecisions.TransientFailure(subject, job, error, delay, now),
             cancellationToken
         );
 
@@ -274,20 +291,20 @@ public sealed class ProcessInvestigationHandler
     {
         return this.WriteAsync(
             job,
-            (investigation, now) => ProcessingDecisions.Failed(investigation, failure, error, now),
+            (subject, now) => ProcessingDecisions.Failed(subject, failure, error, now),
             cancellationToken
         );
     }
 
     private Task<JobWriteResult> WriteAsync(
         ClaimedJob job,
-        Func<Investigation, DateTimeOffset, JobDisposition> decide,
+        Func<JobSubject, DateTimeOffset, JobDisposition> decide,
         CancellationToken cancellationToken
     )
     {
         DateTimeOffset now = this._timeProvider.GetUtcNow();
 
-        return this._jobQueue.WriteAsync(job, investigation => decide(investigation, now), now, cancellationToken);
+        return this._jobQueue.WriteAsync(job, subject => decide(subject, now), now, cancellationToken);
     }
 
     private JobError Diagnostics(string code, Exception exception)

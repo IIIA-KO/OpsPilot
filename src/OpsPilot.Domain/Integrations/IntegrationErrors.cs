@@ -16,7 +16,7 @@ public static class IntegrationErrors
 
     public static readonly Error InvalidBaseUrl = Error.Validation(
         "Integrations.InvalidBaseUrl",
-        $"The base URL must be an absolute http or https address of at most {IntegrationEndpoint.MaxLength} characters, without a user name, password, query or fragment."
+        $"The base URL must be an absolute http or https address of at most {HttpEndpoint.MaxLength} characters, without a user name, password, query or fragment."
     );
 
     public static readonly Error EndpointNotAllowed =

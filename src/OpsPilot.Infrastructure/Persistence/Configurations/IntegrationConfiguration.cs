@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using OpsPilot.Domain;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Investigations;
 using OpsPilot.Infrastructure.Persistence.Records;
@@ -28,7 +29,7 @@ internal sealed class IntegrationConfiguration : IEntityTypeConfiguration<Integr
         builder.Property(x => x.WorkspaceId);
         builder.Property(x => x.Name).HasMaxLength(Integration.NameMaxLength).IsRequired();
         builder.Property(x => x.ProviderType).HasConversion<string>().HasMaxLength(50);
-        builder.Property(x => x.BaseUrl).HasMaxLength(IntegrationEndpoint.MaxLength).IsRequired();
+        builder.Property(x => x.BaseUrl).HasMaxLength(HttpEndpoint.MaxLength).IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.LastValidatedAt);
         builder.Property(x => x.CreatedAt);

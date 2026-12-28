@@ -5,10 +5,14 @@ using OpsPilot.Api.Endpoints;
 using OpsPilot.Api.Middleware;
 using OpsPilot.Api.OpenApi;
 using OpsPilot.Application.Analysis.ChangeAISettings;
+using OpsPilot.Application.Analysis.ChooseMainResult;
 using OpsPilot.Application.Analysis.GetAISettings;
 using OpsPilot.Application.Analysis.GetAnalysis;
 using OpsPilot.Application.Analysis.GetAnalysisRequest;
 using OpsPilot.Application.Analysis.ListAnalysisRequests;
+using OpsPilot.Application.Analysis.ListAnalysisResults;
+using OpsPilot.Application.Analysis.ListAnalysisRuns;
+using OpsPilot.Application.Analysis.StartAnalysisRun;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CancelInvestigation;
@@ -98,6 +102,10 @@ internal static class ApplicationExtensions
             builder.Services.AddScoped<GetAnalysisRequestHandler>();
             builder.Services.AddScoped<GetAISettingsHandler>();
             builder.Services.AddScoped<ChangeAISettingsHandler>();
+            builder.Services.AddScoped<StartAnalysisRunHandler>();
+            builder.Services.AddScoped<ListAnalysisRunsHandler>();
+            builder.Services.AddScoped<ListAnalysisResultsHandler>();
+            builder.Services.AddScoped<ChooseMainResultHandler>();
 
             builder.Services.AddEndpoints(typeof(ApplicationExtensions).Assembly);
 

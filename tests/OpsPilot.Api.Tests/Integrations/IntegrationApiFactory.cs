@@ -28,6 +28,7 @@ public class IntegrationApiFactory : InvestigationApiFactory
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IAddressPolicy, LoopbackPolicy>();
+            services.AddKeyedSingleton<IAddressPolicy, LoopbackPolicy>(EndpointOptions.AISection);
             services.AddSerilog(
                 configuration => configuration.MinimumLevel.Verbose().WriteTo.Sink(this.Logs),
                 preserveStaticLogger: true
@@ -41,6 +42,10 @@ public class IntegrationApiFactory : InvestigationApiFactory
         string limit = this.PermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
         settings["RateLimiting:IntegrationManagement:PermitLimit"] = limit;
         settings["RateLimiting:IntegrationTest:PermitLimit"] = limit;
+        settings["RateLimiting:AIProviderManagement:PermitLimit"] = limit;
+        settings["RateLimiting:AIProviderTest:PermitLimit"] = limit;
+        settings["RateLimiting:AnalysisRun:PermitLimit"] = limit;
+        settings["Security:AiEndpoints:AllowedHosts:0"] = "localhost";
         settings["Security:CredentialEncryption:Key"] = this.EncryptionKey;
         settings["Security:IntegrationEndpoints:AllowedNetworks:0"] = "10.0.0.0/8";
 
@@ -64,6 +69,7 @@ public sealed class LimitedIntegrationApiFactory : IntegrationApiFactory
     {
         Dictionary<string, string?> settings = base.Settings();
         settings["Integrations:MaximumPerWorkspace"] = "2";
+        settings["AiLimits:MaximumProvidersPerWorkspace"] = "1";
 
         return settings;
     }

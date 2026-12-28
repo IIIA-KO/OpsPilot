@@ -13,7 +13,7 @@ internal sealed class GetAnalysis : IEndpoint
         app.MapGet("workspaces/{workspaceId:guid}/investigations/{investigationId:guid}/result", HandleAsync)
             .WithTags(Tags.Analysis)
             .WithName("GetAnalysis")
-            .WithSummary("Get the AI analysis of a completed investigation, with a draft of the root cause analysis.")
+            .WithSummary("Get the main AI analysis of a completed investigation, with a draft of the root cause analysis.")
             .Produces<AnalysisResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)

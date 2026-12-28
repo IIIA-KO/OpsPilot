@@ -137,7 +137,7 @@ public sealed class ProcessingTests : DatabaseTest
         await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
         this.Host.Steps.Analyze = async (job, token) =>
         {
-            this.Host.Clock.Advance(TimeSpan.FromSeconds(550));
+            this.Host.Clock.Advance(TimeSpan.FromSeconds(670));
             token.ThrowIfCancellationRequested();
             this.Host.Clock.Advance(TimeSpan.FromSeconds(50));
             await Task.Delay(Timeout.Infinite, token);
@@ -275,7 +275,7 @@ public sealed class ProcessingTests : DatabaseTest
         ClaimedJob job = await this.Host.ClaimedAsync();
         this.Host.Saves.BeforeNextSave(() => this.Host.CancelAsync(id));
 
-        JobWriteResult result = await this.Host.WriteAsync(job, ProcessingDecisions.Analyzed);
+        JobWriteResult result = await this.Host.WriteAsync(job, (subject, now) => ProcessingDecisions.Analyzed(subject, 1, now));
 
         Assert.Equal(JobWriteResult.Written(JobDispositionKind.Cancel, InvestigationStatus.Cancelled), result);
         Assert.Equal(InvestigationStatus.Cancelled, (await this.Host.InvestigationAsync(id)).Status);
@@ -288,7 +288,7 @@ public sealed class ProcessingTests : DatabaseTest
         Guid id = (await this.Host.CreatedAsync()).Id;
         await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
         ClaimedJob job = await this.Host.ClaimedAsync();
-        this.Host.Saves.BeforeNextSave(() => this.Host.WriteAsync(job, ProcessingDecisions.Analyzed));
+        this.Host.Saves.BeforeNextSave(() => this.Host.WriteAsync(job, (subject, now) => ProcessingDecisions.Analyzed(subject, 1, now)));
 
         Result<InvestigationDetails> cancel = await this.Host.CancelAsync(id);
 

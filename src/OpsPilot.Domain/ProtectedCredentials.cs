@@ -1,4 +1,4 @@
-namespace OpsPilot.Domain.Integrations;
+namespace OpsPilot.Domain;
 
 public sealed class ProtectedCredentials
 {

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Domain.Investigations;
@@ -18,25 +19,44 @@ internal sealed class InvestigationJobScheduler : IInvestigationJobScheduler
         this._timeProvider = timeProvider;
     }
 
-    public void Schedule(Investigation investigation, Guid initiatedByUserId, JobType type)
+    public Guid Schedule(Investigation investigation, Guid initiatedByUserId, JobType type, Guid? aiProviderId = null)
     {
         ArgumentNullException.ThrowIfNull(investigation);
 
         DateTimeOffset now = this._timeProvider.GetUtcNow();
-        this._context.Jobs.Add(new BackgroundJob
+        var job = new BackgroundJob
         {
             Id = Guid.CreateVersion7(now),
             WorkspaceId = investigation.WorkspaceId,
             InvestigationId = investigation.Id,
             InitiatedByUserId = initiatedByUserId,
             JobType = type,
+            AIProviderId = aiProviderId,
             Status = BackgroundJobStatus.Pending,
-            MaxAttempts = type == JobType.AnalyzeInvestigation
-                ? this._options.AnalysisMaximumAttempts
-                : this._options.MaximumAttempts,
+            MaxAttempts = type == JobType.RunInvestigation
+                ? this._options.MaximumAttempts
+                : this._options.AnalysisMaximumAttempts,
             AvailableAt = now,
             CreatedAt = now,
             UpdatedAt = now,
-        });
+        };
+        this._context.Jobs.Add(job);
+        if (type == JobType.ReanalyzeInvestigation)
+        {
+            // Nothing else writes the investigation, and without this the cleanup of evidence could run at the same time.
+            this._context.Entry(investigation).Property(x => x.UpdatedAt).IsModified = true;
+        }
+
+        return job.Id;
+    }
+
+    public Task<bool> HasActiveJobAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken)
+    {
+        return this._context.Jobs.AnyAsync(
+            x => x.WorkspaceId == workspaceId
+                && x.InvestigationId == investigationId
+                && (x.Status == BackgroundJobStatus.Pending || x.Status == BackgroundJobStatus.Processing),
+            cancellationToken
+        );
     }
 }

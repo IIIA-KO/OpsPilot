@@ -11,4 +11,4 @@ public interface ICredentialProtector
     Result<IntegrationCredentials> Unprotect(CredentialOwner owner, ProtectedCredentials credentials);
 }
 
-public sealed record CredentialOwner(Guid WorkspaceId, Guid IntegrationId, string BaseUrl);
+public sealed record CredentialOwner(Guid WorkspaceId, Guid ResourceId, string BaseUrl);

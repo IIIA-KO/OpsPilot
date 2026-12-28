@@ -19,7 +19,7 @@ public sealed class Integration
         Guid workspaceId,
         string name,
         IntegrationProviderType providerType,
-        IntegrationEndpoint endpoint,
+        HttpEndpoint endpoint,
         IntegrationSettings settings,
         DateTimeOffset now
     )
@@ -66,7 +66,7 @@ public sealed class Integration
         Guid workspaceId,
         string? name,
         IntegrationProviderType providerType,
-        IntegrationEndpoint endpoint,
+        HttpEndpoint endpoint,
         IntegrationSettings settings,
         DateTimeOffset now
     )
@@ -102,15 +102,15 @@ public sealed class Integration
         };
     }
 
-    public bool NeedsCredentialsFor(IntegrationEndpoint endpoint)
+    public bool NeedsCredentialsFor(HttpEndpoint endpoint)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
 
         return this.Credentials is not null
-            && (IntegrationEndpoint.Create(this.BaseUrl) is not IntegrationEndpoint current || !current.HasSameOrigin(endpoint));
+            && (HttpEndpoint.Create(this.BaseUrl, IntegrationErrors.InvalidBaseUrl) is not HttpEndpoint current || !current.HasSameOrigin(endpoint));
     }
 
-    public Result Update(string? name, IntegrationEndpoint endpoint, IntegrationSettings settings, DateTimeOffset now)
+    public Result Update(string? name, HttpEndpoint endpoint, IntegrationSettings settings, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(settings);

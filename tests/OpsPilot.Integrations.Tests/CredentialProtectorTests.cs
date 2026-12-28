@@ -41,6 +41,23 @@ public sealed class CredentialProtectorTests
     }
 
     [Fact]
+    public void ApiKey_ShouldOpenOnlyForItsProviderAndNeverAsIntegrationCredentials()
+    {
+        CredentialProtector protector = Protector(NewKey());
+        IApiKeyProtector keys = protector;
+
+        ProtectedCredentials stored = Assert.IsType<ProtectedCredentials>(keys.Protect(Owner, Token).Value);
+
+        Assert.Equal(Token, keys.Unprotect(Owner, stored).Value);
+        Assert.DoesNotContain(Token, Encoding.UTF8.GetString(stored.Ciphertext), StringComparison.Ordinal);
+        Assert.IsType<Error>(keys.Unprotect(Owner with { WorkspaceId = Guid.NewGuid() }, stored).Value);
+        Assert.IsType<Error>(keys.Unprotect(Owner with { ResourceId = Guid.NewGuid() }, stored).Value);
+        Assert.IsType<Error>(keys.Unprotect(Owner with { BaseUrl = "https://attacker.example.com/a" }, stored).Value);
+        AssertUnreadable(protector.Unprotect(Owner, stored));
+        Assert.IsType<Error>(keys.Unprotect(Owner, Protect(protector, IntegrationCredentials.BearerToken(Token))).Value);
+    }
+
+    [Fact]
     public void Unprotect_ShouldReturnError_WhenCiphertextIsMovedOrChanged()
     {
         CredentialProtector protector = Protector(NewKey());
@@ -49,7 +66,7 @@ public sealed class CredentialProtectorTests
         changed[^1] ^= 1;
 
         AssertUnreadable(protector.Unprotect(Owner with { WorkspaceId = Guid.NewGuid() }, stored));
-        AssertUnreadable(protector.Unprotect(Owner with { IntegrationId = Guid.NewGuid() }, stored));
+        AssertUnreadable(protector.Unprotect(Owner with { ResourceId = Guid.NewGuid() }, stored));
         AssertUnreadable(protector.Unprotect(Owner with { BaseUrl = "https://attacker.example.com/a" }, stored));
         AssertUnreadable(protector.Unprotect(Owner with { BaseUrl = "http://prometheus.example.com/a" }, stored));
         AssertUnreadable(protector.Unprotect(Owner, new ProtectedCredentials(changed, stored.KeyVersion)));

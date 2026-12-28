@@ -5,4 +5,5 @@ public enum JobType
 {
     RunInvestigation = 0,
     AnalyzeInvestigation = 1,
+    ReanalyzeInvestigation = 2,
 }

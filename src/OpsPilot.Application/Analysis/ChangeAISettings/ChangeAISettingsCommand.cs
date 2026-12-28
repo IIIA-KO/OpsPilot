@@ -1,3 +1,4 @@
 namespace OpsPilot.Application.Analysis.ChangeAISettings;
 
-public sealed record ChangeAISettingsCommand(Guid WorkspaceId, bool? AnalysisEnabled);
+// A value that is missing stays as it is.
+public sealed record ChangeAISettingsCommand(Guid WorkspaceId, bool? AnalysisEnabled, Guid? DefaultProviderId);

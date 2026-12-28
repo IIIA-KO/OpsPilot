@@ -8,7 +8,8 @@ public sealed record ClaimedJob(
     Guid InitiatedByUserId,
     string LeaseToken,
     int Attempts,
-    int MaxAttempts
+    int MaxAttempts,
+    Guid? AIProviderId = null
 );
 
 public sealed record HeartbeatResult(bool LeaseHeld, bool CancellationRequested);
