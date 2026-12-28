@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpsPilot.Testing\OpsPilot.Testing.csproj" />
+    <ProjectReference Include="..\..\src\OpsPilot.AI.Anthropic\OpsPilot.AI.Anthropic.csproj" />
+    <ProjectReference Include="..\..\src\OpsPilot.AI.OpenAICompatible\OpsPilot.AI.OpenAICompatible.csproj" />
+  </ItemGroup>
+
+</Project>

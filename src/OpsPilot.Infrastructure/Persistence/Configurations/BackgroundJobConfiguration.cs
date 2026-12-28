@@ -25,7 +25,7 @@ internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<Back
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
-        builder.Property(x => x.JobType).HasMaxLength(50);
+        builder.Property(x => x.JobType).HasConversion<string>().HasMaxLength(50);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.LockedBy).HasMaxLength(BackgroundJob.LeaseTokenMaxLength);
         builder.Property(x => x.LastErrorCode).HasMaxLength(JobError.CodeMaxLength);

@@ -8,6 +8,9 @@
     <File Path="global.json" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/OpsPilot.AI.Abstractions/OpsPilot.AI.Abstractions.csproj" />
+    <Project Path="src/OpsPilot.AI.Anthropic/OpsPilot.AI.Anthropic.csproj" />
+    <Project Path="src/OpsPilot.AI.OpenAICompatible/OpsPilot.AI.OpenAICompatible.csproj" />
     <Project Path="src/OpsPilot.Domain/OpsPilot.Domain.csproj" />
     <Project Path="src/OpsPilot.Application/OpsPilot.Application.csproj" />
     <Project Path="src/OpsPilot.Infrastructure/OpsPilot.Infrastructure.csproj" />
@@ -21,6 +24,7 @@
     <Project Path="deploy/demo/telemetry/OpsPilot.DemoTelemetry.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/OpsPilot.AI.Tests/OpsPilot.AI.Tests.csproj" />
     <Project Path="tests/OpsPilot.Application.Tests/OpsPilot.Application.Tests.csproj" />
     <Project Path="tests/OpsPilot.Architecture.Tests/OpsPilot.Architecture.Tests.csproj" />
     <Project Path="tests/OpsPilot.Api.Tests/OpsPilot.Api.Tests.csproj" />

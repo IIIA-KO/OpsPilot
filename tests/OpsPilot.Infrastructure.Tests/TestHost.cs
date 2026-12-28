@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using OpsPilot.AI.Abstractions;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Analysis;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Evidence;
 using OpsPilot.Application.Integrations;
@@ -14,6 +16,7 @@ using OpsPilot.Application.Investigations.RetryInvestigation;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Application.Security;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Investigations;
 using OpsPilot.Domain.Workspaces;
 using OpsPilot.Infrastructure.Jobs;
@@ -53,16 +56,21 @@ internal sealed class TestHost : IAsyncDisposable
             .AddSingleton<ICurrentUser>(this.CurrentUser)
             .AddSingleton(new IntegrationLimits())
             .AddSingleton(new EvidenceOptions())
-            .AddSingleton(new JobOptions { MaximumConcurrentJobsPerWorkspace = 1000 })
+            .AddSingleton(new JobOptions { MaximumConcurrentJobsPerWorkspace = 1000, AnalysisMaximumAttempts = 2 })
             .AddSingleton<ICredentialProtector>(this.Telemetry)
             .AddSingleton<IntegrationConnector>()
             .AddSingleton(new IntegrationProviderRegistry([this.Telemetry.Metrics, this.Telemetry.Logs]))
             .AddLogging()
             .AddScoped<EvidenceCollector>()
             .AddScoped<InvestigationContextBuilder>()
-            .AddScoped<IInvestigationSteps>(services => this.Telemetry.IsUsed
-                ? new InvestigationSteps(services.GetRequiredService<EvidenceCollector>())
-                : this.Steps)
+            .AddSingleton(new AIProviderOptions { MaximumConcurrentRequests = 2, MaximumOutputTokens = 1000 })
+            .AddSingleton<AnalysisSlots>()
+            .AddScoped(services => ActivatorUtilities.CreateInstance<InvestigationAnalyzer>(services, this.Provider))
+            .AddScoped<InvestigationSteps>()
+            .AddScoped<IInvestigationSteps>(services => new MixedSteps(
+                this.Telemetry.IsUsed ? services.GetRequiredService<InvestigationSteps>() : this.Steps,
+                this.UseProvider ? services.GetRequiredService<InvestigationSteps>() : this.Steps
+            ))
             .AddScoped<WorkspaceAuthorization>()
             .AddScoped<CreateInvestigationHandler>()
             .AddScoped<CancelInvestigationHandler>()
@@ -78,6 +86,11 @@ internal sealed class TestHost : IAsyncDisposable
     public TestSteps Steps { get; } = new();
 
     public FakeTelemetry Telemetry { get; } = new();
+
+    // Off for tests about collection and jobs, which need no analysis.
+    public bool UseProvider { get; set; }
+
+    public StubAIProvider Provider { get; } = new();
 
     public SaveHook Saves { get; } = new();
 
@@ -175,6 +188,16 @@ internal sealed class TestHost : IAsyncDisposable
     public Task<ProcessingResult> RunJobAsync(ClaimedJob job) =>
         this.HandleJobAsync(job, CancellationToken.None, TestContext.Current.CancellationToken);
 
+    // The collection and then, when it succeeds, the analysis.
+    public async Task<ProcessingResult> RunInvestigationAsync()
+    {
+        ProcessingResult collected = await this.RunJobAsync(await this.ClaimedAsync());
+
+        return collected.Outcome == ProcessingOutcome.Completed
+            ? await this.RunJobAsync(await this.ClaimedAsync())
+            : collected;
+    }
+
     public Task<ProcessingResult> HandleJobAsync(
         ClaimedJob job,
         CancellationToken interruption,
@@ -197,7 +220,8 @@ internal sealed class TestHost : IAsyncDisposable
             .ThenBy(x => x.Id)
             .ToArrayAsync(TestContext.Current.CancellationToken));
 
-    public async Task<BackgroundJob> JobAsync() => Assert.Single(await this.JobsAsync());
+    public async Task<BackgroundJob> JobAsync(JobType type = JobType.RunInvestigation) =>
+        Assert.Single(await this.JobsAsync(), x => x.JobType == type);
 
     public async ValueTask DisposeAsync()
     {
@@ -215,7 +239,9 @@ internal sealed class TestSteps : IInvestigationSteps
 {
     public Func<CancellationToken, Task<Result>> Collect { get; set; } = Succeed;
 
-    public Func<CancellationToken, Task<Result>> Analyze { get; set; } = Succeed;
+    public Func<ClaimedJob, CancellationToken, Task<Result<InvestigationResult>>> Analyze { get; set; } =
+        (job, _) => Task.FromResult<Result<InvestigationResult>>(
+            StubAIProvider.Result(job.WorkspaceId, job.InvestigationId, TestHost.Start));
 
     public int Collections { get; private set; }
 
@@ -229,10 +255,28 @@ internal sealed class TestSteps : IInvestigationSteps
         return this.Collect(cancellationToken);
     }
 
-    public Task<Result> AnalyzeAsync(InvestigationDetails investigation, CancellationToken cancellationToken) =>
-        this.Analyze(cancellationToken);
+    public Task<Result<InvestigationResult>> AnalyzeAsync(
+        InvestigationDetails investigation,
+        ClaimedJob job,
+        CancellationToken cancellationToken
+    ) => this.Analyze(job, cancellationToken);
 
     public static Task<Result> Succeed(CancellationToken cancellationToken) => Task.FromResult<Result>(new Success());
+}
+
+internal sealed class MixedSteps(IInvestigationSteps collection, IInvestigationSteps analysis) : IInvestigationSteps
+{
+    public Task<Result> CollectEvidenceAsync(
+        InvestigationDetails investigation,
+        ClaimedJob job,
+        CancellationToken cancellationToken
+    ) => collection.CollectEvidenceAsync(investigation, job, cancellationToken);
+
+    public Task<Result<InvestigationResult>> AnalyzeAsync(
+        InvestigationDetails investigation,
+        ClaimedJob job,
+        CancellationToken cancellationToken
+    ) => analysis.AnalyzeAsync(investigation, job, cancellationToken);
 }
 
 internal sealed class SaveHook : SaveChangesInterceptor

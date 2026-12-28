@@ -1,5 +1,6 @@
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CreateInvestigation;
+using OpsPilot.Application.Jobs;
 using OpsPilot.Application.Tests.Fakes;
 using OpsPilot.Domain;
 using OpsPilot.Domain.Integrations;
@@ -80,9 +81,10 @@ public sealed class CreateInvestigationHandlerTests
 
         await harness.CreateHandler().HandleAsync(Command(harness, workspaceId), CancellationToken.None);
 
-        (Investigation investigation, Guid initiator) = Assert.Single(harness.Scheduler.Scheduled);
+        (Investigation investigation, Guid initiator, JobType type) = Assert.Single(harness.Scheduler.Scheduled);
         Assert.Equal(Assert.Single(harness.Repository.Saved), investigation);
         Assert.Equal(harness.CurrentUser.UserId, initiator);
+        Assert.Equal(JobType.RunInvestigation, type);
         Assert.Equal(1, harness.UnitOfWork.Saves);
         Assert.Empty(harness.Idempotency.Entries);
     }

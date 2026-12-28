@@ -1,0 +1,69 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using OpsPilot.AI.Abstractions;
+using OpsPilot.Domain;
+using OpsPilot.Domain.Analysis;
+
+namespace OpsPilot.Testing;
+
+public sealed class StubAIProvider : IAIProvider
+{
+    public string Name => "Stub";
+
+    public string Model => "stub-model";
+
+    public ConcurrentQueue<AIRequest> Requests { get; } = new();
+
+    public Func<AIRequest, CancellationToken, Task<Result<AICompletion>>> Answer { get; set; } =
+        (request, _) => Task.FromResult<Result<AICompletion>>(Completion(Report(EvidenceIds(request))));
+
+    public Task<Result<AICompletion>> CompleteAsync(AIRequest request, CancellationToken cancellationToken)
+    {
+        this.Requests.Enqueue(request);
+
+        return this.Answer(request, cancellationToken);
+    }
+
+    public static AICompletion Completion(string text, AIFinishReason reason = AIFinishReason.Completed) =>
+        new(text, reason, 100, 20);
+
+    public static Guid[] EvidenceIds(AIRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var context = JsonDocument.Parse(request.Messages[0].Text);
+
+        return [.. context.RootElement.GetProperty("evidence").EnumerateArray().Select(x => x.GetProperty("id").GetGuid())];
+    }
+
+    public static string Report(params Guid[] evidenceIds)
+    {
+        string ids = JsonSerializer.Serialize(evidenceIds);
+
+        return $$$"""
+            {"schemaVersion":"1.0","summary":"The API was slow.","severityAssessment":{"level":"Medium","explanation":"Some requests were slow."},
+            "impact":[{"description":"Slow requests.","evidenceIds":{{{ids}}}}],
+            "timeline":[{"time":"2026-12-20T14:05:00Z","description":"Latency rose.","evidenceIds":{{{ids}}}}],
+            "findings":[{"title":"Latency rose","description":"It doubled.","importance":"High","evidenceIds":{{{ids}}}}],
+            "hypotheses":[{"id":"hypothesis-1","title":"Slow database","description":"Queries waited.","reasoning":"The logs name timeouts.",
+            "confidence":"Medium","supportingEvidenceIds":{{{ids}}},"contradictingEvidenceIds":[],"wouldConfirm":["Slow query log"],"wouldDisprove":["Fast queries"]}],
+            "correlations":[],
+            "recommendedActions":[{"title":"Add an index","description":"Index the lookup.","type":"Mitigation","priority":"High",
+            "relatedHypothesisIds":["hypothesis-1"],"evidenceIds":{{{ids}}},"validation":"Latency falls."}],
+            "missingInformation":[{"description":"Database metrics","whyItMatters":"They would confirm it.","suggestedSource":"PostgreSQL"}],
+            "limitations":["Short window."],"overallConfidence":{"level":"Medium","explanation":"One source."}}
+            """;
+    }
+
+    public static InvestigationResult Result(Guid workspaceId, Guid investigationId, DateTimeOffset createdAt) =>
+        new(
+            workspaceId,
+            investigationId,
+            1,
+            new AnalysisOrigin("Stub", "stub-model", AnalysisPrompt.Version),
+            "1.0",
+            Report(Guid.NewGuid()),
+            new AnalysisUsage(100, 20, TimeSpan.FromSeconds(1)),
+            createdAt
+        );
+}

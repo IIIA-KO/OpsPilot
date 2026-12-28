@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227160306_AddEvidence";
+    public override string LastMigrationId => "20261227180806_AddAnalysis";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,151 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("OpsPilot.Domain.Analysis.AnalysisRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Context")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("context");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.PrimitiveCollection<Guid[]>("EvidenceIds")
+                    .IsRequired()
+                    .HasColumnType("uuid[]")
+                    .HasColumnName("evidence_ids");
+
+                b.Property<Guid>("InvestigationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("investigation_id");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workspace_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Origin", "OpsPilot.Domain.Analysis.AnalysisRequest.Origin#AnalysisOrigin", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Model")
+                            .IsRequired()
+                            .HasMaxLength(200)
+                            .HasColumnType("character varying(200)")
+                            .HasColumnName("model");
+
+                        b1.Property<string>("PromptVersion")
+                            .IsRequired()
+                            .HasMaxLength(100)
+                            .HasColumnType("character varying(100)")
+                            .HasColumnName("prompt_version");
+
+                        b1.Property<string>("Provider")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("provider");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_analysis_requests");
+
+                b.HasIndex("WorkspaceId", "InvestigationId", "CreatedAt")
+                    .HasDatabaseName("ix_analysis_requests_workspace_id_investigation_id_created_at");
+
+                b.ToTable("analysis_requests");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Analysis.InvestigationResult", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("content");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<long>("DurationMilliseconds")
+                    .HasColumnType("bigint")
+                    .HasColumnName("duration_ms");
+
+                b.Property<int?>("InputTokens")
+                    .HasColumnType("integer")
+                    .HasColumnName("input_tokens");
+
+                b.Property<Guid>("InvestigationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("investigation_id");
+
+                b.Property<int?>("OutputTokens")
+                    .HasColumnType("integer")
+                    .HasColumnName("output_tokens");
+
+                b.Property<string>("SchemaVersion")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("schema_version");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workspace_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Origin", "OpsPilot.Domain.Analysis.InvestigationResult.Origin#AnalysisOrigin", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Model")
+                            .IsRequired()
+                            .HasMaxLength(200)
+                            .HasColumnType("character varying(200)")
+                            .HasColumnName("model");
+
+                        b1.Property<string>("PromptVersion")
+                            .IsRequired()
+                            .HasMaxLength(100)
+                            .HasColumnType("character varying(100)")
+                            .HasColumnName("prompt_version");
+
+                        b1.Property<string>("Provider")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("character varying(50)")
+                            .HasColumnName("provider");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_investigation_results");
+
+                b.HasIndex("WorkspaceId", "InvestigationId", "Version")
+                    .IsUnique()
+                    .HasDatabaseName("ix_investigation_results_workspace_id_investigation_id_version");
+
+                b.ToTable("investigation_results", t =>
+                    {
+                        t.HasCheckConstraint("ck_investigation_result_version", "version >= 1");
+                    });
+            });
 
         modelBuilder.Entity("OpsPilot.Domain.Evidence.EvidenceCollection", b =>
             {
@@ -942,6 +1087,13 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<bool>("AIAnalysisEnabled")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("ai_analysis_enabled");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -980,6 +1132,28 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_workspaces_slug");
 
                 b.ToTable("workspaces");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Analysis.AnalysisRequest", b =>
+            {
+                b.HasOne("OpsPilot.Domain.Investigations.Investigation", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "InvestigationId")
+                    .HasPrincipalKey("WorkspaceId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_analysis_requests_investigations_workspace_id_investigation");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Analysis.InvestigationResult", b =>
+            {
+                b.HasOne("OpsPilot.Domain.Investigations.Investigation", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "InvestigationId")
+                    .HasPrincipalKey("WorkspaceId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_investigation_results_investigations_workspace_id_investiga");
             });
 
         modelBuilder.Entity("OpsPilot.Domain.Evidence.EvidenceCollection", b =>

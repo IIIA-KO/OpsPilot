@@ -1,3 +1,5 @@
+using OpsPilot.Application.Jobs;
+
 namespace OpsPilot.Infrastructure.Jobs;
 
 internal enum BackgroundJobStatus
@@ -11,8 +13,6 @@ internal enum BackgroundJobStatus
 
 internal sealed class BackgroundJob
 {
-    public const string RunInvestigation = "RunInvestigation";
-
     public const int LeaseTokenMaxLength = 150;
 
     public Guid Id { get; set; }
@@ -23,7 +23,7 @@ internal sealed class BackgroundJob
 
     public Guid InitiatedByUserId { get; set; }
 
-    public string JobType { get; set; } = RunInvestigation;
+    public JobType JobType { get; set; }
 
     public BackgroundJobStatus Status { get; set; }
 

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Authorization;
+using OpsPilot.Application.Jobs;
 using OpsPilot.Domain;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Investigations;
@@ -138,7 +139,7 @@ public sealed class CreateInvestigationHandler
             }
 
             this._repository.Add(investigation);
-            this._scheduler.Schedule(investigation, investigation.CreatedByUserId);
+            this._scheduler.Schedule(investigation, investigation.CreatedByUserId, JobType.RunInvestigation);
             this._audit.Add(new AuditEntry(AuditActorType.User, "Investigation.Created", AuditOutcome.Success)
             {
                 WorkspaceId = investigation.WorkspaceId,

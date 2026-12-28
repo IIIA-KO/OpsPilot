@@ -174,7 +174,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^hypothesis-[0-9]+$"
+            "pattern": "^hypothesis-[0-9]{1,3}$"
           },
           "title": {
             "type": "string",

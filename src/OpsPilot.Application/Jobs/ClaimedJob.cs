@@ -2,6 +2,7 @@ namespace OpsPilot.Application.Jobs;
 
 public sealed record ClaimedJob(
     Guid Id,
+    JobType Type,
     Guid WorkspaceId,
     Guid InvestigationId,
     Guid InitiatedByUserId,

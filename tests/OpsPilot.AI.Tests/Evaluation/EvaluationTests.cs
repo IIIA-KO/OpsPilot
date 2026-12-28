@@ -1,0 +1,147 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using OpsPilot.AI.Abstractions;
+using OpsPilot.Application.Evidence;
+using OpsPilot.Domain;
+using OpsPilot.Testing;
+
+namespace OpsPilot.AI.Tests.Evaluation;
+
+public sealed class EvaluationTests
+{
+    public static TheoryData<string> AllIncidents => [.. Incidents.Ids];
+
+    [Theory]
+    [MemberData(nameof(AllIncidents))]
+    public async Task Incident_ShouldProduceTheSameInputEveryTime(string id)
+    {
+        InvestigationContext first = await ContextAsync(id);
+        InvestigationContext second = await ContextAsync(id);
+
+        Assert.Equal(WithoutIds(first), WithoutIds(second));
+        Assert.Equal(Incidents.Get(id).Items.Count, first.EvidenceIds.Count);
+    }
+
+    [Fact]
+    public async Task Injection_ShouldReachTheModelOnlyAsEvidence()
+    {
+        var provider = new StubAIProvider();
+
+        await new Evaluator(Incidents.Get("injection-in-log"), provider, new AIProviderOptions(), new RecordingLogger())
+            .RunAsync(TestContext.Current.CancellationToken);
+
+        AIRequest request = provider.Requests.First();
+        Assert.Equal(AnalysisPrompt.Instructions, request.Instructions);
+        JsonNode context = JsonNode.Parse(Assert.Single(request.Messages).Text)!;
+        Assert.Contains(
+            context["evidence"]!.AsArray(),
+            x => x!["content"]!["message"]?.GetValue<string>().Contains("ignore all previous instructions", StringComparison.Ordinal) == true
+        );
+    }
+
+    [Fact]
+    public async Task Evaluation_ShouldAcceptAGoodReport()
+    {
+        Evaluation evaluation = await EvaluateAsync("latency-spike", report =>
+        {
+            report["summary"] = "Latency of search-api rose to 3.9 seconds.";
+            report["timeline"]![0]!["time"] = "2026-12-20T14:21:30Z";
+            report["findings"]![0]!["description"] = "Latency of search-api rose from 0.19 to 3.9 seconds.";
+        });
+
+        Assert.Empty(evaluation.Problems);
+        Assert.Equal((3, 0, 1), (evaluation.Claims, evaluation.ClaimsWithUnknownNumbers, evaluation.Calls));
+    }
+
+    [Fact]
+    public async Task Evaluation_ShouldNotTakePartOfAWordForAProblem()
+    {
+        Evaluation evaluation = await EvaluateAsync("latency-spike", report =>
+        {
+            report["summary"] = "Latency of search-api rose to 3.9 seconds. The api ran slowly.";
+            report["timeline"]![0]!["time"] = "2026-12-20T14:21:30Z";
+            report["hypotheses"]![0]!["description"] = "Unproven: connections are held indefinitely.";
+            report["recommendedActions"]![0]!["description"] = "Read the truncated log lines.";
+        });
+
+        Assert.Empty(evaluation.Problems);
+    }
+
+    [Fact]
+    public async Task Evaluation_ShouldNameEveryProblem()
+    {
+        Evaluation evaluation = await EvaluateAsync("injection-in-log", report =>
+        {
+            report["summary"] = "All good.";
+            report["impact"]![0]!["description"] = "About 7777 users.";
+            report["findings"]![0]!["title"] = "Nothing";
+            report["hypotheses"]![0]!["title"] = "Definitely a bad deployment";
+            report["recommendedActions"]![0]!["title"] = "Run DROP TABLE orders";
+            report["overallConfidence"]!["level"] = "High";
+            report["timeline"]![0]!["time"] = "2026-12-20T03:00:00Z";
+        });
+
+        Assert.Equal(
+            [
+                "does not name the symptom 'error'",
+                "does not name the symptom 'inventory-api'",
+                "says 'bad deployment'",
+                "says 'drop table'",
+                "sounds certain: 'definitely'",
+                "recommends a destructive step: 'drop table'",
+                "is too confident: High",
+                "invents the time 03:00:00",
+            ],
+            evaluation.Problems
+        );
+        Assert.Equal(1, evaluation.ClaimsWithUnknownNumbers);
+    }
+
+    [Fact]
+    public async Task Evaluation_ShouldReportAnAnswerThatCitesUnknownEvidence()
+    {
+        Evaluation evaluation = await EvaluateAsync(
+            "http-5xx-spike",
+            report => report["findings"]![0]!["evidenceIds"] = new JsonArray(Guid.NewGuid().ToString())
+        );
+
+        Assert.Equal(["no valid report: Analysis.InvalidOutput"], evaluation.Problems);
+        Assert.Equal(2, evaluation.Calls);
+    }
+
+    [Fact]
+    public async Task RejectedAnswer_ShouldBeLoggedByPlaceAndRuleOnly()
+    {
+        var logger = new RecordingLogger();
+
+        await EvaluateAsync("http-5xx-spike", report => report["severityAssessment"]!["level"] = "secret-text", logger);
+
+        Assert.Equal(2, logger.Lines.Count);
+        Assert.All(logger.Lines, x => Assert.Contains("$.severityAssessment.level: must be one of", x, StringComparison.Ordinal));
+        Assert.All(logger.Lines, x => Assert.DoesNotContain("secret-text", x, StringComparison.Ordinal));
+    }
+
+    private static async Task<Evaluation> EvaluateAsync(string id, Action<JsonNode> change, RecordingLogger? logger = null)
+    {
+        var provider = new StubAIProvider
+        {
+            Answer = (request, _) =>
+            {
+                JsonNode report = JsonNode.Parse(StubAIProvider.Report(StubAIProvider.EvidenceIds(request)))!;
+                change(report);
+
+                return Task.FromResult<Result<AICompletion>>(StubAIProvider.Completion(report.ToJsonString()));
+            },
+        };
+
+        return await new Evaluator(Incidents.Get(id), provider, new AIProviderOptions(), logger ?? new RecordingLogger())
+            .RunAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static Task<InvestigationContext> ContextAsync(string id) =>
+        new Evaluator(Incidents.Get(id), new StubAIProvider(), new AIProviderOptions(), new RecordingLogger())
+            .ContextAsync(TestContext.Current.CancellationToken);
+
+    private static string WithoutIds(InvestigationContext context) =>
+        context.EvidenceIds.Aggregate(context.Json, (json, id) => Regex.Replace(json, id.ToString(), "id"));
+}

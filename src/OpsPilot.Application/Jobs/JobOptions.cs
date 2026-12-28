@@ -24,6 +24,10 @@ public sealed class JobOptions
 
     public int ExecutionTimeLimitSeconds { get; init; } = 600;
 
+    public int AnalysisMaximumAttempts { get; init; } = 3;
+
+    public int AnalysisTimeLimitSeconds { get; init; } = 600;
+
     public bool IsValid =>
         this.PollingIntervalMilliseconds is > 0 and <= MaximumSeconds * 1000
         && this.MaximumConcurrentJobs > 0
@@ -35,5 +39,7 @@ public sealed class JobOptions
         && this.InitialRetryDelaySeconds >= 0
         && this.MaximumRetryDelaySeconds >= this.InitialRetryDelaySeconds
         && this.MaximumRetryDelaySeconds <= MaximumSeconds
-        && this.ExecutionTimeLimitSeconds is > 0 and <= MaximumSeconds;
+        && this.ExecutionTimeLimitSeconds is > 0 and <= MaximumSeconds
+        && this.AnalysisMaximumAttempts > 0
+        && this.AnalysisTimeLimitSeconds is > 0 and <= MaximumSeconds;
 }

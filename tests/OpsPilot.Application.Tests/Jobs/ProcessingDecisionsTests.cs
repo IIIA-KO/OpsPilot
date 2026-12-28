@@ -18,7 +18,7 @@ public sealed class ProcessingDecisionsTests
         Assert.Equal(InvestigationStatus.CollectingEvidence, investigation.Status);
         Assert.Equal(JobDispositionKind.Keep, ProcessingDecisions.Begin(investigation, Now).Kind);
         Assert.Equal(InvestigationStatus.CollectingEvidence, investigation.Status);
-        Assert.Equal(JobDispositionKind.Keep, ProcessingDecisions.EvidenceCollected(investigation, Now).Kind);
+        Assert.Equal(JobDispositionKind.Complete, ProcessingDecisions.EvidenceCollected(investigation, Now).Kind);
         Assert.Equal(JobDispositionKind.Complete, ProcessingDecisions.Analyzed(investigation, Now).Kind);
         Assert.Equal(InvestigationStatus.Completed, investigation.Status);
     }
@@ -84,7 +84,7 @@ public sealed class ProcessingDecisionsTests
     }
 
     private static ClaimedJob Job(int attempts) =>
-        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "token", attempts, 3);
+        new(Guid.NewGuid(), JobType.RunInvestigation, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "token", attempts, 3);
 
     private static Investigation Create() =>
         Assert.IsType<Investigation>(

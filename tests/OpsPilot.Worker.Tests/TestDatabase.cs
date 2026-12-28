@@ -135,7 +135,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
     {
         await using NpgsqlConnection connection = await OpenAsync(this.ConnectionString);
         await using var command = new NpgsqlCommand(
-            "SELECT status, attempts, locked_until, locked_by, last_error_code, last_error_message FROM background_jobs WHERE investigation_id = @id",
+            "SELECT status, attempts, locked_until, locked_by, last_error_code, last_error_message FROM background_jobs WHERE investigation_id = @id AND job_type = 'RunInvestigation'",
             connection
         );
         command.Parameters.AddWithValue("id", investigationId);

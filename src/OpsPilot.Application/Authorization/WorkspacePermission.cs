@@ -8,4 +8,5 @@ public enum WorkspacePermission
     CancelAnyInvestigation = 3,
     ViewIntegrations = 4,
     ManageIntegrations = 5,
+    ManageAISettings = 6,
 }

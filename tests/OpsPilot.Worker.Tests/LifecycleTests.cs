@@ -42,7 +42,8 @@ public sealed class LifecycleTests
         finishShort.SetResult();
         await stopping;
 
-        Assert.Equal("Completed", (await database.InvestigationAsync(shortJob)).Status);
+        Assert.Equal("Completed", (await database.JobAsync(shortJob)).Status);
+        Assert.Equal("Analyzing", (await database.InvestigationAsync(shortJob)).Status);
         Assert.Equal("CollectingEvidence", (await database.InvestigationAsync(longJob)).Status);
         JobRow released = await database.JobAsync(longJob);
         Assert.Equal("Pending", released.Status);

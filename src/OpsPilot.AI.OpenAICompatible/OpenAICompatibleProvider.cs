@@ -1,0 +1,127 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpsPilot.AI.Abstractions;
+using OpsPilot.Domain;
+
+namespace OpsPilot.AI.OpenAICompatible;
+
+public sealed class OpenAICompatibleProvider : IAIProvider
+{
+    public const string ProviderName = "OpenAICompatible";
+
+    private readonly IAIHttpClient _client;
+    private readonly AIProviderOptions _options;
+    private readonly Uri _address;
+    private readonly Dictionary<string, string> _headers = [];
+
+    public OpenAICompatibleProvider(IAIHttpClient client, AIProviderOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        this._client = client;
+        this._options = options;
+        this._address = new Uri($"{options.BaseUri?.AbsoluteUri.TrimEnd('/')}/chat/completions");
+        if (!string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            this._headers["Authorization"] = $"Bearer {options.ApiKey}";
+        }
+    }
+
+    public string Name => ProviderName;
+
+    public string Model => this._options.Model!;
+
+    public async Task<Result<AICompletion>> CompleteAsync(AIRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Result<JsonDocument> result = await this._client.PostJsonAsync(
+            this._address,
+            this._headers,
+            this.Body(request),
+            cancellationToken
+        );
+        if (result is not JsonDocument document)
+        {
+            return result is Error error ? error : AIProviderErrors.InvalidResponse;
+        }
+
+        using (document)
+        {
+            return Read(document.RootElement) is { } completion ? completion : AIProviderErrors.InvalidResponse;
+        }
+    }
+
+    private string Body(AIRequest request)
+    {
+        JsonArray messages = [Message("system", request.Instructions)];
+        foreach (AIMessage message in request.Messages)
+        {
+            messages.Add(Message(message.Role == AIRole.User ? "user" : "assistant", message.Text));
+        }
+
+        return new JsonObject
+        {
+            ["model"] = this.Model,
+            ["messages"] = messages,
+            // Reasoning models reject the older max_tokens.
+            ["max_completion_tokens"] = this._options.MaximumOutputTokens,
+            ["response_format"] = new JsonObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JsonObject
+                {
+                    ["name"] = "investigation_analysis",
+                    ["strict"] = true,
+                    ["schema"] = JsonNode.Parse(request.ResponseSchema),
+                },
+            },
+        }.ToJsonString();
+    }
+
+    private static JsonObject Message(string role, string content) =>
+        new JsonObject { ["role"] = role, ["content"] = content };
+
+    private static AICompletion? Read(JsonElement root)
+    {
+        if (root is not { ValueKind: JsonValueKind.Object }
+            || !root.TryGetProperty("choices", out JsonElement choices)
+            || choices is not { ValueKind: JsonValueKind.Array }
+            || choices.GetArrayLength() == 0
+            || choices[0] is not { ValueKind: JsonValueKind.Object } choice
+            || !choice.TryGetProperty("message", out JsonElement message)
+            || message.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        string? finish = Text(choice, "finish_reason");
+        AIFinishReason reason = finish switch
+        {
+            "length" => AIFinishReason.Truncated,
+            "content_filter" => AIFinishReason.Refused,
+            _ => string.IsNullOrEmpty(Text(message, "refusal")) ? AIFinishReason.Completed : AIFinishReason.Refused,
+        };
+        root.TryGetProperty("usage", out JsonElement usage);
+
+        return new AICompletion(
+            Text(message, "content") ?? string.Empty,
+            reason,
+            Number(usage, "prompt_tokens"),
+            Number(usage, "completion_tokens")
+        );
+    }
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static int? Number(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object
+        && element.TryGetProperty(name, out JsonElement value)
+        && value.ValueKind == JsonValueKind.Number
+        && value.TryGetInt32(out int number)
+            ? number
+            : null;
+}

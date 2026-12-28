@@ -81,8 +81,16 @@ internal sealed class JobQueue : IJobQueue
             .ToListAsync(cancellationToken);
 
         return claimed is [BackgroundJob job]
-            ? new ClaimedJob(job.Id, job.WorkspaceId, job.InvestigationId, job.InitiatedByUserId, token, job.Attempts,
-                job.MaxAttempts)
+            ? new ClaimedJob(
+                job.Id,
+                job.JobType,
+                job.WorkspaceId,
+                job.InvestigationId,
+                job.InitiatedByUserId,
+                token,
+                job.Attempts,
+                job.MaxAttempts
+            )
             : null;
     }
 

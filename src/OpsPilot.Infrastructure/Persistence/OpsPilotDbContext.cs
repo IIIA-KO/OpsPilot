@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Evidence;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Investigations;
@@ -21,6 +22,10 @@ internal sealed class OpsPilotDbContext : DbContext
     public DbSet<EvidenceItem> Evidence => this.Set<EvidenceItem>();
 
     public DbSet<EvidenceCollection> EvidenceCollections => this.Set<EvidenceCollection>();
+
+    public DbSet<AnalysisRequest> AnalysisRequests => this.Set<AnalysisRequest>();
+
+    public DbSet<InvestigationResult> InvestigationResults => this.Set<InvestigationResult>();
 
     public DbSet<WorkspaceRecord> Workspaces => this.Set<WorkspaceRecord>();
 

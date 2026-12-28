@@ -87,6 +87,7 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
         );
         var job = new ClaimedJob(
             Guid.NewGuid(),
+            JobType.RunInvestigation,
             this._investigation.WorkspaceId,
             this._investigation.Id,
             Guid.NewGuid(),
@@ -98,9 +99,9 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
         Assert.IsType<Success>((await collector.CollectAsync(this.Details, job, TestContext.Current.CancellationToken)).Value);
     }
 
-    public Task<InvestigationContext> ContextAsync() =>
+    public Task<InvestigationContext> ContextAsync(int budget = int.MaxValue) =>
         new InvestigationContextBuilder(this, this._redactor, this.Options)
-            .BuildAsync(this.Details, TestContext.Current.CancellationToken);
+            .BuildAsync(this.Details, budget, TestContext.Current.CancellationToken);
 
     public static LogEntry Log(string message, params (string Name, string Value)[] labels) =>
         new(Now.AddMinutes(-5), message, labels.ToDictionary(x => x.Name, x => x.Value));

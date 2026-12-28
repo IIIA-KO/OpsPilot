@@ -13,6 +13,8 @@ internal sealed class WorkspaceRecord
 
     public string? Description { get; set; }
 
+    public bool AIAnalysisEnabled { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OpsPilot.AI.Tests" />
     <InternalsVisibleTo Include="OpsPilot.Api.Tests" />
     <InternalsVisibleTo Include="OpsPilot.Infrastructure.Tests" />
     <InternalsVisibleTo Include="OpsPilot.Integrations.Tests" />
@@ -19,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\OpsPilot.AI.Abstractions\OpsPilot.AI.Abstractions.csproj" />
     <ProjectReference Include="..\OpsPilot.Application\OpsPilot.Application.csproj" />
     <ProjectReference Include="..\OpsPilot.Integrations.Abstractions\OpsPilot.Integrations.Abstractions.csproj" />
   </ItemGroup>

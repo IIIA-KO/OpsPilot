@@ -20,6 +20,7 @@ internal static class WorkerExtensions
             builder.AddDefaultHealthChecks();
             builder.AddProviders();
             builder.AddJobProcessing();
+            builder.AddAIAnalysis();
 
             return builder;
         }

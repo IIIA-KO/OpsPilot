@@ -1,5 +1,6 @@
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Authorization;
+using OpsPilot.Application.Jobs;
 using OpsPilot.Domain;
 using OpsPilot.Domain.Investigations;
 
@@ -66,7 +67,7 @@ public sealed class RetryInvestigationHandler
                 return error;
             }
 
-            this._scheduler.Schedule(investigation, this._currentUser.UserId);
+            this._scheduler.Schedule(investigation, this._currentUser.UserId, JobType.RunInvestigation);
 
             if (await this._unitOfWork.SaveChangesAsync(cancellationToken) == SaveOutcome.Saved)
             {

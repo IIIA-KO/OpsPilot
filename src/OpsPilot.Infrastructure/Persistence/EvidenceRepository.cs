@@ -69,7 +69,10 @@ internal sealed class EvidenceRepository : IEvidenceRepository
                         WHERE c.workspace_id = i.workspace_id AND c.investigation_id = i.id)
                     OR EXISTS (
                         SELECT 1 FROM evidence AS e
-                        WHERE e.workspace_id = i.workspace_id AND e.investigation_id = i.id))
+                        WHERE e.workspace_id = i.workspace_id AND e.investigation_id = i.id)
+                    OR EXISTS (
+                        SELECT 1 FROM analysis_requests AS r
+                        WHERE r.workspace_id = i.workspace_id AND r.investigation_id = i.id))
             ORDER BY i.updated_at
             LIMIT {CleanupBatchSize}
             FOR UPDATE SKIP LOCKED
@@ -85,6 +88,10 @@ internal sealed class EvidenceRepository : IEvidenceRepository
             .Where(x => workspaceIds.Contains(x.WorkspaceId) && investigationIds.Contains(x.InvestigationId))
             .ExecuteDeleteAsync(cancellationToken);
         removed += await this._context.EvidenceCollections
+            .Where(x => workspaceIds.Contains(x.WorkspaceId) && investigationIds.Contains(x.InvestigationId))
+            .ExecuteDeleteAsync(cancellationToken);
+        // They hold a copy of the evidence, so they must not outlive it.
+        removed += await this._context.AnalysisRequests
             .Where(x => workspaceIds.Contains(x.WorkspaceId) && investigationIds.Contains(x.InvestigationId))
             .ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

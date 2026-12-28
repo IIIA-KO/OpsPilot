@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.ProcessInvestigation;
 using OpsPilot.Application.Jobs;
@@ -16,17 +17,20 @@ public sealed class ProcessingTests : DatabaseTest
     {
         Guid id = (await this.Host.CreatedAsync()).Id;
 
-        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        ProcessingResult result = await this.Host.RunInvestigationAsync();
 
         Assert.Equal(ProcessingOutcome.Completed, result.Outcome);
         Investigation investigation = await this.Host.InvestigationAsync(id);
         Assert.Equal(InvestigationStatus.Completed, investigation.Status);
         Assert.Equal(TestHost.Start, investigation.StartedAt);
         Assert.Equal(TestHost.Start, investigation.CompletedAt);
-        BackgroundJob job = await this.Host.JobAsync();
-        Assert.Equal(BackgroundJobStatus.Completed, job.Status);
-        Assert.Null(job.LockedBy);
-        Assert.Null(job.LockedUntil);
+        BackgroundJob[] jobs = await this.Host.JobsAsync();
+        Assert.Equal(
+            [JobType.RunInvestigation, JobType.AnalyzeInvestigation],
+            jobs.OrderBy(x => x.JobType).Select(x => x.JobType)
+        );
+        Assert.All(jobs, x => Assert.Equal((BackgroundJobStatus.Completed, null, null), (x.Status, x.LockedBy, x.LockedUntil)));
+        Assert.All(jobs, x => Assert.Equal(TestHost.Alice, x.InitiatedByUserId));
         Assert.Null(await this.Host.ClaimAsync());
     }
 
@@ -37,25 +41,27 @@ public sealed class ProcessingTests : DatabaseTest
     public async Task Process_ShouldRecoverToCompleted_WhenWorkerCrashesInAnyRunningState(InvestigationStatus crashedIn)
     {
         Guid id = (await this.Host.CreatedAsync()).Id;
+        if (crashedIn == InvestigationStatus.Analyzing)
+        {
+            await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        }
+
         ClaimedJob crashed = await this.Host.ClaimedAsync("crashed");
         if (crashedIn != InvestigationStatus.Queued)
         {
             await this.Host.WriteAsync(crashed, ProcessingDecisions.Begin);
         }
 
-        if (crashedIn == InvestigationStatus.Analyzing)
-        {
-            await this.Host.WriteAsync(crashed, ProcessingDecisions.EvidenceCollected);
-        }
-
         Assert.Equal(crashedIn, (await this.Host.InvestigationAsync(id)).Status);
         this.Host.Clock.Advance(TestHost.Lease);
 
-        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync("recovery"));
+        ProcessingResult result = crashedIn == InvestigationStatus.Analyzing
+            ? await this.Host.RunJobAsync(await this.Host.ClaimedAsync("recovery"))
+            : await this.Host.RunInvestigationAsync();
 
         Assert.Equal(ProcessingOutcome.Completed, result.Outcome);
         Assert.Equal(InvestigationStatus.Completed, (await this.Host.InvestigationAsync(id)).Status);
-        Assert.Equal(crashedIn == InvestigationStatus.Analyzing ? 0 : 1, this.Host.Steps.Collections);
+        Assert.Equal(1, this.Host.Steps.Collections);
     }
 
     [Fact]
@@ -95,9 +101,9 @@ public sealed class ProcessingTests : DatabaseTest
     public async Task Process_ShouldFailAtOnceWithoutExposingException_WhenFailureIsPermanent()
     {
         Guid id = (await this.Host.CreatedAsync()).Id;
-        this.Host.Steps.Analyze = _ => throw new InvalidOperationException("internal detail");
+        this.Host.Steps.Analyze = (_, _) => throw new InvalidOperationException("internal detail");
 
-        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        ProcessingResult result = await this.Host.RunInvestigationAsync();
 
         Assert.Equal(ProcessingOutcome.Failed, result.Outcome);
         Assert.IsType<InvalidOperationException>(result.Exception);
@@ -105,7 +111,44 @@ public sealed class ProcessingTests : DatabaseTest
             InvestigationFailure.From(InvestigationErrors.ProcessingFailed),
             (await this.Host.InvestigationAsync(id)).Failure
         );
-        Assert.Equal("InvalidOperationException: internal detail", (await this.Host.JobAsync()).LastErrorMessage);
+        Assert.Equal("InvalidOperationException: internal detail", (await this.Host.JobAsync(JobType.AnalyzeInvestigation)).LastErrorMessage);
+    }
+
+    [Fact]
+    public async Task Process_ShouldGiveJobsOfTheOldVersionAnAnalysis_WhenTheyStoppedInAnalyzing()
+    {
+        Guid id = (await this.Host.CreatedAsync()).Id;
+        await this.Host.QueryAsync(context => context.Database.ExecuteSqlRawAsync(
+            "UPDATE investigations SET status = 'Analyzing', started_at = created_at",
+            TestContext.Current.CancellationToken
+        ));
+
+        ProcessingResult result = await this.Host.RunInvestigationAsync();
+
+        Assert.Equal(ProcessingOutcome.Completed, result.Outcome);
+        Assert.Equal(InvestigationStatus.Completed, (await this.Host.InvestigationAsync(id)).Status);
+        Assert.Equal(0, this.Host.Steps.Collections);
+    }
+
+    [Fact]
+    public async Task Process_ShouldUseTheTimeLimitAndAttemptsOfTheAnalysis()
+    {
+        await this.Host.CreatedAsync();
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        this.Host.Steps.Analyze = async (job, token) =>
+        {
+            this.Host.Clock.Advance(TimeSpan.FromSeconds(550));
+            token.ThrowIfCancellationRequested();
+            this.Host.Clock.Advance(TimeSpan.FromSeconds(50));
+            await Task.Delay(Timeout.Infinite, token);
+            return InvestigationErrors.ProcessingFailed;
+        };
+
+        ProcessingResult result = await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+
+        Assert.Equal(ProcessingOutcome.RetryScheduled, result.Outcome);
+        BackgroundJob job = await this.Host.JobAsync(JobType.AnalyzeInvestigation);
+        Assert.Equal(("Jobs.ExecutionTimeout", 1, 2), (job.LastErrorCode, job.Attempts, job.MaxAttempts));
     }
 
     [Fact]
@@ -228,32 +271,30 @@ public sealed class ProcessingTests : DatabaseTest
     public async Task Process_ShouldCancel_WhenCancelCommitsDuringCompletion()
     {
         Guid id = (await this.Host.CreatedAsync()).Id;
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
         ClaimedJob job = await this.Host.ClaimedAsync();
-        await this.Host.WriteAsync(job, ProcessingDecisions.Begin);
-        await this.Host.WriteAsync(job, ProcessingDecisions.EvidenceCollected);
         this.Host.Saves.BeforeNextSave(() => this.Host.CancelAsync(id));
 
         JobWriteResult result = await this.Host.WriteAsync(job, ProcessingDecisions.Analyzed);
 
         Assert.Equal(JobWriteResult.Written(JobDispositionKind.Cancel, InvestigationStatus.Cancelled), result);
         Assert.Equal(InvestigationStatus.Cancelled, (await this.Host.InvestigationAsync(id)).Status);
-        Assert.Equal(BackgroundJobStatus.Cancelled, (await this.Host.JobAsync()).Status);
+        Assert.Equal(BackgroundJobStatus.Cancelled, (await this.Host.JobAsync(JobType.AnalyzeInvestigation)).Status);
     }
 
     [Fact]
     public async Task Cancel_ShouldReturnError_WhenCompletionCommitsFirst()
     {
         Guid id = (await this.Host.CreatedAsync()).Id;
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
         ClaimedJob job = await this.Host.ClaimedAsync();
-        await this.Host.WriteAsync(job, ProcessingDecisions.Begin);
-        await this.Host.WriteAsync(job, ProcessingDecisions.EvidenceCollected);
         this.Host.Saves.BeforeNextSave(() => this.Host.WriteAsync(job, ProcessingDecisions.Analyzed));
 
         Result<InvestigationDetails> cancel = await this.Host.CancelAsync(id);
 
         Assert.Equal(InvestigationErrors.CannotBeCancelled, Assert.IsType<Error>(cancel.Value));
         Assert.Equal(InvestigationStatus.Completed, (await this.Host.InvestigationAsync(id)).Status);
-        Assert.Equal(BackgroundJobStatus.Completed, (await this.Host.JobAsync()).Status);
+        Assert.Equal(BackgroundJobStatus.Completed, (await this.Host.JobAsync(JobType.AnalyzeInvestigation)).Status);
     }
 
     [Fact]

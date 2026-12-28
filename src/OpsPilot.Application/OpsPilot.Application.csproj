@@ -1,8 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\OpsPilot.AI.Abstractions\OpsPilot.AI.Abstractions.csproj" />
     <ProjectReference Include="..\OpsPilot.Domain\OpsPilot.Domain.csproj" />
     <ProjectReference Include="..\OpsPilot.Integrations.Abstractions\OpsPilot.Integrations.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpsPilot.AI.Tests" />
+    <InternalsVisibleTo Include="OpsPilot.Application.Tests" />
   </ItemGroup>
 
 </Project>

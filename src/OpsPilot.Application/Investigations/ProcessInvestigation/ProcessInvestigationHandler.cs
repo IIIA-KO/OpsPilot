@@ -4,6 +4,7 @@ using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Application.Security;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Investigations;
 
 namespace OpsPilot.Application.Investigations.ProcessInvestigation;
@@ -16,6 +17,8 @@ public sealed class ProcessInvestigationHandler
     private readonly IJobQueue _jobQueue;
     private readonly IInvestigationRepository _repository;
     private readonly IInvestigationSteps _steps;
+    private readonly IInvestigationJobScheduler _scheduler;
+    private readonly IAnalysisRepository _analyses;
     private readonly WorkspaceAccess _access;
     private readonly IAuditWriter _audit;
     private readonly SensitiveDataRedactor _redactor;
@@ -26,6 +29,8 @@ public sealed class ProcessInvestigationHandler
         IJobQueue jobQueue,
         IInvestigationRepository repository,
         IInvestigationSteps steps,
+        IInvestigationJobScheduler scheduler,
+        IAnalysisRepository analyses,
         IWorkspaceMembershipReader membershipReader,
         IAuditWriter audit,
         SensitiveDataRedactor redactor,
@@ -36,6 +41,8 @@ public sealed class ProcessInvestigationHandler
         this._jobQueue = jobQueue;
         this._repository = repository;
         this._steps = steps;
+        this._scheduler = scheduler;
+        this._analyses = analyses;
         this._access = new WorkspaceAccess(membershipReader);
         this._audit = audit;
         this._redactor = redactor;
@@ -52,7 +59,11 @@ public sealed class ProcessInvestigationHandler
         ArgumentNullException.ThrowIfNull(job);
 
         using var timeLimit = new CancellationTokenSource(
-            TimeSpan.FromSeconds(this._options.ExecutionTimeLimitSeconds),
+            TimeSpan.FromSeconds(
+                job.Type == JobType.AnalyzeInvestigation
+                    ? this._options.AnalysisTimeLimitSeconds
+                    : this._options.ExecutionTimeLimitSeconds
+            ),
             this._timeProvider
         );
         using var execution = CancellationTokenSource.CreateLinkedTokenSource(
@@ -107,39 +118,104 @@ public sealed class ProcessInvestigationHandler
                 : Outcome(revoked);
         }
 
-        JobWriteResult write = await this.WriteAsync(job, ProcessingDecisions.Begin, cancellationToken);
-        while (write.Disposition == JobDispositionKind.Keep)
+        JobWriteResult begun = await this.WriteAsync(job, ProcessingDecisions.Begin, cancellationToken);
+        if (begun.Disposition != JobDispositionKind.Keep)
         {
-            Investigation investigation = await this._repository.GetAsync(job.WorkspaceId, job.InvestigationId, execution)
-                ?? throw new InvalidOperationException("The investigation of the job does not exist.");
-            var details = InvestigationDetails.FromInvestigation(investigation);
-            bool collecting = write.Status == InvestigationStatus.CollectingEvidence;
+            return Outcome(begun);
+        }
 
-            Result step = collecting
-                ? await this._steps.CollectEvidenceAsync(details, job, execution)
-                : await this._steps.AnalyzeAsync(details, execution);
+        Investigation investigation = await this._repository.GetAsync(job.WorkspaceId, job.InvestigationId, execution)
+            ?? throw new InvalidOperationException("The investigation of the job does not exist.");
+        var details = InvestigationDetails.FromInvestigation(investigation);
+
+        return job.Type switch
+        {
+            JobType.RunInvestigation => await this.CollectAsync(job, details, execution, cancellationToken),
+            JobType.AnalyzeInvestigation => await this.AnalyzeAsync(job, details, execution, cancellationToken),
+            _ => throw new InvalidOperationException($"There is no handler for the job type {job.Type}."),
+        };
+    }
+
+    private async Task<ProcessingResult> CollectAsync(
+        ClaimedJob job,
+        InvestigationDetails details,
+        CancellationToken execution,
+        CancellationToken cancellationToken
+    )
+    {
+        // Jobs from before the analysis had its own job can stop in Analyzing. Their evidence is complete.
+        if (details.Status == InvestigationStatus.CollectingEvidence)
+        {
+            Result collected = await this._steps.CollectEvidenceAsync(details, job, execution);
             execution.ThrowIfCancellationRequested();
-
-            if (step is Error error)
+            if (collected is Error error)
             {
-                JobError diagnostics = this.Diagnostics(error.Code, error.Description);
-
-                return Outcome(await this.FailAsync(
-                    job,
-                    new InvestigationFailure(error.Code, diagnostics.Message),
-                    diagnostics,
-                    cancellationToken
-                ));
+                return await this.FailAsync(job, error, cancellationToken);
             }
+        }
 
-            write = await this.WriteAsync(
+        return Outcome(await this.WriteAsync(
+            job,
+            (investigation, now) =>
+            {
+                JobDisposition disposition = ProcessingDecisions.EvidenceCollected(investigation, now);
+                // Added here, so that this job ends and the next one starts in the same transaction.
+                if (investigation.Status == InvestigationStatus.Analyzing)
+                {
+                    this._scheduler.Schedule(investigation, job.InitiatedByUserId, JobType.AnalyzeInvestigation);
+                }
+
+                return disposition;
+            },
+            cancellationToken
+        ));
+    }
+
+    private async Task<ProcessingResult> AnalyzeAsync(
+        ClaimedJob job,
+        InvestigationDetails details,
+        CancellationToken execution,
+        CancellationToken cancellationToken
+    )
+    {
+        Result<InvestigationResult> analyzed = await this._steps.AnalyzeAsync(details, job, execution);
+        execution.ThrowIfCancellationRequested();
+        if (analyzed is not InvestigationResult result)
+        {
+            return await this.FailAsync(
                 job,
-                collecting ? ProcessingDecisions.EvidenceCollected : ProcessingDecisions.Analyzed,
+                analyzed is Error error ? error : InvestigationErrors.ProcessingFailed,
                 cancellationToken
             );
         }
 
-        return Outcome(write);
+        return Outcome(await this.WriteAsync(
+            job,
+            (investigation, now) =>
+            {
+                bool analyzing = investigation.Status == InvestigationStatus.Analyzing;
+                JobDisposition disposition = ProcessingDecisions.Analyzed(investigation, now);
+                if (analyzing && disposition.Kind == JobDispositionKind.Complete)
+                {
+                    this._analyses.Add(result);
+                }
+
+                return disposition;
+            },
+            cancellationToken
+        ));
+    }
+
+    private async Task<ProcessingResult> FailAsync(ClaimedJob job, Error error, CancellationToken cancellationToken)
+    {
+        JobError diagnostics = this.Diagnostics(error.Code, error.Description);
+
+        return Outcome(await this.FailAsync(
+            job,
+            new InvestigationFailure(error.Code, diagnostics.Message),
+            diagnostics,
+            cancellationToken
+        ));
     }
 
     private void AuditAccessRevoked(ClaimedJob job)

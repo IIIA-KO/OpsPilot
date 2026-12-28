@@ -3,6 +3,8 @@ using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Jobs;
 using OpsPilot.Domain;
+using OpsPilot.Domain.Analysis;
+using OpsPilot.Testing;
 
 namespace OpsPilot.Worker.Tests;
 
@@ -43,8 +45,12 @@ internal sealed class FakeSteps : IInvestigationSteps
         }
     }
 
-    public Task<Result> AnalyzeAsync(InvestigationDetails investigation, CancellationToken cancellationToken) =>
-        Succeed(investigation, cancellationToken);
+    public Task<Result<InvestigationResult>> AnalyzeAsync(
+        InvestigationDetails investigation,
+        ClaimedJob job,
+        CancellationToken cancellationToken
+    ) => Task.FromResult<Result<InvestigationResult>>(
+        StubAIProvider.Result(investigation.WorkspaceId, investigation.Id, DateTimeOffset.UtcNow));
 
     public static Task<Result> Succeed(InvestigationDetails investigation, CancellationToken cancellationToken) =>
         Task.FromResult<Result>(new Success());

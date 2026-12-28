@@ -344,11 +344,11 @@ public sealed class EvidenceTests : DatabaseTest
     public async Task Cleanup_ShouldRemoveOnlyEvidenceOfInvestigationsFinishedBeforeTheCutoff(string status)
     {
         (Guid old, _) = await this.CreateAsync();
-        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        await this.Host.RunInvestigationAsync();
         Guid recent = (await this.CreateAsync("second")).Id;
-        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        await this.Host.RunInvestigationAsync();
         Guid running = (await this.CreateAsync("third")).Id;
-        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        await this.Host.RunInvestigationAsync();
         string failure = status == "Failed" ? ", failure_code = 'Some.Code', failure_message = 'Some text'" : "";
         await this.ExecuteAsync($"""
             UPDATE investigations SET status = '{status}', updated_at = updated_at - interval '2 days'{failure} WHERE id = '{old}';
@@ -426,7 +426,7 @@ public sealed class EvidenceTests : DatabaseTest
     {
         var details = InvestigationDetails.FromInvestigation(await this.Host.InvestigationAsync(id));
 
-        return await this.Host.RunAsync((InvestigationContextBuilder x) => x.BuildAsync(details, Token));
+        return await this.Host.RunAsync((InvestigationContextBuilder x) => x.BuildAsync(details, int.MaxValue, Token));
     }
 
     private Task<int> ExecuteAsync(string sql) =>

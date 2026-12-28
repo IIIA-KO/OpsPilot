@@ -18,7 +18,7 @@ internal sealed class InvestigationJobScheduler : IInvestigationJobScheduler
         this._timeProvider = timeProvider;
     }
 
-    public void Schedule(Investigation investigation, Guid initiatedByUserId)
+    public void Schedule(Investigation investigation, Guid initiatedByUserId, JobType type)
     {
         ArgumentNullException.ThrowIfNull(investigation);
 
@@ -29,8 +29,11 @@ internal sealed class InvestigationJobScheduler : IInvestigationJobScheduler
             WorkspaceId = investigation.WorkspaceId,
             InvestigationId = investigation.Id,
             InitiatedByUserId = initiatedByUserId,
+            JobType = type,
             Status = BackgroundJobStatus.Pending,
-            MaxAttempts = this._options.MaximumAttempts,
+            MaxAttempts = type == JobType.AnalyzeInvestigation
+                ? this._options.AnalysisMaximumAttempts
+                : this._options.MaximumAttempts,
             AvailableAt = now,
             CreatedAt = now,
             UpdatedAt = now,

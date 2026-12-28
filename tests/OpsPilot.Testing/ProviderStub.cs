@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -66,6 +67,21 @@ public sealed class ProviderStub : IAsyncDisposable
         }
     }
 
+    private static async Task ReadBodyAsync(StreamReader reader, StringBuilder request, CancellationToken cancellationToken)
+    {
+        const string Header = "Content-Length: ";
+        string? length = request.ToString().Split(Environment.NewLine)
+            .FirstOrDefault(x => x.StartsWith(Header, StringComparison.OrdinalIgnoreCase));
+        int remaining = length is null ? 0 : int.Parse(length[Header.Length..], CultureInfo.InvariantCulture);
+        char[] buffer = new char[4096];
+        request.AppendLine();
+        while (remaining > 0 && await reader.ReadAsync(buffer, cancellationToken) is > 0 and int read)
+        {
+            request.Append(buffer, 0, read);
+            remaining -= Encoding.UTF8.GetByteCount(buffer, 0, read);
+        }
+    }
+
     private async Task HandleAsync(TcpClient client)
     {
         using (client)
@@ -80,6 +96,7 @@ public sealed class ProviderStub : IAsyncDisposable
                     request.AppendLine(line);
                 }
 
+                await ReadBodyAsync(reader, request, this._stop.Token);
                 this._requests.Enqueue(request.ToString());
                 await this.Response(request.ToString(), stream, this._stop.Token);
             }

@@ -260,6 +260,30 @@ public sealed class EvidenceCollectorTests
     }
 
     [Fact]
+    public async Task Context_ShouldHideLabel_WhenItWasStoredBeforeItsNameCountedAsSensitive()
+    {
+        var harness = new EvidenceHarness();
+        harness.Items.Add(new EvidenceItem(
+            harness.Details.WorkspaceId,
+            harness.Details.Id,
+            harness.Details.IntegrationIds[0],
+            EvidenceType.Log,
+            EvidenceSignal.ErrorLogs,
+            "Loki",
+            "Error from api: failed",
+            """{"message":"failed","attributes":{"region":"eu","session_id":"9f8e7d6c"}}""",
+            EvidenceHarness.Now,
+            EvidenceHarness.Now
+        ));
+
+        InvestigationContext context = await harness.ContextAsync();
+
+        Assert.Contains("\"session_id\":\"[REDACTED]\"", context.Json, StringComparison.Ordinal);
+        Assert.Contains("\"region\":\"eu\"", context.Json, StringComparison.Ordinal);
+        Assert.DoesNotContain("9f8e7d6c", context.Json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Context_ShouldStayWithinItsLimitAndSayWhatIsMissing()
     {
         var harness = new EvidenceHarness
@@ -276,7 +300,7 @@ public sealed class EvidenceCollectorTests
         Assert.InRange(context.EvidenceIds.Count, 1, harness.Items.Count - 1);
         Assert.Equal(harness.Items.Count, context.TotalEvidenceCount);
         Assert.Contains(
-            $"{harness.Items.Count - context.EvidenceIds.Count} of {harness.Items.Count} evidence items did not fit",
+            $"{harness.Items.Count - context.EvidenceIds.Count} of {harness.Items.Count} evidence items were left out",
             context.Json,
             StringComparison.Ordinal
         );

@@ -86,7 +86,7 @@ public sealed class JobProcessingTests
         gate.Release(ids.Count);
 
         await Wait.UntilAsync(
-            async () => await database.CountAsync("SELECT count(*) FROM background_jobs WHERE status = 'Completed'") == 30,
+            async () => await database.CountAsync("SELECT count(*) FROM background_jobs WHERE status = 'Completed'") == 60,
             "all jobs are completed"
         );
         Assert.Equal(ids.Order(), firstSteps.Collected.Concat(secondSteps.Collected).Order());
@@ -177,7 +177,7 @@ public sealed class JobProcessingTests
         );
 
         await Wait.UntilAsync(
-            async () => await database.CountAsync("SELECT count(*) FROM background_jobs") == 2
+            async () => await database.CountAsync("SELECT count(*) FROM background_jobs") == 4
                 && await database.CountAsync("SELECT count(*) FROM audit_events") == 1,
             "the old job and the old audit event are removed"
         );

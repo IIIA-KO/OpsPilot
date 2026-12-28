@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations.ProcessInvestigation;
 using OpsPilot.Domain.Integrations;
+using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
 using OpsPilot.Integrations.Abstractions;
 using OpsPilot.Testing;
@@ -34,8 +35,9 @@ public sealed class EvidenceCollectionTests
         await MoveAsync(database, worker, prometheus.Address);
 
         Guid id = await database.CreateInvestigationAsync(null, lokiId);
-        await database.WaitForStatusAsync(id, "Completed");
+        await database.WaitForStatusAsync(id, "Failed");
 
+        Assert.Equal("Analysis.NotConfigured", (await database.InvestigationAsync(id)).FailureCode);
         Assert.Equal(3, await database.CountAsync("SELECT count(*) FROM evidence WHERE evidence_type = 'Metric'"));
         Assert.Equal(1, await database.CountAsync("SELECT count(*) FROM evidence WHERE evidence_type = 'Log'"));
         Assert.Equal(3, prometheus.Requests.Count);
@@ -72,7 +74,7 @@ public sealed class EvidenceCollectionTests
         await using TestWorker worker = await StartAsync(database);
         await MoveAsync(database, worker, prometheus.Address);
         Guid id = await database.CreateInvestigationAsync();
-        await database.WaitForStatusAsync(id, "Completed");
+        await database.WaitForStatusAsync(id, "Failed");
         Assert.Equal(3, await database.CountAsync("SELECT count(*) FROM evidence_collections WHERE outcome = 'NoData'"));
 
         await database.ExecuteAsync("UPDATE investigations SET updated_at = now() - interval '91 days'");
@@ -81,7 +83,7 @@ public sealed class EvidenceCollectionTests
             async () => await database.CountAsync("SELECT count(*) FROM evidence_collections") == 0,
             "the old evidence is removed"
         );
-        Assert.Equal("Completed", (await database.InvestigationAsync(id)).Status);
+        Assert.Equal("Failed", (await database.InvestigationAsync(id)).Status);
     }
 
     private static Task<TestWorker> StartAsync(TestDatabase database, bool allowLoopback = true) =>

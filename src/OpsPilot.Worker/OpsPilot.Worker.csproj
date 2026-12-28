@@ -13,6 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\OpsPilot.AI.Anthropic\OpsPilot.AI.Anthropic.csproj" />
+    <ProjectReference Include="..\OpsPilot.AI.OpenAICompatible\OpsPilot.AI.OpenAICompatible.csproj" />
     <ProjectReference Include="..\OpsPilot.Application\OpsPilot.Application.csproj" />
     <ProjectReference Include="..\OpsPilot.Infrastructure\OpsPilot.Infrastructure.csproj" />
     <ProjectReference Include="..\OpsPilot.Integrations.Loki\OpsPilot.Integrations.Loki.csproj" />

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations;
@@ -34,21 +35,29 @@ public sealed class InvestigationContextBuilder
         this._options = options;
     }
 
-    public async Task<InvestigationContext> BuildAsync(InvestigationDetails investigation, CancellationToken cancellationToken)
+    public async Task<InvestigationContext> BuildAsync(
+        InvestigationDetails investigation,
+        int characterBudget,
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(investigation);
 
         return this.Build(
             investigation,
+            Math.Min(characterBudget, this._options.MaximumContextCharacters),
             await this._evidence.ListItemsAsync(investigation.WorkspaceId, investigation.Id, cancellationToken),
-            await this._evidence.ListCollectionsAsync(investigation.WorkspaceId, investigation.Id, cancellationToken)
+            await this._evidence.ListCollectionsAsync(investigation.WorkspaceId, investigation.Id, cancellationToken),
+            cancellationToken
         );
     }
 
     private InvestigationContext Build(
         InvestigationDetails investigation,
+        int maximumCharacters,
         IReadOnlyList<EvidenceItem> items,
-        IReadOnlyList<EvidenceCollection> collections
+        IReadOnlyList<EvidenceCollection> collections,
+        CancellationToken cancellationToken
     )
     {
         EvidenceCollection[] ordered = [.. collections.OrderBy(x => x.IntegrationId).ThenBy(x => x.Signal)];
@@ -70,20 +79,16 @@ public sealed class InvestigationContextBuilder
                 new ContextMetadata(items.Count, evidence.Count, sources, limitations)
             ));
 
-        int free = this._options.MaximumContextCharacters - Serialize([]).Length - ReducedNoteLength;
+        int free = maximumCharacters - Serialize([]).Length - ReducedNoteLength;
         List<ContextEvidence> included = [];
         foreach (EvidenceItem item in Prioritize(items))
         {
-            var evidence = new ContextEvidence(
-                item.Id,
-                item.Type,
-                item.Signal,
-                item.Source,
-                item.SourceIntegrationId,
-                item.EventTimestamp,
-                item.Summary,
-                JsonElement.Parse(item.Content)
-            );
+            cancellationToken.ThrowIfCancellationRequested();
+            if (this.Clean(item) is not { } evidence)
+            {
+                continue;
+            }
+
             int length = EvidenceJson.Serialize(evidence).Length + 1;
             if (length <= free)
             {
@@ -96,7 +101,7 @@ public sealed class InvestigationContextBuilder
         {
             limitations.Add(string.Create(
                 CultureInfo.InvariantCulture,
-                $"The context was reduced: {items.Count - included.Count} of {items.Count} evidence items did not fit."
+                $"The context was reduced: {items.Count - included.Count} of {items.Count} evidence items were left out."
             ));
         }
 
@@ -163,6 +168,54 @@ public sealed class InvestigationContextBuilder
         }
     }
 
+    // The operator can add a rule after the evidence was stored, so it is redacted again before it is sent.
+    private ContextEvidence? Clean(EvidenceItem item)
+    {
+        try
+        {
+            JsonNode stored = JsonNode.Parse(item.Content)!;
+            JsonNode content = this.Clean(stored)!;
+
+            return new ContextEvidence(
+                item.Id,
+                item.Type,
+                item.Signal,
+                item.Source,
+                item.SourceIntegrationId,
+                item.EventTimestamp,
+                // The summary repeats the start of the content and can end inside a secret, where no rule finds it.
+                item.Summary is { } summary && JsonNode.DeepEquals(stored, content) ? this._redactor.Redact(summary) : null,
+                content
+            );
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+    }
+
+    private JsonNode? Clean(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject values:
+                var clean = new JsonObject();
+                foreach ((string name, JsonNode? value) in values)
+                {
+                    clean[this._redactor.Redact(name)] =
+                        value is JsonValue && this._redactor.IsSensitiveName(name) ? SensitiveDataRedactor.Mask : this.Clean(value);
+                }
+
+                return clean;
+            case JsonArray items:
+                return new JsonArray([.. items.Select(this.Clean)]);
+            case JsonValue value when value.GetValueKind() == JsonValueKind.String:
+                return JsonValue.Create(this._redactor.Redact(value.GetValue<string>()));
+            default:
+                return node?.DeepClone();
+        }
+    }
+
     private string Redact(string value)
     {
         try
@@ -197,7 +250,7 @@ public sealed class InvestigationContextBuilder
         Guid? SourceIntegrationId,
         DateTimeOffset? Timestamp,
         string? Summary,
-        JsonElement Content
+        JsonNode Content
     );
 
     private sealed record ContextMetadata(

@@ -31,7 +31,7 @@ public static class ProcessingDecisions
                 Ensure(investigation.StartAnalysis(now));
             }
 
-            return JobDisposition.Keep;
+            return JobDisposition.Complete;
         });
     }
 

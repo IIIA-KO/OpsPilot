@@ -13,6 +13,7 @@ public sealed class ProjectReferenceGraphTests
         [
             "Domain", "Application", "Infrastructure", "Api", "Worker",
             "Integrations.Abstractions", "Integrations.Prometheus", "Integrations.Loki",
+            "AI.Abstractions", "AI.Anthropic", "AI.OpenAICompatible",
         ];
 
         Assert.Equal(expected.Order(), Graph.Value.Keys.Order());
@@ -27,21 +28,33 @@ public sealed class ProjectReferenceGraphTests
     [Fact]
     public void ApplicationProject_ShouldOnlyReferenceDomainAndProviderContracts()
     {
-        Assert.Equal(["Domain", "Integrations.Abstractions"], Graph.Value["Application"].Order());
-    }
-
-    [Fact]
-    public void ProviderContracts_ShouldOnlyReferenceDomain()
-    {
-        Assert.Equal(["Domain"], Graph.Value["Integrations.Abstractions"]);
+        Assert.Equal(["AI.Abstractions", "Domain", "Integrations.Abstractions"], Graph.Value["Application"].Order());
     }
 
     [Theory]
-    [InlineData("Integrations.Prometheus")]
-    [InlineData("Integrations.Loki")]
-    public void ProviderAdapters_ShouldOnlyReferenceTheirContracts(string adapter)
+    [InlineData("AI.Abstractions")]
+    [InlineData("Integrations.Abstractions")]
+    public void ProviderContracts_ShouldOnlyReferenceDomain(string contracts)
     {
-        Assert.Equal(["Integrations.Abstractions"], Graph.Value[adapter]);
+        Assert.Equal(["Domain"], Graph.Value[contracts]);
+    }
+
+    [Theory]
+    [InlineData("AI.Anthropic", "AI.Abstractions")]
+    [InlineData("AI.OpenAICompatible", "AI.Abstractions")]
+    [InlineData("Integrations.Prometheus", "Integrations.Abstractions")]
+    [InlineData("Integrations.Loki", "Integrations.Abstractions")]
+    public void ProviderAdapters_ShouldOnlyReferenceTheirContracts(string adapter, string contracts)
+    {
+        Assert.Equal([contracts], Graph.Value[adapter]);
+    }
+
+    [Theory]
+    [InlineData("AI.Anthropic")]
+    [InlineData("AI.OpenAICompatible")]
+    public void AIAdapters_ShouldBeReferencedOnlyByTheWorker(string adapter)
+    {
+        Assert.Equal(["Worker"], Graph.Value.Where(x => x.Value.Contains(adapter)).Select(x => x.Key));
     }
 
     [Theory]
