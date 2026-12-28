@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using OpsPilot.Api.Tests.Infrastructure;
 
 namespace OpsPilot.Api.Tests.Investigations;
@@ -52,6 +53,23 @@ public sealed class RateLimitingTests : IClassFixture<RateLimitedInvestigationAp
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.NotNull(limited.Headers.RetryAfter);
         Assert.Equal(HttpStatusCode.Forbidden, creation.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangeAISettings_ShouldReturnTooManyRequests_WhenLimitIsExceeded()
+    {
+        using HttpClient client = this._factory.ClientFor(InvestigationApiFactory.Vic);
+        var address = new Uri($"/api/v1/workspaces/{InvestigationApiFactory.WorkspaceOne}/ai-settings", UriKind.Relative);
+        HttpStatusCode last = default;
+        for (int i = 0; i < 11; i++)
+        {
+            using HttpResponseMessage response = await client.PutAsJsonAsync(
+                address, new { analysisEnabled = true }, TestContext.Current.CancellationToken);
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, last);
+            last = response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, last);
     }
 
     [Fact]

@@ -10,6 +10,8 @@ internal sealed class RateLimitingOptions
 
     public FixedWindowLimit IntegrationManagement { get; init; } = new() { PermitLimit = 30 };
 
+    public FixedWindowLimit AISettings { get; init; } = new();
+
     public FixedWindowLimit IntegrationTest { get; init; } = new();
 
     public FixedWindowLimit Authentication { get; init; } = new();

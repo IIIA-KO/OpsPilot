@@ -63,6 +63,29 @@ public sealed class HostConfigurationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task OpenApiDocument_ShouldDescribeAnalysis()
+    {
+        using HttpClient client = this._factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development")).CreateClient();
+
+        using HttpResponseMessage response = await client.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        JsonElement paths = (await ApiJson.ReadAsync(response)).GetProperty("paths");
+
+        const string Workspace = "/api/v1/workspaces/{workspaceId}";
+        const string Investigation = $"{Workspace}/investigations/{{investigationId}}";
+        AssertResponses(paths, $"{Investigation}/result", "get", "200", "401", "404", "409");
+        AssertResponses(paths, $"{Investigation}/ai-requests", "get", "200", "401", "404");
+        AssertResponses(paths, $"{Investigation}/ai-requests/{{requestId}}", "get", "200", "401", "404");
+        AssertResponses(paths, $"{Workspace}/ai-settings", "get", "200", "401", "404");
+        AssertResponses(paths, $"{Workspace}/ai-settings", "put", "200", "400", "401", "403", "404");
+    }
+
+    private static void AssertResponses(JsonElement paths, string path, string method, params string[] expected) =>
+        Assert.Superset(
+            expected.ToHashSet(),
+            paths.GetProperty(path).GetProperty(method).GetProperty("responses").EnumerateObject().Select(x => x.Name).ToHashSet()
+        );
+
+    [Fact]
     public async Task OpenApiDocument_ShouldNotBeServed_WhenEnvironmentIsProduction()
     {
         using HttpClient client = this._factory.WithWebHostBuilder(builder => builder.UseEnvironment("Production")).CreateClient();

@@ -2,6 +2,7 @@ namespace OpsPilot.Api.Endpoints;
 
 internal static class Tags
 {
+    public const string Analysis = "Analysis";
     public const string Authentication = "Authentication";
     public const string Integrations = "Integrations";
     public const string Investigations = "Investigations";

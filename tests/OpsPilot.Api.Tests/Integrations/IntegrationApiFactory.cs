@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.Api.Tests.Infrastructure;
 using OpsPilot.Domain.Workspaces;
+using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
 using Serilog;
 

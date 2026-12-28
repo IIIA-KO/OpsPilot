@@ -12,6 +12,7 @@ internal static class RateLimitingExtensions
     public const string InvestigationCreationPolicy = "investigation-creation";
     public const string InvestigationCancellationPolicy = "investigation-cancellation";
     public const string IntegrationManagementPolicy = "integration-management";
+    public const string AISettingsPolicy = "ai-settings";
     public const string IntegrationTestPolicy = "integration-test";
     public const string AnonymousAuthenticationPolicy = "authentication";
     public const string PasswordChangePolicy = "password-change";
@@ -36,6 +37,10 @@ internal static class RateLimitingExtensions
                 .Validate(
                     options => IsValid(options.IntegrationManagement),
                     $"{RateLimitingOptions.SectionName}:IntegrationManagement needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.AISettings),
+                    $"{RateLimitingOptions.SectionName}:AISettings needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
                 .Validate(
                     options => IsValid(options.IntegrationTest),
@@ -67,6 +72,8 @@ internal static class RateLimitingExtensions
                     FixedWindow(context, UserPartition(context), options => options.InvestigationCancellation));
                 rateLimiter.AddPolicy(IntegrationManagementPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.IntegrationManagement));
+                rateLimiter.AddPolicy(AISettingsPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.AISettings));
                 rateLimiter.AddPolicy(IntegrationTestPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.IntegrationTest));
                 rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>

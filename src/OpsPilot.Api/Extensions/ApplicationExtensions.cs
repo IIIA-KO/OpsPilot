@@ -4,6 +4,11 @@ using Microsoft.Extensions.Options;
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Api.Middleware;
 using OpsPilot.Api.OpenApi;
+using OpsPilot.Application.Analysis.ChangeAISettings;
+using OpsPilot.Application.Analysis.GetAISettings;
+using OpsPilot.Application.Analysis.GetAnalysis;
+using OpsPilot.Application.Analysis.GetAnalysisRequest;
+using OpsPilot.Application.Analysis.ListAnalysisRequests;
 using OpsPilot.Application.Authorization;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CancelInvestigation;
@@ -88,6 +93,11 @@ internal static class ApplicationExtensions
             builder.Services.AddScoped<ListInvestigationsHandler>();
             builder.Services.AddScoped<CancelInvestigationHandler>();
             builder.Services.AddScoped<RetryInvestigationHandler>();
+            builder.Services.AddScoped<GetAnalysisHandler>();
+            builder.Services.AddScoped<ListAnalysisRequestsHandler>();
+            builder.Services.AddScoped<GetAnalysisRequestHandler>();
+            builder.Services.AddScoped<GetAISettingsHandler>();
+            builder.Services.AddScoped<ChangeAISettingsHandler>();
 
             builder.Services.AddEndpoints(typeof(ApplicationExtensions).Assembly);
 
