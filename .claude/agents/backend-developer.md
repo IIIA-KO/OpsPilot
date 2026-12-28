@@ -13,7 +13,7 @@ Before coding:
 - Run `git status --short`; do not touch files outside your task, and preserve uncommitted changes you did not make.
 
 While coding:
-- Respect layer boundaries: Domain has no infrastructure dependencies; provider-specific code stays in adapters; Api never calls telemetry or AI providers, except for the connection test (ADR 0026).
+- Respect layer boundaries: Domain has no infrastructure dependencies; provider-specific code stays in adapters; Api never calls telemetry or AI providers, except for the connection tests of an integration and of an AI provider (ADR 0026).
 - Follow the security rules: workspace authorization server-side, no credentials in logs/responses/payloads, SSRF validation for configurable endpoints, limits/timeouts/cancellation on external calls.
 - Smallest coherent change. No new projects, packages, brokers or abstractions beyond the task; if one seems necessary, stop and explain why.
 - Write or update tests with the code (xUnit; Testcontainers for database behaviour). Run focused tests, then the relevant project's tests.

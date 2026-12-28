@@ -14,7 +14,7 @@ Read-only check. Report violations; do not fix them unless asked.
    - Each project reference against the allowed direction (Domain → nothing; Application → Domain and the abstraction projects; adapters → their abstraction project only, never Application; Api/Worker as composition roots that never reference each other).
    - Packages per layer: no EF Core, ASP.NET Core, HTTP clients, AI or telemetry SDKs in Domain; none of the provider SDKs in Application.
    - Provider-specific types (PromQL/LogQL builders, provider DTOs, AI SDK types) referenced outside their adapter (grep namespaces and type names).
-   - Api code calling Prometheus, Loki or AI providers directly, instead of creating jobs for the Worker (allowed exception: the integration connection test, ADR 0026).
+   - Api code calling Prometheus, Loki or AI providers directly, instead of creating jobs for the Worker (allowed exceptions: the connection tests of an integration and of an AI provider, ADR 0026; the AI test never sends evidence).
    - New processes, brokers, caches or datastores (RabbitMQ, SQS, Redis, Kafka, extra databases, gRPC between internal parts) without an ADR in `docs/adr/`.
    - Empty or placeholder projects; generic repositories; abstractions with a single speculative implementation.
 4. **Architecture tests.** If `OpsPilot.Architecture.Tests` exists, run it and compare its rules with ARCHITECTURE §6. Report rules that are missing.

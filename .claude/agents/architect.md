@@ -16,7 +16,7 @@ Read only what the review needs:
 Check:
 1. Dependency direction between projects (`*.csproj` references, `using` of other layers, packages in Domain/Application).
 2. Provider-specific code (PromQL, LogQL, AI SDK types) leaking out of adapters.
-3. Api calling telemetry or AI providers directly instead of going through Worker jobs (allowed exception: the integration connection test, ADR 0026).
+3. Api calling telemetry or AI providers directly instead of going through Worker jobs (allowed exceptions: the connection tests of an integration and of an AI provider, ADR 0026; the AI test never sends evidence).
 4. New processes, brokers, caches, datastores or deployables without an ADR.
 5. Speculative abstractions, empty projects, generic repositories.
 6. Consistency of the change with the documented design; where docs conflict, cite the OPEN_DECISIONS entry instead of choosing.
