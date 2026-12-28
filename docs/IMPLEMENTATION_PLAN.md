@@ -762,12 +762,12 @@ Let a workspace use several AI providers, hosted or self-hosted, switch between 
 
 ## Tasks
 
-- [ ] Support several named providers, each with its own address, model, limits and key. An Owner or Admin enters them; keys are encrypted and never returned (D-75).
-- [ ] Let an Owner or Admin choose the default provider of the workspace without a restart, and audit the change.
-- [ ] Give consent per provider. Consent to one provider never covers another.
-- [ ] Test the connection to a provider without sending evidence.
-- [ ] Analyze the kept evidence of an investigation again with another provider, and keep every result.
-- [ ] Return the results for comparison: likely cause, confidence, time and tokens.
+- [x] Support several named providers, each with its own address, model, limits and key. An Owner or Admin enters them; keys are encrypted and never returned (D-75).
+- [x] Let an Owner or Admin choose the default provider of the workspace without a restart, and audit the change.
+- [x] Give consent per provider. Consent to one provider never covers another.
+- [x] Test the connection to a provider without sending evidence.
+- [x] Analyze the kept evidence of an investigation again with another provider, and keep every result.
+- [x] Return the results for comparison: likely cause, confidence, time and tokens.
 
 ## Out of Scope
 
@@ -775,11 +775,11 @@ Automatic fallback to another provider, choosing a provider automatically, and t
 
 ## Acceptance Criteria
 
-- [ ] A workspace switches between a hosted and a self-hosted model without a restart.
-- [ ] Evidence is never sent to a provider without the workspace's consent to that provider.
-- [ ] Two providers can analyze the same evidence, and both results stay available.
-- [ ] A failed provider never causes a call to another one.
-- [ ] Provider keys never appear in logs, prompts or API responses.
+- [x] A workspace switches between a hosted and a self-hosted model without a restart.
+- [x] Evidence is never sent to a provider without the workspace's consent to that provider.
+- [x] Two providers can analyze the same evidence, and both results stay available.
+- [x] A failed provider never causes a call to another one.
+- [x] Provider keys never appear in logs, prompts or API responses.
 
 ---
 

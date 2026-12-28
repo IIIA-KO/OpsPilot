@@ -679,7 +679,7 @@ Initial supported providers:
 - Prometheus.
 - Loki.
 
-The AI provider is deployment configuration, not an integration (D-27).
+AI providers are not integrations (D-27); §15.6 describes them.
 
 Additional providers may be introduced later.
 
@@ -1277,7 +1277,7 @@ Authentication: Required.
 
 Authorization: Workspace access required.
 
-Response: `200 OK` with the latest result
+Response: `200 OK` with the main result: the one that somebody chose (§15.8), otherwise the first
 
 ```json
 {
@@ -1286,9 +1286,12 @@ Response: `200 OK` with the latest result
   "model": {
     "provider": "Anthropic",
     "name": "configured-model",
-    "promptVersion": "investigation-analysis.v2"
+    "promptVersion": "investigation-analysis.v2",
+    "providerId": "0198...",
+    "providerName": "Claude"
   },
   "usage": { "inputTokens": 5210, "outputTokens": 2140, "durationMs": 41230 },
+  "evidence": { "included": 42, "total": 60 },
   "generatedAt": "2026-12-20T14:31:15Z",
   "analysis": {
     "schemaVersion": "1.0",
@@ -1325,7 +1328,7 @@ Response: `200 OK` with the latest result
 }
 ```
 
-`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v2.schema.json`, which owns its fields and enum values. Only the evidence fields differ: the schema has the short names that the model sees, and the API returns evidence IDs. `confidenceChanges` comes from OpsPilot and not from the model: it lists the ratings that were lowered (`AI_DESIGN.md` §7.8). `hypothesisId` is null for the overall confidence. `evidenceNames` maps the short names to evidence IDs, because the model also uses them in its sentences. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them.
+`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v2.schema.json`, which owns its fields and enum values. Only the evidence fields differ: the schema has the short names that the model sees, and the API returns evidence IDs. `confidenceChanges` comes from OpsPilot and not from the model: it lists the ratings that were lowered (`AI_DESIGN.md` §7.8). `hypothesisId` is null for the overall confidence. `evidenceNames` maps the short names to evidence IDs, because the model also uses them in its sentences. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them. `evidence` counts the evidence that fitted into the request and all evidence of the investigation. `evidence`, `providerId` and `providerName` are null for results from before Phase 5.4.
 
 All texts are AI output. Render them as text, never as HTML.
 
@@ -1333,7 +1336,7 @@ All texts are AI output. Render them as text, never as HTML.
 
 Without a result the answer is `409 Conflict` with `Analysis.NotAvailable`. The frontend should check the investigation status first.
 
-When the analysis fails, the investigation fails and its `failure.code` names the reason: `Analysis.NotConfigured`, `Analysis.NotEnabled`, `Analysis.NoEvidence`, `Analysis.ContextTooSmall`, `Analysis.InvalidOutput`, `Analysis.Truncated`, `Analysis.Refused`, or a provider error such as `Analysis.ProviderRateLimited`, `Analysis.ProviderNoCredit` or `Analysis.ProviderUnauthorized`. The evidence is kept, and a retry uses it again.
+When the analysis fails, the investigation fails and its `failure.code` names the reason: `Analysis.NotConfigured` (no default provider), `Analysis.NotEnabled`, `Analysis.NotConsented`, `Analysis.ProviderDeleted`, `Analysis.ProviderChanged`, `Analysis.ApiKeyUnavailable`, `Analysis.NoEvidence`, `Analysis.ContextTooSmall`, `Analysis.InvalidOutput`, `Analysis.Truncated`, `Analysis.Refused`, or a provider error such as `Analysis.ProviderRateLimited`, `Analysis.ProviderNoCredit` or `Analysis.ProviderUnauthorized`. The evidence is kept, and a retry uses it again.
 
 ### 15.3 Result integrity
 
@@ -1360,10 +1363,116 @@ PUT /api/v1/workspaces/{workspaceId}/ai-settings
 ```
 
 ```json
-{ "analysisEnabled": true }
+{ "analysisEnabled": true, "defaultProviderId": "0198..." }
 ```
 
-Every role may read it; Owners and Admins change it. It is `false` for a new workspace. A change is audited, needs the antiforgery token and is rate-limited. It applies from the next call to the model.
+Every role may read it; Owners and Admins change it. A new workspace has `false` and `null`. A change sends one field or both; a missing field stays as it is. Neither field gives `400` with `Analysis.SettingsRequired`.
+
+New investigations use the default provider. A change applies to analyses that are queued after it: a queued one keeps its provider. Switching the analysis off stops also the running ones before their next call. Every change is audited, needs the antiforgery token and is rate-limited.
+
+### 15.6 AI providers of a workspace
+
+```http
+GET    /api/v1/workspaces/{workspaceId}/ai-providers
+POST   /api/v1/workspaces/{workspaceId}/ai-providers
+GET    /api/v1/workspaces/{workspaceId}/ai-providers/{providerId}
+PUT    /api/v1/workspaces/{workspaceId}/ai-providers/{providerId}
+DELETE /api/v1/workspaces/{workspaceId}/ai-providers/{providerId}
+PUT    /api/v1/workspaces/{workspaceId}/ai-providers/{providerId}/consent
+POST   /api/v1/workspaces/{workspaceId}/ai-providers/{providerId}/test
+```
+
+Authorization: Owner or Admin. Every role may read the list, which has only `id`, `name`, `provider`, `model` and `consented`.
+
+```json
+{
+  "name": "Claude",
+  "provider": "anthropic",
+  "model": "MODEL_NAME",
+  "baseUrl": "https://api.anthropic.com",
+  "apiKey": "...",
+  "timeoutSeconds": 240,
+  "maximumInputTokens": 32000,
+  "maximumOutputTokens": 32000
+}
+```
+
+- `provider` is `anthropic` or `openai-compatible` (OpenAI, Gemini, Ollama, vLLM and similar). It cannot change later.
+- `baseUrl` is optional for `anthropic`. `apiKey` is required for `anthropic`; a model server of your own may not need one.
+- The limits are optional. The highest values belong to the operator (`CONFIGURATION.md` §9).
+
+The response never has the key, only `apiKeyConfigured`. It also has `consentedAt`, `lastValidatedAt` and `createdAt`.
+
+`PUT` replaces all settings except `provider`. Without `apiKey` the stored key stays, but a new scheme, host or port needs the key again (`AiProviders.ApiKeyRequiredAgain`). Any new address ends the consent.
+
+`DELETE` wipes the key and the consent. The results of the provider stay. If it was the default, the workspace has none afterwards.
+
+**Consent**
+
+```json
+{ "allowed": true, "baseUrl": "https://api.anthropic.com" }
+```
+
+A new provider has no consent and gets no evidence. Consent repeats the address that the user has seen; if it is no longer the current one, the answer is `409` with `AiProviders.AddressChanged`. To withdraw it, send `{ "allowed": false }`. It applies before the next call to the model.
+
+**Test**
+
+The test asks the model for a tiny answer. It sends no workspace data, so it needs no consent. The answer has the form of §12.7. It proves the address, the key and the model, and not that the model writes good analyses. A workspace runs one test at a time; another one answers `Analysis.ProviderBusy` and does not change `lastValidatedAt`.
+
+Other errors: `AiProviders.NotFound`, `AiProviders.NameTaken`, `AiProviders.LimitReached`, `AiProviders.EndpointNotAllowed`.
+
+### 15.7 Analyze again with another provider
+
+```http
+POST /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/analysis-runs
+GET  /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/analysis-runs
+```
+
+```json
+{ "providerId": "0198..." }
+```
+
+Authorization: Owner, Admin or Member starts one; every role may read the list.
+
+Response: `202 Accepted` with the run
+
+```json
+{
+  "id": "0198...",
+  "providerId": "0198...",
+  "providerName": "Local model",
+  "status": "pending",
+  "resultVersion": null,
+  "failure": null,
+  "requestedByUserId": "0198...",
+  "createdAt": "2026-12-28T14:30:00Z",
+  "finishedAt": null
+}
+```
+
+`status` is `pending`, `completed` or `failed`. The run uses the stored evidence and collects nothing. The investigation stays `completed`, also when the run fails, and the main result does not change. A model that does not answer in time is not asked again, unlike in a first analysis.
+
+| Status | Code | Reason |
+|---|---|---|
+| 400 | `Analysis.ProviderRequired` | No `providerId` |
+| 404 | `AiProviders.NotFound` | Unknown or deleted provider, or one of another workspace |
+| 409 | `Analysis.NotCompleted` | The investigation is not completed. A failed one is retried instead |
+| 409 | `Analysis.Disabled`, `Analysis.ConsentMissing` | The workspace does not allow it |
+| 409 | `Analysis.EvidenceRemoved` | Retention has deleted the evidence |
+| 409 | `Analysis.RunInProgress` | One analysis per investigation at a time |
+| 409 | `Analysis.LimitReached` | The maximum of the operator, counting failed runs too |
+
+### 15.8 Compare results and choose the main one
+
+```http
+GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/results
+GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/results/{version}
+PUT /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/main-result
+```
+
+The list returns `mainVersion` and `items`, the oldest first. Each item has `version`, `model`, `likelyCause` (`title` and `confidence`, or null), `overallConfidence`, `usage`, `evidence` and `generatedAt`. A single result has the form of §15.1; an unknown version answers `404` with `Analysis.ResultNotFound`.
+
+`PUT .../main-result` with `{ "version": 2 }` chooses the result that §15.1 returns. Owner, Admin or Member; audited.
 
 ## 16. Background Job Endpoints
 

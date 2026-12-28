@@ -10,8 +10,8 @@ After entering an address and a token, a user wants to know at once whether they
 ## Decision
 
 - `POST .../integrations/{id}/test` calls the provider inside the request and returns the result.
-- This is the only provider call the API makes. Investigations stay in the Worker.
-- The API therefore references the two adapter projects and holds the credential key. It decrypts credentials only for this test.
+- The connection tests are the only provider calls the API makes. Since Phase 5.4 there is one for AI providers too: it asks the model for a tiny answer, sends no workspace data and lasts at most `AiLimits:ConnectionTestTimeoutSeconds` (30). Investigations stay in the Worker.
+- The API therefore references the adapter projects and holds the credential key. It decrypts credentials only for this test.
 - The test lasts at most `Integrations:ConnectionTestTimeoutSeconds` (10), counts against `RateLimiting:IntegrationTest`, and is open to Owners and Admins only.
 - Prometheus is tested with a tiny query and Loki with a labels request. A ready endpoint would not do: it often answers without credentials.
 - Success sets the status to `active`, failure to `error`. If the integration changed while the test ran, the result is returned but not stored. A failed query during an investigation does not change the status.

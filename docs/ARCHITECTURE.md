@@ -366,7 +366,7 @@ Do not create a separate project for every domain feature.
 
 For example, Investigation, Evidence, and Analysis should initially live inside the Domain project.
 
-**What "modular" means here (decided 2026-12-20, `OPEN_DECISIONS.md` D-59; recorded in ADR 0001):** the modules are feature folders (`Accounts/`, `Investigations/`, `Evidence/`, `Analysis/`, `Integrations/`, `Workspaces/`) repeated inside each layered project, with matching namespaces. A feature folder may use another feature's public types but not its internals; architecture tests check namespace dependencies between feature folders as well as between projects.
+**What "modular" means here (decided 2026-12-20, `OPEN_DECISIONS.md` D-59; recorded in ADR 0001):** the modules are feature folders (`Accounts/`, `Investigations/`, `Evidence/`, `Analysis/`, `AIProviders/`, `Integrations/`, `Workspaces/`) repeated inside each layered project, with matching namespaces. A feature folder may use another feature's public types but not its internals; architecture tests check namespace dependencies between feature folders as well as between projects.
 
 ### 5.2. Future Projects
 
@@ -412,13 +412,14 @@ flowchart BT
     API --> Application
     API --> Infrastructure
     API --> Adapters
+    API --> AIProvider
     Worker --> Application
     Worker --> Infrastructure
     Worker --> Adapters
     Worker --> AIProvider
 ```
 
-Provider contracts and their models (`IMetricsProvider`, `ILogsProvider`, `IAIProvider`) live in the abstraction projects, not in Application. Prometheus, Loki and AI provider implementations reference only their abstraction project; they never reference Application (decided 2026-12-20, `OPEN_DECISIONS.md` D-01). The API references the adapters only for the connection test (ADR 0026); investigations query providers in the Worker.
+Provider contracts and their models (`IMetricsProvider`, `ILogsProvider`, `IAIProvider`) live in the abstraction projects, not in Application. Prometheus, Loki and AI provider implementations reference only their abstraction project; they never reference Application (decided 2026-12-20, `OPEN_DECISIONS.md` D-01). The API references the adapters only for the connection tests of integrations and AI providers (ADR 0026); investigations query providers in the Worker.
 
 ### 6.1. Mandatory Rules
 
@@ -559,7 +560,7 @@ Expected workflow:
 8. Worker persists progress and results.
 9. Frontend retrieves the updated status.
 
-Step 7 uses two jobs. The first collects the evidence and, when it has finished, queues the second in the same transaction. The second analyzes the stored evidence, with its own attempts and time limit, so a failed analysis never collects again (D-69, ADR 0040).
+Step 7 uses two jobs. The first collects the evidence and, when it has finished, queues the second in the same transaction. The second analyzes the stored evidence, with its own attempts and time limit, so a failed analysis never collects again (D-69, ADR 0040). A completed investigation can be analyzed again with another AI provider: a third type of job, which collects nothing and leaves the investigation completed (D-78).
 
 ### 8.2. Queue Strategy
 

@@ -497,9 +497,9 @@ The customer should be able to:
 
 1. Download the deployment configuration.
 2. Configure required environment variables.
-3. Provide AI provider credentials.
+3. Start the application.
 4. Configure telemetry integrations through the application.
-5. Start the application.
+5. Add AI providers and their keys through the application.
 6. Access the web interface.
 7. Upgrade the installation without losing data.
 
@@ -544,9 +544,9 @@ Self-hosted deployments must support secure configuration of:
 
 - Database credentials.
 - Authentication signing keys.
-- Integration credentials.
-- AI provider API keys.
 - Encryption keys.
+
+Integration credentials and AI provider keys are entered in the application and stored encrypted.
 
 Preferred mechanisms:
 
@@ -559,7 +559,7 @@ Plaintext secrets must never be committed to source control.
 
 ### 7.5 Encryption Key Management
 
-Encrypted integration credentials require an encryption key that is not stored alongside the encrypted database values.
+Encrypted integration credentials and AI provider keys require an encryption key that is not stored alongside the encrypted database values.
 
 The key must:
 
@@ -917,7 +917,6 @@ Store sensitive configuration in AWS Secrets Manager.
 Examples:
 
 - Database credentials.
-- AI provider API key.
 - Application encryption key.
 - Authentication signing key.
 
@@ -1406,7 +1405,7 @@ Procedure:
 1. Verify provider availability.
 2. Check authentication and quota.
 3. Inspect provider error responses.
-4. Verify request limits and timeouts. A model on your own hardware can need more than the default 240 seconds per call (`AiProvider:TimeoutSeconds`, `CONFIGURATION.md` §9).
+4. Verify request limits and timeouts. A model on your own hardware can need more than the default 240 seconds per call (the timeout of the provider in the workspace, below `AiLimits:MaximumTimeoutSeconds`; `CONFIGURATION.md` §9).
 5. Retry only when the error is considered transient.
 6. Preserve investigation evidence.
 7. Report the failure clearly to the user.

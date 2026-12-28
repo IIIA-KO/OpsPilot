@@ -456,7 +456,6 @@ services.AddApplication();
 services.AddInfrastructure(configuration);
 services.AddPrometheusIntegration();
 services.AddLokiIntegration();
-services.AddAiProvider(configuration);
 ```
 
 These methods should be introduced when they improve organization, not simply because every project must have one.
@@ -468,15 +467,13 @@ Use strongly typed options for structured configuration.
 Example:
 
 ```csharp
-public sealed class AIProviderOptions
+public sealed class AILimits
 {
-    public const string SectionName = "AiProvider";
+    public const string SectionName = "AiLimits";
 
-    public string? Provider { get; init; }
+    public int MaximumTimeoutSeconds { get; init; } = 300;
 
-    public string? Model { get; init; }
-
-    public int TimeoutSeconds { get; init; } = 240;
+    public int MaximumProvidersPerWorkspace { get; init; } = 10;
 }
 ```
 
@@ -1060,9 +1057,7 @@ Example:
 
 ```text
 ConnectionStrings__DefaultConnection
-AiProvider__Provider
-AiProvider__Model
-AiProvider__ApiKey
+AiLimits__MaximumTimeoutSeconds
 DataProtection__KeysPath
 ```
 

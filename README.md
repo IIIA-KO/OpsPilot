@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis. OpsPilot never changes the systems it observes.
 
-**Status:** Phase 5 (AI analysis). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. There is no user interface yet, only the API. See `docs/IMPLEMENTATION_PLAN.md`.
+**Status:** Phase 5.4 (AI analysis with several providers). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. You can let several providers analyze the same evidence and compare the results. There is no user interface yet, only the API. See `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Repository layout
 
@@ -108,7 +108,7 @@ docker compose run --rm migrate create-owner --email you@example.com --name "You
 docker compose down                       # add -v to also delete the database and the cookie keys
 ```
 
-The one-shot `migrate` service applies migrations; the API and Worker start only after it succeeds. The API is published on `127.0.0.1:8080`; PostgreSQL and the Worker's health endpoint are internal to the Compose network (`docker-compose.dev.yml` adds the PostgreSQL port). The application signs in as `opspilot`, which owns the database but is not a superuser. `docker-compose.dev.yml` runs the API as Development, which allows sign-in over plain HTTP. Without that file the API runs as Production and refuses plain HTTP: put an HTTPS reverse proxy in front of it (`docs/DEPLOYMENT.md` §7.7). Never commit a `.env` file or the `secrets` folder. The key in `secrets` encrypts integration credentials: back it up, because without it the stored credentials cannot be read.
+The one-shot `migrate` service applies migrations; the API and Worker start only after it succeeds. The API is published on `127.0.0.1:8080`; PostgreSQL and the Worker's health endpoint are internal to the Compose network (`docker-compose.dev.yml` adds the PostgreSQL port). The application signs in as `opspilot`, which owns the database but is not a superuser. `docker-compose.dev.yml` runs the API as Development, which allows sign-in over plain HTTP. Without that file the API runs as Production and refuses plain HTTP: put an HTTPS reverse proxy in front of it (`docs/DEPLOYMENT.md` §7.7). Never commit a `.env` file or the `secrets` folder. The key in `secrets` encrypts integration credentials and AI keys: back it up, because without it they cannot be read.
 
 ### Prometheus and Loki with sample data
 
@@ -124,12 +124,24 @@ For your own Prometheus on a private address, list its host name or network in `
 
 ### AI analysis
 
-Without an AI provider OpsPilot collects evidence and stops there. `.env.example` shows the settings for a hosted model with your own key and for a model on your own machine. Then an Owner or Admin switches the analysis on for the workspace, because it sends the redacted evidence to that provider:
+Without an AI provider OpsPilot collects evidence and stops there. An Owner or Admin sets one up in the workspace, because the redacted evidence is sent to it. All paths start with `/api/v1/workspaces/{workspaceId}`:
 
 ```http
-PUT /api/v1/workspaces/{workspaceId}/ai-settings
-{ "analysisEnabled": true }
+POST /ai-providers
+{ "name": "Claude", "provider": "anthropic", "model": "MODEL_NAME", "apiKey": "YOUR_KEY" }
+
+POST /ai-providers/{providerId}/test
+
+PUT /ai-providers/{providerId}/consent
+{ "allowed": true, "baseUrl": "https://api.anthropic.com" }
+
+PUT /ai-settings
+{ "analysisEnabled": true, "defaultProviderId": "PROVIDER_ID" }
 ```
+
+OpenAI, Gemini, Ollama and similar servers use `"provider": "openai-compatible"` and need a `baseUrl`. `.env.example` explains how to allow a model on your own machine.
+
+To compare, `POST .../investigations/{id}/analysis-runs` with another `providerId` analyzes the stored evidence of a completed investigation again, and `GET .../investigations/{id}/results` lists the results side by side.
 
 `GET .../investigations/{id}/result` returns the analysis and the RCA draft, `GET .../investigations/{id}/ai-requests` what was sent. `docs/AI_EVALUATION.md` lists the tested models.
 

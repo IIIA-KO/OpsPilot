@@ -17,6 +17,13 @@ Collecting evidence takes seconds, a model can take minutes, and both fail in di
 - **Checked before it is kept.** The answer must match the schema, and every cited ID must be one that was sent. After one rejected correction the investigation fails. An invalid answer is never stored.
 - **The RCA draft is computed** from the stored result when it is read, so the two cannot differ.
 
+## Amendment, 2026-12-28 (D-78)
+
+- **A further analysis is a job of its own.** `ReanalyzeInvestigation` belongs to an `AnalysisRun`, which has the status. The investigation stays completed, so a failed comparison cannot damage a finished one.
+- **The job names its provider.** A changed default does not move a queued analysis or its retries to another provider.
+- **One at a time.** An investigation has at most one active job, and the operator limits how many analyses it can have.
+- **Evidence waits.** Retention does not delete the evidence of an investigation while a job of it is active.
+
 ## Alternatives considered
 
 - **Store only a hash or the evidence IDs.** Rejected: neither shows what was sent after a rule for redaction or context size changes.

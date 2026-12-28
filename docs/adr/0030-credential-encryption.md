@@ -16,6 +16,7 @@ OpsPilot must store the token or password for a customer's Prometheus and Loki, 
 - Each row stores its key version. To change the key, set a new `Key` and `KeyVersion` and move the old key to `PreviousKeys:<version>`.
 - Without a key the application starts, but it refuses to store credentials. There is no built-in key.
 - The API never returns credentials, only `authenticationConfigured`.
+- API keys of AI providers are encrypted in the same way (Phase 5.4), with the provider ID and a marker of their own, so that neither kind can be opened as the other. The API returns only `apiKeyConfigured`.
 
 ## Alternatives considered
 

@@ -1,6 +1,6 @@
 # 0019. The customer chooses the AI provider and agrees to the disclosure
 
-- **Status:** Accepted, 2026-12-27. Implemented in Phase 5. Amended 2026-12-28 (D-75), planned for Phase 5.4
+- **Status:** Accepted, 2026-12-27. Implemented in Phase 5. Amended 2026-12-28 (D-75, D-77), implemented in Phase 5.4
 - **Related:** AI_DESIGN.md §4; CONFIGURATION.md §9; SECURITY.md §9.0, §11; D-19, D-45, D-75; ADR 0023, 0040
 
 ## Context
@@ -18,12 +18,13 @@ The analysis sends evidence from the customer's systems to an AI model. Customer
 
 ## Amendment, 2026-12-28 (D-75)
 
-Phase 5.4 replaces "one for the installation", and until then the decision above describes the code.
+Phase 5.4 replaced "one for the installation" and "the operator sets the provider".
 
 - **Several providers per workspace.** An Owner or Admin enters each one with its key, chooses the default and can change it without a restart. Every change is audited.
 - **Keys like integration credentials.** They are encrypted (ADR 0030) and never returned.
-- **Consent per provider.** Consent to one never covers another, and there is still no fallback.
-- **The operator keeps control of the network.** A private address needs an entry in `Security:AiEndpoints`.
+- **Consent per provider and address.** Consent to one never covers another, a new address ends it, and there is still no fallback. Consent is read again before every call.
+- **Nothing in the server settings.** A provider there would be a second way to send evidence that no workspace controls. Old settings stop the Worker with an explanation, because ignoring them would silently stop the analysis.
+- **The operator keeps control of the network and the cost.** A private address needs an entry in `Security:AiEndpoints`, and `AiLimits` sets the highest values.
 
 ## Alternatives considered
 

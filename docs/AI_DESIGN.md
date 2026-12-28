@@ -195,7 +195,7 @@ Otherwise, validate the returned content locally.
 ### 4.3 Response Contract
 
 ```csharp
-public sealed record AICompletion(string Text, AIFinishReason FinishReason, int? InputTokens, int? OutputTokens);
+public sealed record AICompletion(string Text, AIFinishReason FinishReason, int? InputTokens, int? OutputTokens, int? ThinkingTokens = null);
 ```
 
 Provider-specific metadata should remain optional.
@@ -225,13 +225,11 @@ For the MVP, a simple provider interface and provider-specific configuration are
 
 Configuration should be loaded securely.
 
-`CONFIGURATION.md` §9 owns the keys. The operator chooses the provider for the whole installation and brings their own key or a local model (D-45).
+Each workspace has its own providers: a hosted model with its own key, or a local model. It can have several, chooses one as the default and can switch at any time (D-75, D-77). `CONFIGURATION.md` §9 owns the settings and the limits of the operator.
 
 Actual provider configuration and supported parameters depend on the selected model.
 
-API keys must be supplied through secure configuration mechanisms.
-
-They must never be committed to source control or included in normal application logs.
+API keys are stored encrypted. They never reach logs, prompts, job data or API responses.
 
 ### 4.6 Provider Failure Handling
 
@@ -342,7 +340,7 @@ Limits of the AI request itself:
 | Limit | Initial Value |
 |---|---:|
 | Maximum AI input budget | Configurable |
-| Maximum AI output tokens | 16,000 |
+| Maximum AI output tokens | 16,000; 32,000 for Anthropic, whose thinking counts as output |
 
 These are initial engineering limits, not permanent guarantees.
 
@@ -972,7 +970,7 @@ Do not persist:
 
 ### 12.2 Result Versioning
 
-Every accepted analysis should create a new result version. Until an investigation can be analyzed again there is only version 1.
+Every accepted analysis should create a new result version. A completed investigation can be analyzed again with another provider, on the same stored evidence.
 
 Example:
 
@@ -984,6 +982,8 @@ Investigation
 ```
 
 Previous versions must remain available until removed through the applicable retention policy.
+
+Readers see the first result until somebody chooses another one as the main result (D-79). A comparison never replaces what people have already read.
 
 ### 12.3 Failed Results
 
@@ -1209,7 +1209,7 @@ The following capabilities may be considered after the MVP.
 
 ### 16.1 Multi-Provider Analysis
 
-Allow a different AI provider per workspace, with encrypted keys and a settings page. Phase 5 supports one provider per installation (D-45); Phase 5.4 adds this (D-75).
+Implemented in Phase 5.4 (D-75), except the pages, which are part of Phase 6. OpsPilot compares nothing by itself: it shows the results side by side and never picks a provider.
 
 ### 16.2 Local Models
 
@@ -1373,7 +1373,7 @@ Avoid recording speculative decisions that do not yet affect implementation.
 3. ~~Where are prompts stored?~~ As versioned files in the repository (D-43).
 4. What is the appropriate default AI context budget?
 5. Should follow-up analysis be supported in the first public demo?
-6. ~~Should model selection be configurable per deployment or per workspace?~~ Per deployment first (D-45).
+6. ~~Should model selection be configurable per deployment or per workspace?~~ Per workspace (D-75).
 7. ~~Should the application support local models in the first self-hosted release?~~ Yes, through a configurable `BaseUrl` (D-19).
 8. Which synthetic incident scenarios should form the initial evaluation dataset?
 

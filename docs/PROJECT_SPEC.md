@@ -299,7 +299,7 @@ All demonstration data must be synthetic.
 | FR-023 | Associate conclusions with evidence | Must |
 | FR-024 | Distinguish facts from hypotheses | Must |
 | FR-025 | Report insufficient evidence | Must |
-| FR-026 | Let the operator choose the AI provider and use their own key (D-45) | Must |
+| FR-026 | Let each workspace choose its AI providers and use its own keys (D-45, D-75) | Must |
 | FR-027 | Support local AI models (OpenAI-compatible endpoint with a configurable base URL; D-19) | Must |
 | FR-028 | Evaluate AI output quality automatically | Must |
 | FR-035 | Produce a root cause analysis draft that an engineer edits and approves | Must |
@@ -402,7 +402,7 @@ Additional providers should be introduced only when there is a concrete implemen
 
 ### 8.2. Privacy
 
-- Customer telemetry stays in the self-hosted environment, except for bounded, redacted evidence sent to the AI endpoint the operator configures. Sending is opt-in per workspace, and the UI shows exactly what was sent for each investigation. An operator who points the AI endpoint at a local model keeps all telemetry on-premises (`OPEN_DECISIONS.md` D-19).
+- Customer telemetry stays in the self-hosted environment, except for bounded, redacted evidence sent to the AI providers that the workspace configures. Sending is opt-in per workspace and provider, and the UI shows exactly what was sent for each investigation. A workspace that uses only a local model keeps all telemetry on-premises (`OPEN_DECISIONS.md` D-19).
 - External AI requests must follow explicit provider configuration.
 - Sensitive fields should be redacted before external AI processing.
 - No customer telemetry may be used for training or analytics by OpsPilot.

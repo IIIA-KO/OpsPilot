@@ -425,7 +425,7 @@ Decided 2026-12-20 (`OPEN_DECISIONS.md` D-23). Sections 9.1–9.4 explain the re
 - **Always blocked, even with an allowlist:** loopback (`127.0.0.0/8`, `::1`), unspecified (`0.0.0.0/8`, `::`), link-local (`169.254.0.0/16`, `fe80::/10`, which covers cloud metadata such as `169.254.169.254` and the ECS task metadata endpoint), other known metadata addresses (`fd00:ec2::254`), multicast and broadcast.
 - **Blocked by default:** private and shared ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`).
 - **Allowlist:** an operator may allow specific CIDR ranges or hostnames through one global allowlist in deployment configuration (`CONFIGURATION.md`). Workspace users and administrators cannot change or widen it through the application.
-- **AI provider:** the same rules with an allowlist of its own (`Security:AiEndpoints`), because evidence is sent there. Neither list applies to the other. `http` only for an address on the AI list (ADR 0019).
+- **AI provider:** the same rules with an allowlist of its own (`Security:AiEndpoints`), because evidence is sent there. Owners and Admins of a workspace enter the address, so it is checked when it is saved, before every analysis and on every connection. An entry on the list opens every port of that host to the Owners and Admins of all workspaces. Neither list applies to the other. `http` only for an address on the AI list (ADR 0019).
 - **Hosted demo:** the allowlist contains only the demo's own internal telemetry hostnames (see D-24); no customer endpoints are accepted.
 
 ### 9.1 Endpoint validation
@@ -654,9 +654,9 @@ Before sending telemetry to an external AI provider, the operator must understan
 - Whether data retention or training policies apply.
 - Which redaction rules are active.
 
-Self-hosted deployments must allow operators to select and configure the AI provider.
+Each workspace selects and configures its own AI providers.
 
-A workspace sends nothing until an Owner or Admin switches the analysis on. The exact redacted text that was sent is stored, readable by the members of the workspace, and deleted together with the evidence (ADR 0019, 0040).
+Two things must be true before evidence leaves: an Owner or Admin has switched the analysis on, and has given consent to this provider at this address. Consent to one provider never covers another, and a new address ends it. OpsPilot reads both again before every call, also before a correction. A failed provider never causes a call to another one. The exact redacted text that was sent is stored, readable by the members of the workspace, and deleted together with the evidence (ADR 0019, 0040).
 
 The hosted demo must use synthetic data only.
 

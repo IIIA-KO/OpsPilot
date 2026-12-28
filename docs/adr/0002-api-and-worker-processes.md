@@ -11,7 +11,7 @@ Investigations are long-running: they query Prometheus and Loki and call an AI p
 
 The API and the Worker are two executable projects (`OpsPilot.Api`, `OpsPilot.Worker`) built from the same codebase and shared libraries, deployed as separate containers.
 
-- The API handles HTTP, authentication, authorization and application commands. It never calls telemetry or AI providers, except for the integration connection test (ADR 0026).
+- The API handles HTTP, authentication, authorization and application commands. It never calls telemetry or AI providers, except for the connection tests (ADR 0026).
 - The Worker executes background jobs (from Phase 2, via the PostgreSQL-backed queue, ADR 0004).
 - Neither executable references the other; both are composition roots (ARCHITECTURE.md §6.1 rules 5 and 9, enforced by architecture tests).
 - The Worker hosts a minimal ASP.NET Core health endpoint (`/health/live`, `/health/ready`) on an internal port that is never published outside the container network (D-07). Liveness also tracks the job-polling loop: `/health/live` fails when the loop stops advancing.

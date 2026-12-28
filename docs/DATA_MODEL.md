@@ -156,6 +156,9 @@ The MVP requires the following entities:
 | Investigation | Represents an incident investigation | Workspace |
 | Evidence | Stores bounded telemetry evidence collected during an investigation | Investigation |
 | InvestigationResult | Stores structured AI analysis | Investigation |
+| AnalysisRequest | Records what was sent to an AI provider | Investigation |
+| AiProvider | Stores an AI provider with its encrypted key and the consent to it | Workspace |
+| AnalysisRun | One more analysis of a completed investigation | Investigation |
 | BackgroundJob | Represents asynchronous application work | System / Workspace |
 | UserSession | Represents a signed-in browser | User |
 | IdempotencyRecord | Prevents duplicate processing of retried API requests | Workspace |
@@ -221,6 +224,8 @@ A workspace owns integrations, investigations, and related operational records.
 | Slug | VARCHAR(100) | Yes | URL-friendly identifier |
 | Description | VARCHAR(500) | No | Optional description |
 | IsActive | BOOLEAN | Yes | Workspace availability |
+| AiAnalysisEnabled | BOOLEAN | Yes | Whether evidence may be sent to an AI provider at all. `false` at first |
+| DefaultAiProviderId | UUID | No | The AI provider for new investigations (§5.7.2) |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 | UpdatedAt | TIMESTAMPTZ | Yes | Last modification timestamp |
 
@@ -420,6 +425,7 @@ An investigation contains evidence, processing state, and one or more analysis r
 | CancellationRequestedAt | TIMESTAMPTZ | No | When cancellation was requested |
 | FailureCode | VARCHAR(100) | No | Safe failure code, set only while `Failed` |
 | FailureMessage | VARCHAR(500) | No | Safe, user-facing failure description |
+| MainResultVersion | INTEGER | No | The result that somebody chose as the main one (§5.7) |
 
 The selected integrations are rows in `investigation_integrations` (D-28), at least one per investigation.
 
@@ -609,16 +615,18 @@ Previous results should remain available for comparison and debugging.
 | WorkspaceId | UUID | Yes | Owning workspace |
 | InvestigationId | UUID | Yes | Associated investigation |
 | Version | INTEGER | Yes | Sequential result version |
-| Provider | VARCHAR(50) | Yes | AI provider identifier |
+| Provider | VARCHAR(50) | Yes | Type of the AI provider |
 | Model | VARCHAR(200) | Yes | Model identifier |
+| AiProviderId, AiProviderName | UUID, VARCHAR(150) | No | The provider of the workspace and its name at that time. Empty for results from before Phase 5.4. A historical copy without a foreign key |
 | PromptVersion | VARCHAR(100) | Yes | Version of the instructions and schema |
 | SchemaVersion | VARCHAR(20) | Yes | Version of the content |
 | Content | JSONB | Yes | The validated structured AI response |
 | InputTokens, OutputTokens | INTEGER | No | Usage of all calls of this analysis, when the provider reports it |
 | DurationMs | BIGINT | Yes | Analysis duration |
+| IncludedEvidenceCount, TotalEvidenceCount | INTEGER | No | How much of the evidence fitted into the request |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 
-There is no status: only valid results are stored. A failed analysis is a failed investigation with a reason.
+There is no status: only valid results are stored. A failed first analysis is a failed investigation with a reason; a failed later one is a failed AnalysisRun (§5.7.3).
 
 The content follows `investigation-analysis.v2.schema.json` (AI_DESIGN §7), with evidence IDs in place of the short names (AI_DESIGN §8.3).
 
@@ -644,9 +652,7 @@ A unique constraint must enforce:
 
 `(InvestigationId, Version)`
 
-The latest result can be retrieved by ordering by version.
-
-Avoid maintaining a separate `IsLatest` flag unless there is a measured performance requirement.
+`Investigation.MainResultVersion` names the result that readers see first. While it is empty, this is the first version (D-79).
 
 ### AI Data Minimization
 
@@ -668,7 +674,45 @@ Records what was sent to the AI provider (ADR 0040). It is written before the ca
 | EvidenceIds | UUID[] | Yes | The evidence in it |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 
-The maintenance deletes it together with the evidence of the investigation.
+The maintenance deletes it together with the evidence of the investigation. While an analysis of the investigation waits or runs, both stay.
+
+`AiProviderId` and `AiProviderName` are stored as in §5.7.
+
+## 5.7.2 AiProvider
+
+An AI provider of a workspace (D-75, D-77).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| Id | UUID | Yes | Primary key |
+| WorkspaceId | UUID | Yes | Owning workspace |
+| Name | VARCHAR(150) | Yes | Unique in the workspace among the providers that are not deleted |
+| Kind | VARCHAR(50) | Yes | `OpenAICompatible` or `Anthropic`. Never changes |
+| BaseUrl, Model | VARCHAR | Yes | Where evidence goes |
+| TimeoutSeconds, MaximumInputTokens, MaximumOutputTokens | INTEGER | Yes | Limits for one call |
+| EncryptedApiKey, EncryptionKeyVersion | BYTEA, VARCHAR(50) | No | Encrypted like integration credentials (ADR 0030) and bound to the workspace, the provider and the server |
+| ConsentedAt, ConsentedByUserId | TIMESTAMPTZ, UUID | No | Consent to send evidence to this address |
+| LastValidatedAt | TIMESTAMPTZ | No | Last successful connection test |
+| CreatedAt, UpdatedAt | TIMESTAMPTZ | Yes | |
+| DeletedAt | TIMESTAMPTZ | No | The row stays, because results and jobs refer to it. Key and consent are wiped |
+
+`Workspace.DefaultAiProviderId` names the provider for new investigations.
+
+## 5.7.3 AnalysisRun
+
+One more analysis of a completed investigation (D-78). The investigation itself does not change.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| Id | UUID | Yes | Primary key |
+| WorkspaceId, InvestigationId | UUID | Yes | Owning workspace and investigation |
+| JobId | UUID | Yes | Its job. Unique; no foreign key, because finished jobs are deleted earlier |
+| AiProviderId, AiProviderName | UUID, VARCHAR(150) | Yes | The chosen provider and its name at that time |
+| RequestedByUserId | UUID | Yes | Who started it |
+| Status | VARCHAR(30) | Yes | `Pending`, `Completed` or `Failed` |
+| ResultVersion | INTEGER | No | The result of a completed run |
+| FailureCode, FailureMessage | VARCHAR | No | The reason of a failed run |
+| CreatedAt, FinishedAt | TIMESTAMPTZ | | |
 
 ---
 
@@ -689,6 +733,7 @@ RabbitMQ, Amazon SQS, and other external message brokers are out of scope for th
 | InvestigationId | UUID | Yes | Investigation to process |
 | InitiatedByUserId | UUID | Yes | User the job runs for (D-37) |
 | JobType | VARCHAR(50) | Yes | Job type |
+| AiProviderId | UUID | No | The AI provider of an analysis job, chosen when it is queued |
 | Status | VARCHAR(30) | Yes | Processing status |
 | Attempts | INTEGER | Yes | Number of execution attempts |
 | MaxAttempts | INTEGER | Yes | Maximum allowed attempts |
@@ -718,6 +763,9 @@ Values:
 
 - `RunInvestigation`: collects the evidence and queues the analysis in the write that finishes it
 - `AnalyzeInvestigation`: asks the AI provider and stores the result (ADR 0040)
+- `ReanalyzeInvestigation`: the same for an AnalysisRun
+
+Both keep the provider that was chosen when the job was queued (`AiProviderId`).
 
 The implementation should avoid creating unnecessary job types for operations that can execute synchronously.
 
@@ -898,7 +946,7 @@ Initial values:
 - `Authentication.Failed`
 - `Authorization.Denied`
 
-Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`, `.AIAnalysisEnabled`, `.AIAnalysisDisabled`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `Investigation.Cancelled`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
+Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`, `.AIAnalysisEnabled`, `.AIAnalysisDisabled`, `.DefaultAIProviderChanged`; `AIProvider.Created`, `.Updated`, `.ApiKeyReplaced`, `.ConsentGranted`, `.ConsentWithdrawn`, `.Deleted`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `.Cancelled`, `.AnalysisRequested`, `.AnalysisStopped`, `.MainResultChosen`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
 
 ### Rules
 
@@ -1036,6 +1084,7 @@ CREATE TABLE workspaces (
     description VARCHAR(500),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     ai_analysis_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    default_ai_provider_id UUID,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
 );
@@ -1147,6 +1196,7 @@ CREATE TABLE investigations (
     cancellation_requested_at TIMESTAMPTZ,
     failure_code VARCHAR(100),
     failure_message VARCHAR(500),
+    main_result_version INTEGER,
 
     CONSTRAINT ck_investigation_status
         CHECK (
@@ -1280,11 +1330,15 @@ CREATE TABLE investigation_results (
     provider VARCHAR(50) NOT NULL,
     model VARCHAR(200) NOT NULL,
     prompt_version VARCHAR(100) NOT NULL,
+    ai_provider_id UUID,
+    ai_provider_name VARCHAR(150),
     schema_version VARCHAR(20) NOT NULL,
     content JSONB NOT NULL,
     input_tokens INTEGER,
     output_tokens INTEGER,
     duration_ms BIGINT NOT NULL,
+    included_evidence_count INTEGER,
+    total_evidence_count INTEGER,
     created_at TIMESTAMPTZ NOT NULL,
 
     FOREIGN KEY (workspace_id, investigation_id)
@@ -1304,12 +1358,85 @@ CREATE TABLE analysis_requests (
     provider VARCHAR(50) NOT NULL,
     model VARCHAR(200) NOT NULL,
     prompt_version VARCHAR(100) NOT NULL,
+    ai_provider_id UUID,
+    ai_provider_name VARCHAR(150),
     context TEXT NOT NULL,
     evidence_ids UUID[] NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
 
     FOREIGN KEY (workspace_id, investigation_id)
         REFERENCES investigations(workspace_id, id)
+);
+```
+
+### 8.7.2 AI Providers
+
+```sql
+CREATE TABLE ai_providers (
+    id UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id),
+    name VARCHAR(150) NOT NULL,
+    kind VARCHAR(50) NOT NULL,
+    base_url VARCHAR(2048) NOT NULL,
+    model VARCHAR(200) NOT NULL,
+    timeout_seconds INTEGER NOT NULL,
+    maximum_input_tokens INTEGER NOT NULL,
+    maximum_output_tokens INTEGER NOT NULL,
+    encrypted_api_key BYTEA,
+    encryption_key_version VARCHAR(50),
+    consented_at TIMESTAMPTZ,
+    consented_by_user_id UUID REFERENCES users(id),
+    last_validated_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    deleted_at TIMESTAMPTZ,
+
+    UNIQUE (workspace_id, id),
+    CONSTRAINT ck_ai_provider_kind
+        CHECK (kind IN ('OpenAICompatible', 'Anthropic')),
+    CONSTRAINT ck_ai_provider_api_key
+        CHECK ((encrypted_api_key IS NULL) = (encryption_key_version IS NULL)),
+    CONSTRAINT ck_ai_provider_consent
+        CHECK ((consented_at IS NULL) = (consented_by_user_id IS NULL)),
+    CONSTRAINT ck_ai_provider_deleted
+        CHECK (deleted_at IS NULL OR (encrypted_api_key IS NULL AND consented_at IS NULL))
+);
+
+CREATE UNIQUE INDEX ix_ai_providers_workspace_id_name
+    ON ai_providers (workspace_id, name)
+    WHERE deleted_at IS NULL;
+```
+
+`workspaces (id, default_ai_provider_id)` and `background_jobs (workspace_id, ai_provider_id)` reference `ai_providers (workspace_id, id)`, so neither can name a provider of another workspace.
+
+### 8.7.3 Analysis Runs
+
+```sql
+CREATE TABLE analysis_runs (
+    id UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL,
+    investigation_id UUID NOT NULL,
+    job_id UUID NOT NULL UNIQUE,
+    ai_provider_id UUID NOT NULL,
+    ai_provider_name VARCHAR(150) NOT NULL,
+    requested_by_user_id UUID NOT NULL REFERENCES users(id),
+    status VARCHAR(30) NOT NULL,
+    result_version INTEGER,
+    failure_code VARCHAR(100),
+    failure_message VARCHAR(500),
+    created_at TIMESTAMPTZ NOT NULL,
+    finished_at TIMESTAMPTZ,
+
+    FOREIGN KEY (workspace_id, investigation_id)
+        REFERENCES investigations(workspace_id, id),
+    FOREIGN KEY (workspace_id, ai_provider_id)
+        REFERENCES ai_providers(workspace_id, id),
+    CONSTRAINT ck_analysis_run_status
+        CHECK (status IN ('Pending', 'Completed', 'Failed')),
+    CONSTRAINT ck_analysis_run_result
+        CHECK ((status = 'Completed') = (result_version IS NOT NULL)),
+    CONSTRAINT ck_analysis_run_failure
+        CHECK ((status = 'Failed') = (failure_code IS NOT NULL))
 );
 ```
 
@@ -1322,6 +1449,7 @@ CREATE TABLE background_jobs (
     investigation_id UUID NOT NULL,
     initiated_by_user_id UUID NOT NULL REFERENCES users(id),
     job_type VARCHAR(50) NOT NULL,
+    ai_provider_id UUID,
     status VARCHAR(30) NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     max_attempts INTEGER NOT NULL DEFAULT 3,

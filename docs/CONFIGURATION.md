@@ -142,9 +142,8 @@ Example:
 
 ```text
 ConnectionStrings__DefaultConnection
-AiProvider__Provider
-AiProvider__Model
-AiProvider__ApiKey
+AiLimits__MaximumTimeoutSeconds
+Security__AiEndpoints__AllowedHosts__0
 DataProtection__KeysPath
 ```
 
@@ -167,7 +166,7 @@ Examples:
 | HTTP server | API |
 | Database | API and Worker |
 | Authentication | API; the Worker's operator commands read the password length |
-| AI provider | Worker |
+| AI limits and the AI endpoint allowlist | API (connection test) and Worker (analysis). Both need the same values |
 | Integration limits, endpoint allowlist, credential encryption | API (connection test) and Worker (evidence collection). `migrate` and the operator commands do not need the key |
 | Evidence limits and retention | Worker |
 | Background job processing | Worker |
@@ -187,7 +186,7 @@ The following sections define the proposed configuration structure.
 ConnectionStrings
 Authentication
 Application
-AiProvider
+AiLimits
 Investigations
 Evidence
 Integrations
@@ -379,80 +378,80 @@ Do not duplicate `ASPNETCORE_ENVIRONMENT` unless a specific application-level re
 
 ## 9. AI Provider Configuration
 
-### 9.1 Configuration Section
+### 9.1 Who configures what
+
+Each workspace adds its own AI providers with their keys in OpsPilot, like an integration (D-75, D-77; `API_SPECIFICATION.md` §15.6). The operator sets only what every workspace has to respect: the highest limits here, and the private addresses that may receive evidence (`Security:AiEndpoints`, §14.2).
 
 ```text
-AiProvider
+AiLimits
 ```
 
 ```json
 {
-  "AiProvider": {
-    "Provider": "OpenAICompatible",
-    "Model": "MODEL_NAME",
-    "BaseUrl": "https://api.openai.com/v1",
-    "TimeoutSeconds": 240,
-    "MaximumInputTokens": 32000,
-    "MaximumOutputTokens": 16000,
+  "AiLimits": {
+    "MaximumTimeoutSeconds": 300,
+    "MaximumInputTokens": 200000,
+    "MaximumOutputTokens": 32000,
     "MaximumConcurrentRequests": 3,
-    "MaximumResponseBytes": 2097152
+    "MaximumResponseBytes": 2097152,
+    "MaximumProvidersPerWorkspace": 10,
+    "MaximumAnalysesPerInvestigation": 10,
+    "ConnectionTestTimeoutSeconds": 30
   }
 }
 ```
 
-Only the Worker reads this section.
+The API and the Worker both read this section and need the same values.
 
-### 9.2 Settings
+### 9.2 Limits of the operator
 
 | Setting | Default | Allowed | Description |
 |---|---|---|---|
-| Provider | none | `OpenAICompatible`, `Anthropic` | Empty: OpsPilot collects evidence and does not analyze it |
-| Model | none | | Required with a provider. The name the provider uses |
-| BaseUrl | none | `http`, `https` | Required for `OpenAICompatible`, including a version path such as `/v1`. `http` only for an address that `Security:AiEndpoints` names |
-| ApiKey | none | | Secret. Required for `Anthropic`. In Docker the file `/run/secrets/AiProvider__ApiKey` |
-| TimeoutSeconds | 240 | 1 to 3600 | Longest time for one call. `BackgroundJobs:AnalysisTimeLimitSeconds` must be at least twice as long, because an answer can need one correction |
-| MaximumInputTokens | 32000 | 12000 to 1000000 | Budget for instructions, schema and evidence. OpsPilot counts two characters as one token, which is on the safe side. `Evidence:MaximumContextCharacters` also applies |
-| MaximumOutputTokens | 16000 | 1000 to 200000 | Includes the thinking of models that think first |
-| MaximumConcurrentRequests | 3 | 1 to 100 | Analyses that one Worker runs at the same time. Another one waits for as long as its time limit still leaves room for two calls, and then tries again later |
+| MaximumTimeoutSeconds | 300 | 1 to 3600 | Highest timeout of a provider for one call. `BackgroundJobs:AnalysisTimeLimitSeconds` must be at least twice as long, because an answer can need one correction |
+| MaximumInputTokens | 200000 | 12000 to 1000000 | Highest input limit of a provider |
+| MaximumOutputTokens | 32000 | 1000 to 200000 | Highest output limit of a provider |
+| MaximumConcurrentRequests | 3 | 1 to 100 | Analyses that one Worker runs at the same time. Another one waits for as long as its time limit still leaves room for two calls, and then tries again later. The API has the same number of slots of its own for connection tests, and one test per workspace at a time |
 | MaximumResponseBytes | 2097152 | 65536 to 104857600 | A larger answer is rejected |
+| MaximumProvidersPerWorkspace | 10 | 1 to 100 | A soft limit: requests at the same moment can exceed it slightly |
+| MaximumAnalysesPerInvestigation | 10 | 1 to 100 | The first analysis and every further run, also failed ones |
+| ConnectionTestTimeoutSeconds | 30 | 1 to 120 | Longest connection test |
 
-A local model server often has a small context by default and cuts the input without an error. Set its context to at least `MaximumInputTokens` plus `MaximumOutputTokens`; for Ollama this is `OLLAMA_CONTEXT_LENGTH`.
+If the operator lowers a limit later, providers with a higher value use the new limit.
 
-### 9.3 Provider Selection
+### 9.3 Settings of a provider
 
-The operator chooses one provider for the installation (D-45):
+An Owner or Admin sets these in the workspace:
 
-| `Provider` | Used for | `BaseUrl` | `ApiKey` |
-|---|---|---|---|
-| `OpenAICompatible` | OpenAI, Google Gemini, Ollama, vLLM and similar | Required | Required by hosted services; local servers may not need one |
-| `Anthropic` | Claude models | Optional | Required |
+| Setting | Default | Description |
+|---|---|---|
+| Provider | | `openai-compatible` (OpenAI, Google Gemini, Ollama, vLLM and similar) or `anthropic` (Claude) |
+| Model | | The name that the provider uses |
+| Base URL | Anthropic: its public address | For `openai-compatible` including a version path such as `/v1`. `http` only for an address that `Security:AiEndpoints` names |
+| API key | none | Required for `anthropic`; local servers may not need one |
+| Timeout | 240 s | Longest time for one call |
+| Input tokens | 32000 | Budget for instructions, schema and evidence, at least 12000. OpsPilot counts two characters as one token, which is on the safe side. `Evidence:MaximumContextCharacters` also applies |
+| Output tokens | Anthropic: 32000, others: 16000 | At least 1000. Includes the thinking of models that think first, such as Claude. `Analysis.Truncated` means that this limit was too low |
 
-The key is a secret (a Docker secret when self-hosted) and never reaches the database, the API or the browser.
+A local model server often has a small context by default and cuts the input without an error. Set its context to at least the input plus the output tokens; for Ollama this is `OLLAMA_CONTEXT_LENGTH`.
 
-OpsPilot never falls back to another provider: evidence goes only to the one that is configured. Models differ in how reliably they keep to the answer format, so `AI_EVALUATION.md` lists the ones that were tested.
-
-Unsupported provider identifiers must cause a clear configuration error.
+OpsPilot never falls back to another provider: evidence goes only to the one that was chosen, and only with the workspace's consent to it. Models differ in how reliably they keep to the answer format, so `AI_EVALUATION.md` lists the ones that were tested.
 
 ### 9.4 Security Requirements
 
-- API keys must be stored as secrets.
-- API keys must never be logged.
-- API keys must never be returned through the API.
-- Provider endpoints must be validated.
-- Custom endpoints must be protected against SSRF.
-- TLS certificate validation must remain enabled.
-- Provider requests must use bounded timeouts.
-- Provider retries must be bounded.
+- API keys are encrypted with `Security:CredentialEncryption` and never logged or returned. Without an encryption key OpsPilot refuses to save one.
+- Provider addresses pass the SSRF checks when they are saved and again on every connection (`SECURITY.md` §9.0).
+- TLS certificate validation stays enabled.
+- Requests have bounded timeouts, sizes and attempts.
 
 ### 9.5 AI Usage Limits
 
-`AiProvider` owns the token limits (D-53). An analysis makes at most two calls to the model per attempt: the analysis and one correction. `BackgroundJobs:AnalysisMaximumAttempts` limits the attempts.
+`AiLimits` and the provider own the token limits (D-53, D-77). An analysis makes at most two calls to the model per attempt: the analysis and one correction. `BackgroundJobs:AnalysisMaximumAttempts` limits the attempts.
 
 ### 9.6 Missing Provider Configuration
 
-Without a provider the Worker starts and collects evidence. The investigation then fails with `Analysis.NotConfigured`, and a retry after the setup analyzes the kept evidence. Settings that are wrong or incomplete stop the start.
+Without a default provider the evidence is collected and kept. The investigation then fails with `Analysis.NotConfigured`, and a retry after the setup analyzes the kept evidence.
 
-Do not silently substitute another provider.
+`AiProvider`, the section of earlier versions, is no longer used. The Worker does not start while it has a value, because ignoring it would silently stop the analysis. Remove it, then add the provider in the workspace.
 
 ---
 
@@ -699,7 +698,7 @@ Proposed structure:
     "MaximumRetryDelaySeconds": 300,
     "ExecutionTimeLimitSeconds": 600,
     "AnalysisMaximumAttempts": 3,
-    "AnalysisTimeLimitSeconds": 600
+    "AnalysisTimeLimitSeconds": 720
   }
 }
 ```
@@ -1006,7 +1005,7 @@ Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `
 
 `RateLimiting:IntegrationManagement` (default 30 requests per 60 seconds) limits integration changes per user, and `RateLimiting:IntegrationTest` (default 10 per 60 seconds) limits connection tests.
 
-`RateLimiting:AISettings` (default 10 requests per 60 seconds) limits changes of the workspace's AI setting per user.
+`RateLimiting:AISettings` (default 10 requests per 60 seconds) limits changes of the workspace's AI setting per user. `RateLimiting:AIProviderManagement` (30) limits changes of its AI providers, `RateLimiting:AIProviderTest` (10) their connection tests, and `RateLimiting:AnalysisRun` (10) new analyses of an investigation and the choice of its main result.
 
 ---
 
@@ -1078,7 +1077,7 @@ Example:
 ```yaml
 environment:
   ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING}
-  AiProvider__ApiKey: ${AI_PROVIDER_API_KEY}
+  AiLimits__MaximumTimeoutSeconds: ${AI_MAXIMUM_TIMEOUT_SECONDS}
 ```
 
 The credential encryption key is a file, not a variable: `secrets/credential_encryption_key`, mounted as a Docker secret (ADR 0030).
@@ -1106,8 +1105,7 @@ Examples:
 ```text
 ASPNETCORE_ENVIRONMENT
 Application__PublicBaseUrl
-AiProvider__Provider
-AiProvider__Model
+AiLimits__MaximumTimeoutSeconds
 BackgroundJobs__MaximumConcurrentJobs
 Evidence__MaximumEvidenceItems
 ```
@@ -1117,9 +1115,8 @@ Evidence__MaximumEvidenceItems
 Use AWS Secrets Manager for:
 
 - Database credentials.
-- AI provider API keys.
 - Authentication signing keys.
-- Credential encryption keys.
+- The key that encrypts integration credentials and AI provider keys.
 
 ### 21.3 IAM Permissions
 
@@ -1175,14 +1172,11 @@ Example:
 
 ```csharp
 services
-    .AddOptions<AiProviderOptions>()
-    .Bind(configuration.GetSection(AiProviderOptions.SectionName))
+    .AddOptions<AILimits>()
+    .Bind(configuration.GetSection(AILimits.SectionName))
     .Validate(
-        options => !string.IsNullOrWhiteSpace(options.Provider),
-        "AI provider must be configured.")
-    .Validate(
-        options => options.TimeoutSeconds > 0,
-        "AI provider timeout must be positive.")
+        options => options.IsValid,
+        "AiLimits has a value that is out of range.")
     .ValidateOnStart();
 ```
 
@@ -1298,11 +1292,11 @@ It is not intended to contain production secrets.
       "AbsoluteExpirationHours": 12
     }
   },
-  "AiProvider": {
-    "Provider": "OpenAICompatible",
-    "Model": "CONFIGURED_MODEL",
-    "BaseUrl": "https://api.openai.com/v1",
-    "TimeoutSeconds": 240
+  "AiLimits": {
+    "MaximumTimeoutSeconds": 300,
+    "MaximumInputTokens": 200000,
+    "MaximumOutputTokens": 32000,
+    "MaximumConcurrentRequests": 3
   },
   "Investigations": {
     "DefaultTimeRangeMinutes": 30,
@@ -1335,7 +1329,7 @@ It is not intended to contain production secrets.
     "MaximumRetryDelaySeconds": 300,
     "ExecutionTimeLimitSeconds": 600,
     "AnalysisMaximumAttempts": 3,
-    "AnalysisTimeLimitSeconds": 600
+    "AnalysisTimeLimitSeconds": 720
   },
   "Security": {
     "IntegrationEndpoints": {
