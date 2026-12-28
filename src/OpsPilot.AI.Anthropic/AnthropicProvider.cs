@@ -70,9 +70,6 @@ public sealed class AnthropicProvider : IAIProvider
             });
         }
 
-        JsonNode schema = JsonNode.Parse(request.ResponseSchema)!;
-        RemoveUnsupportedLimits(schema);
-
         return new JsonObject
         {
             ["model"] = this.Model,
@@ -81,35 +78,9 @@ public sealed class AnthropicProvider : IAIProvider
             ["messages"] = messages,
             ["output_config"] = new JsonObject
             {
-                ["format"] = new JsonObject { ["type"] = "json_schema", ["schema"] = schema },
+                ["format"] = new JsonObject { ["type"] = "json_schema", ["schema"] = AnthropicSchema.From(request.ResponseSchema) },
             },
         }.ToJsonString();
-    }
-
-    // The API answers with an error to maxItems and to a minItems above 1. The application checks the full schema itself.
-    private static void RemoveUnsupportedLimits(JsonNode? node)
-    {
-        if (node is JsonArray array)
-        {
-            foreach (JsonNode? item in array)
-            {
-                RemoveUnsupportedLimits(item);
-            }
-        }
-
-        if (node is JsonObject schema)
-        {
-            schema.Remove("maxItems");
-            if (schema["minItems"] is JsonValue minimum && minimum.GetValue<int>() > 1)
-            {
-                schema["minItems"] = 1;
-            }
-
-            foreach ((_, JsonNode? value) in schema)
-            {
-                RemoveUnsupportedLimits(value);
-            }
-        }
     }
 
     private static AICompletion? Read(JsonElement root)

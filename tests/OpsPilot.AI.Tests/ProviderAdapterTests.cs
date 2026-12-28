@@ -78,19 +78,32 @@ public sealed class ProviderAdapterTests
     }
 
     [Fact]
-    public async Task Anthropic_ShouldRemoveLimitsThatTheApiRejects()
+    public async Task Anthropic_ShouldSendSmallerSchema()
     {
         this._client.Answer = """{"content":[],"stop_reason":"end_turn"}""";
 
         await this.CompleteAsync(this.Anthropic());
 
         JsonElement format = this._client.Body.GetProperty("output_config").GetProperty("format");
-        string schema = format.GetProperty("schema").GetRawText();
         Assert.Equal("json_schema", format.GetProperty("type").GetString());
-        Assert.DoesNotContain("maxItems", schema, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"minItems\":2", schema, StringComparison.Ordinal);
-        Assert.Contains("\"minItems\":1", schema, StringComparison.Ordinal);
-        Assert.Contains("\"minItems\": 2", AnalysisPrompt.ResponseSchema, StringComparison.Ordinal);
+        JsonElement schema = format.GetProperty("schema");
+        Assert.True(JsonElement.DeepEquals(
+            JsonElement.Parse(AnalysisPrompt.ResponseSchema).GetProperty("required"),
+            schema.GetProperty("required")
+        ));
+        Assert.All(
+            ["minLength", "maxLength", "minItems", "maxItems", "pattern", "format"],
+            x => Assert.DoesNotContain($"\"{x}\":", schema.GetRawText(), StringComparison.Ordinal)
+        );
+
+        JsonElement finding = Items(schema, "findings");
+        Assert.False(finding.GetProperty("additionalProperties").GetBoolean());
+        Assert.Equal(
+            ["Low", "Medium", "High"],
+            Shared(schema, finding, "importance").GetProperty("enum").EnumerateArray().Select(x => x.GetString())
+        );
+        Assert.Equal("string", Shared(schema, finding, "evidenceIds").GetProperty("items").GetProperty("type").GetString());
+        Assert.Equal(4, Shared(schema, Items(schema, "recommendedActions"), "type").GetProperty("enum").GetArrayLength());
     }
 
     [Theory]
@@ -144,6 +157,16 @@ public sealed class ProviderAdapterTests
         Result<AICompletion> result = await provider.CompleteAsync(Request, TestContext.Current.CancellationToken);
 
         return Assert.IsType<AICompletion>(result.Value);
+    }
+
+    private static JsonElement Items(JsonElement schema, string property) =>
+        schema.GetProperty("properties").GetProperty(property).GetProperty("items");
+
+    private static JsonElement Shared(JsonElement schema, JsonElement owner, string property)
+    {
+        string reference = owner.GetProperty("properties").GetProperty(property).GetProperty("$ref").GetString()!;
+
+        return schema.GetProperty("$defs").GetProperty(reference["#/$defs/".Length..]);
     }
 
     private static string[] Messages(JsonElement body) =>
