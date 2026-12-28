@@ -11,6 +11,8 @@ namespace OpsPilot.Infrastructure.AI;
 
 internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
 {
+    private const int MaximumErrorBytes = 16_384;
+
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
 
     private readonly AIProviderOptions _options;
@@ -91,13 +93,47 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
         );
         if (response.StatusCode != HttpStatusCode.OK)
         {
-            // The body stays unread: providers can quote the request in their errors.
-            return this.Fail(this.FromResponse(response), $"HTTP status {(int)response.StatusCode}");
+            // The text of the provider goes nowhere: it can quote the request.
+            Error error = await HasNoCreditAsync(response, cancellationToken)
+                ? AIProviderErrors.NoCredit
+                : this.FromResponse(response);
+
+            return this.Fail(error, $"HTTP status {(int)response.StatusCode}");
         }
 
         return await GuardedHttp.ReadAsync(response, this._options.MaximumResponseBytes, cancellationToken) is { } content
             ? JsonDocument.Parse(content)
             : this.Fail(AIProviderErrors.InvalidResponse, "response too large");
+    }
+
+    // OpenAI answers with 429 to a missing credit too, and waiting does not help then.
+    private static async Task<bool> HasNoCreditAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode != HttpStatusCode.TooManyRequests)
+        {
+            return response.StatusCode == HttpStatusCode.PaymentRequired;
+        }
+
+        if (await GuardedHttp.ReadAsync(response, MaximumErrorBytes, cancellationToken) is not { } content)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+
+            return document.RootElement is { ValueKind: JsonValueKind.Object } root
+                && root.TryGetProperty("error", out JsonElement error)
+                && error.ValueKind == JsonValueKind.Object
+                && error.TryGetProperty("type", out JsonElement type)
+                && type.ValueKind == JsonValueKind.String
+                && type.ValueEquals("insufficient_quota");
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private Error FromResponse(HttpResponseMessage response)

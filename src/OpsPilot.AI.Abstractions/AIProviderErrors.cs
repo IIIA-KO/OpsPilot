@@ -20,6 +20,12 @@ public static class AIProviderErrors
     public static readonly Error RateLimited =
         Error.Problem("Analysis.ProviderRateLimited", "The AI provider is limiting requests.");
 
+    public static readonly Error NoCredit =
+        Error.Problem(
+            "Analysis.ProviderNoCredit",
+            "The account at the AI provider has no credit left or has reached its spend limit."
+        );
+
     public static readonly Error ModelNotFound =
         Error.Problem("Analysis.ModelNotFound", "The AI provider does not know the configured model or address.");
 
@@ -27,7 +33,10 @@ public static class AIProviderErrors
         Error.Problem("Analysis.RequestTooLarge", "The evidence is too large for the AI provider.");
 
     public static readonly Error RequestRejected =
-        Error.Problem("Analysis.RequestRejected", "The AI provider rejected the request. Check the configured model.");
+        Error.Problem(
+            "Analysis.RequestRejected",
+            "The AI provider rejected the request. Check the configured model and the limits of the provider account."
+        );
 
     public static readonly Error InvalidResponse =
         Error.Problem("Analysis.InvalidResponse", "The AI provider returned an unexpected response.");

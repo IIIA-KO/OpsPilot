@@ -21,6 +21,7 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
         {
             { 400, AIProviderErrors.RequestRejected.Code },
             { 401, AIProviderErrors.Unauthorized.Code },
+            { 402, AIProviderErrors.NoCredit.Code },
             { 403, AIProviderErrors.Unauthorized.Code },
             { 404, AIProviderErrors.ModelNotFound.Code },
             { 408, AIProviderErrors.Unavailable.Code },
@@ -72,6 +73,23 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
         ThrottledError error = Assert.IsType<ThrottledError>((await this.PostAsync(stub.Address)).Value);
 
         Assert.Equal(TimeSpan.FromSeconds(42), error.RetryAfter);
+    }
+
+    [Theory]
+    [InlineData("""{"error":{"message":"sentinel","type":"insufficient_quota"}}""", "Analysis.ProviderNoCredit")]
+    [InlineData("""{"error":{"message":"insufficient_quota","type":"requests"}}""", "Analysis.ProviderRateLimited")]
+    [InlineData("""{"error":"insufficient_quota"}""", "Analysis.ProviderRateLimited")]
+    [InlineData("""[{"error":{"type":"insufficient_quota"}}]""", "Analysis.ProviderRateLimited")]
+    [InlineData("<html>", "Analysis.ProviderRateLimited")]
+    public async Task Post_ShouldTellMissingCreditFromTooManyRequests(string answer, string code)
+    {
+        await using var stub = new ProviderStub(ProviderStub.Respond(429, answer, "Retry-After: 42\r\n"));
+
+        Error error = Assert.IsType<Error>((await this.PostAsync(stub.Address)).Value, exactMatch: false);
+
+        Assert.Equal(code, error.Code);
+        Assert.Equal(code != AIProviderErrors.NoCredit.Code, AIProviderErrors.IsTransient(error));
+        Assert.DoesNotContain(Secret, $"{error.Description} {Assert.Single(this._logs)}", StringComparison.Ordinal);
     }
 
     [Fact]

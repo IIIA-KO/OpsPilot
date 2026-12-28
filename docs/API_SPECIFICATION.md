@@ -1328,7 +1328,7 @@ All texts are AI output. Render them as text, never as HTML.
 
 Without a result the answer is `409 Conflict` with `Analysis.NotAvailable`. The frontend should check the investigation status first.
 
-When the analysis fails, the investigation fails and its `failure.code` names the reason: `Analysis.NotConfigured`, `Analysis.NotEnabled`, `Analysis.NoEvidence`, `Analysis.ContextTooSmall`, `Analysis.InvalidOutput`, `Analysis.Truncated`, `Analysis.Refused`, or a provider error such as `Analysis.ProviderRateLimited` or `Analysis.ProviderUnauthorized`. The evidence is kept, and a retry uses it again.
+When the analysis fails, the investigation fails and its `failure.code` names the reason: `Analysis.NotConfigured`, `Analysis.NotEnabled`, `Analysis.NoEvidence`, `Analysis.ContextTooSmall`, `Analysis.InvalidOutput`, `Analysis.Truncated`, `Analysis.Refused`, or a provider error such as `Analysis.ProviderRateLimited`, `Analysis.ProviderNoCredit` or `Analysis.ProviderUnauthorized`. The evidence is kept, and a retry uses it again.
 
 ### 15.3 Result integrity
 
