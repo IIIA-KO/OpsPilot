@@ -1196,7 +1196,7 @@ The following capabilities may be considered after the MVP.
 
 ### 16.1 Multi-Provider Analysis
 
-Allow a different AI provider per workspace, with encrypted keys and a settings page. Phase 5 supports one provider per installation (D-45).
+Allow a different AI provider per workspace, with encrypted keys and a settings page. Phase 5 supports one provider per installation (D-45); Phase 5.4 adds this (D-75).
 
 ### 16.2 Local Models
 

@@ -1,7 +1,7 @@
 # 0019. The customer chooses the AI provider and agrees to the disclosure
 
-- **Status:** Accepted, 2026-12-27. Implemented in Phase 5
-- **Related:** AI_DESIGN.md §4; CONFIGURATION.md §9; SECURITY.md §9.0, §11; D-19, D-45; ADR 0023, 0040
+- **Status:** Accepted, 2026-12-27. Implemented in Phase 5. Amended 2026-12-28 (D-75), planned for Phase 5.4
+- **Related:** AI_DESIGN.md §4; CONFIGURATION.md §9; SECURITY.md §9.0, §11; D-19, D-45, D-75; ADR 0023, 0040
 
 ## Context
 
@@ -16,10 +16,19 @@ The analysis sends evidence from the customer's systems to an AI model. Customer
 - **Mistakes stop the Worker.** An unknown provider, a missing key or model, or a wrong address ends the start. No AI settings at all is a valid state.
 - **A list of its own for private addresses.** `Security:AiEndpoints` works like `Security:IntegrationEndpoints` (ADR 0023), but neither applies to the other. Plain `http` is accepted only for an address on this list.
 
+## Amendment, 2026-12-28 (D-75)
+
+Phase 5.4 replaces "one for the installation", and until then the decision above describes the code.
+
+- **Several providers per workspace.** An Owner or Admin enters each one with its key, chooses the default and can change it without a restart. Every change is audited.
+- **Keys like integration credentials.** They are encrypted (ADR 0030) and never returned.
+- **Consent per provider.** Consent to one never covers another, and there is still no fallback.
+- **The operator keeps control of the network.** A private address needs an entry in `Security:AiEndpoints`.
+
 ## Alternatives considered
 
 - **One allowlist for integrations and AI.** Rejected: whoever allows a private Prometheus has not agreed that evidence may be sent into that network.
-- **Provider and key per workspace.** Rejected for now: it needs encrypted keys, a settings page and address checks for every workspace. One provider per installation covers self-hosting.
+- **Provider and key per workspace.** Rejected at first, because it needs encrypted keys, a settings page and address checks for every workspace. Accepted on 2026-12-28, see the amendment.
 - **The providers' SDKs.** Rejected: they bring their own HTTP handling, which would have to pass the same address, size and logging rules.
 
 ## Consequences
