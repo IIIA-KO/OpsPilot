@@ -126,6 +126,7 @@ public sealed class ProviderAdapterTests
     [InlineData("{}")]
     [InlineData("""{"choices":[],"content":"text"}""")]
     [InlineData("""{"choices":[{"message":null}],"content":null}""")]
+    [InlineData("""{"choices":[{"message":{"content":"\ud800"}}],"content":[{"type":"text","text":"\ud800"}]}""")]
     public async Task Providers_ShouldRejectUnexpectedResponse(string answer)
     {
         this._client.Answer = answer;

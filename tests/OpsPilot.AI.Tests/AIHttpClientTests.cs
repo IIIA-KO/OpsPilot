@@ -81,6 +81,8 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
     [InlineData("""{"error":"insufficient_quota"}""", "Analysis.ProviderRateLimited")]
     [InlineData("""[{"error":{"type":"insufficient_quota"}}]""", "Analysis.ProviderRateLimited")]
     [InlineData("<html>", "Analysis.ProviderRateLimited")]
+    [InlineData("""{"\ud800":1}""", "Analysis.ProviderRateLimited")]
+    [InlineData("""{"error":{"type":"insufficient_quo\ud800"}}""", "Analysis.ProviderRateLimited")]
     public async Task Post_ShouldTellMissingCreditFromTooManyRequests(string answer, string code)
     {
         await using var stub = new ProviderStub(ProviderStub.Respond(429, answer, "Retry-After: 42\r\n"));
@@ -90,6 +92,29 @@ public sealed class AIHttpClientTests : IAddressPolicy, IHostResolver, ILogger<A
         Assert.Equal(code, error.Code);
         Assert.Equal(code != AIProviderErrors.NoCredit.Code, AIProviderErrors.IsTransient(error));
         Assert.DoesNotContain(Secret, $"{error.Description} {Assert.Single(this._logs)}", StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Post_ShouldPassOnHowLongToWait_WhenTheBodyStallsOrBreaksOff(bool stalls)
+    {
+        await using var stub = new ProviderStub(async (_, connection, cancellationToken) =>
+        {
+            await ProviderStub.WriteAsync(
+                connection,
+                "HTTP/1.1 429 Stub\r\nContent-Length: 100\r\nConnection: close\r\nRetry-After: 42\r\n\r\n{",
+                cancellationToken
+            );
+            if (stalls)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+        });
+
+        ThrottledError error = Assert.IsType<ThrottledError>((await this.PostAsync(stub.Address)).Value);
+
+        Assert.Equal(TimeSpan.FromSeconds(42), error.RetryAfter);
     }
 
     [Fact]

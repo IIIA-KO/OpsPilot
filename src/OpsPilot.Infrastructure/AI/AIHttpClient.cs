@@ -13,6 +13,7 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
 {
     private const int MaximumErrorBytes = 16_384;
 
+    private static readonly TimeSpan ErrorBodyTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
 
     private readonly AIProviderOptions _options;
@@ -114,13 +115,17 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
             return response.StatusCode == HttpStatusCode.PaymentRequired;
         }
 
-        if (await GuardedHttp.ReadAsync(response, MaximumErrorBytes, cancellationToken) is not { } content)
-        {
-            return false;
-        }
+        // The status already says enough, so a body that stalls or breaks off must not hide it.
+        using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeLimit.CancelAfter(ErrorBodyTimeout);
 
         try
         {
+            if (await GuardedHttp.ReadAsync(response, MaximumErrorBytes, timeLimit.Token) is not { } content)
+            {
+                return false;
+            }
+
             using var document = JsonDocument.Parse(content);
 
             return document.RootElement is { ValueKind: JsonValueKind.Object } root
@@ -130,7 +135,12 @@ internal sealed partial class AIHttpClient : IAIHttpClient, IDisposable
                 && type.ValueKind == JsonValueKind.String
                 && type.ValueEquals("insufficient_quota");
         }
-        catch (JsonException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        // Half of a surrogate pair is an InvalidOperationException.
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or IOException or HttpRequestException)
         {
             return false;
         }

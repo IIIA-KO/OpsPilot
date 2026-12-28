@@ -54,7 +54,15 @@ public sealed class AnthropicProvider : IAIProvider
 
         using (document)
         {
-            return Read(document.RootElement) is { } completion ? completion : AIProviderErrors.InvalidResponse;
+            try
+            {
+                return Read(document.RootElement) is { } completion ? completion : AIProviderErrors.InvalidResponse;
+            }
+            // Half of a surrogate pair cannot be read as text.
+            catch (InvalidOperationException)
+            {
+                return AIProviderErrors.InvalidResponse;
+            }
         }
     }
 
