@@ -1,6 +1,6 @@
 using System.Net;
-using Microsoft.Extensions.Options;
 using OpsPilot.Domain.Integrations;
+using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
 
 namespace OpsPilot.Integrations.Tests;
@@ -106,5 +106,5 @@ public sealed class AddressPolicyTests
     }
 
     private static AddressPolicy Policy(string[]? networks = null, string[]? hosts = null) =>
-        new(Options.Create(new EndpointOptions { AllowedNetworks = networks ?? [], AllowedHosts = hosts ?? [] }));
+        new(new EndpointOptions { AllowedNetworks = networks ?? [], AllowedHosts = hosts ?? [] });
 }

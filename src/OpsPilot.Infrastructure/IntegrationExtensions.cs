@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Integrations;
+using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
 using OpsPilot.Integrations.Abstractions;
 
@@ -25,10 +26,10 @@ public static class IntegrationExtensions
                 .ValidateOnStart();
             services.AddOptions<EndpointOptions>()
                 .Configure<IServiceProvider>((options, provider) =>
-                    provider.GetService<IConfiguration>()?.GetSection(EndpointOptions.SectionName).Bind(options))
+                    provider.GetService<IConfiguration>()?.GetSection(EndpointOptions.IntegrationSection).Bind(options))
                 .Validate(
                     options => options.IsValid,
-                    $"{EndpointOptions.SectionName} needs CIDR ranges in AllowedNetworks and host names in AllowedHosts."
+                    $"{EndpointOptions.IntegrationSection} needs CIDR ranges in AllowedNetworks and host names in AllowedHosts."
                 )
                 .ValidateOnStart();
             services.AddOptions<CredentialEncryptionOptions>()
@@ -41,7 +42,8 @@ public static class IntegrationExtensions
                 .ValidateOnStart();
 
             services.TryAddSingleton(provider => provider.GetRequiredService<IOptions<IntegrationLimits>>().Value);
-            services.TryAddSingleton<AddressPolicy>();
+            services.TryAddSingleton(provider =>
+                new AddressPolicy(provider.GetRequiredService<IOptions<EndpointOptions>>().Value));
             services.TryAddSingleton<IAddressPolicy>(provider => provider.GetRequiredService<AddressPolicy>());
             services.TryAddSingleton<IEndpointPolicy>(provider => provider.GetRequiredService<AddressPolicy>());
             services.TryAddSingleton<IHostResolver, HostResolver>();

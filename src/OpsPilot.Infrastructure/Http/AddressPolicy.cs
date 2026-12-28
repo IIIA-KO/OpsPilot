@@ -1,10 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
-using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Domain.Integrations;
 
-namespace OpsPilot.Infrastructure.Integrations;
+namespace OpsPilot.Infrastructure.Http;
 
 internal sealed class AddressPolicy : IAddressPolicy, IEndpointPolicy
 {
@@ -48,11 +47,13 @@ internal sealed class AddressPolicy : IAddressPolicy, IEndpointPolicy
     private readonly IPNetwork[] _allowedNetworks;
     private readonly HashSet<string> _allowedHosts;
 
-    public AddressPolicy(IOptions<EndpointOptions> options)
+    public AddressPolicy(EndpointOptions options)
     {
-        this._allowedNetworks = [.. options.Value.AllowedNetworks.Select(x => IPNetwork.Parse(x))];
+        ArgumentNullException.ThrowIfNull(options);
+
+        this._allowedNetworks = [.. options.AllowedNetworks.Select(x => IPNetwork.Parse(x))];
         this._allowedHosts = new HashSet<string>(
-            options.Value.AllowedHosts.Select(NormalizeHost),
+            options.AllowedHosts.Select(NormalizeHost),
             StringComparer.OrdinalIgnoreCase
         );
     }

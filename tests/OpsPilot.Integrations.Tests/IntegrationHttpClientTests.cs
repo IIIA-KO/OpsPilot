@@ -7,8 +7,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Options;
 using OpsPilot.Domain;
+using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
 using OpsPilot.Integrations.Abstractions;
 using OpsPilot.Testing;
@@ -147,7 +147,7 @@ public sealed class IntegrationHttpClientTests
     public async Task Get_ShouldNotConnect_WhenAnyResolvedAddressIsBlocked()
     {
         await using var stub = new ProviderStub(ProviderStub.Json("{}"));
-        using var transport = new TestTransport(policy: new AddressPolicy(Options.Create(new EndpointOptions())))
+        using var transport = new TestTransport(policy: new AddressPolicy(new EndpointOptions()))
         {
             Resolve = _ => [IPAddress.Parse("8.8.8.8"), IPAddress.Loopback],
         };
@@ -182,7 +182,7 @@ public sealed class IntegrationHttpClientTests
         {
             Resolve = _ => throw new SocketException((int)SocketError.HostNotFound),
         };
-        using var blocked = new TestTransport(policy: new AddressPolicy(Options.Create(new EndpointOptions())));
+        using var blocked = new TestTransport(policy: new AddressPolicy(new EndpointOptions()));
 
         Assert.Equal(ProviderErrors.Unavailable, await FailAsync(transport, refused));
         Assert.Equal(ProviderErrors.Unavailable, await FailAsync(unknown, new Uri("http://internal-name.test")));

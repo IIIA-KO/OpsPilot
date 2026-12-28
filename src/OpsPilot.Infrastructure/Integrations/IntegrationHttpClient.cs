@@ -1,23 +1,18 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using OpsPilot.Domain;
+using OpsPilot.Infrastructure.Http;
 using OpsPilot.Integrations.Abstractions;
 
 namespace OpsPilot.Infrastructure.Integrations;
 
 internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, IDisposable
 {
-    private const int BufferSize = 16 * 1024;
-
     private static readonly TimeSpan MaximumWaitForSlot = TimeSpan.FromSeconds(5);
 
-    private readonly IAddressPolicy _policy;
-    private readonly IHostResolver _resolver;
     private readonly IntegrationLimits _limits;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IntegrationHttpClient> _logger;
@@ -32,28 +27,11 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
         ILogger<IntegrationHttpClient> logger
     )
     {
-        this._policy = policy;
-        this._resolver = resolver;
         this._limits = limits;
         this._timeProvider = timeProvider;
         this._logger = logger;
         this._slots = new SemaphoreSlim(limits.MaximumConcurrentRequests);
-        this._client = new HttpClient(new SocketsHttpHandler
-        {
-            // A proxy would connect for us, and the address check would see only the proxy.
-            UseProxy = false,
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            // Trace headers would tell the customer's system about our requests.
-            ActivityHeadersPropagator = DistributedContextPropagator.CreateNoOutputPropagator(),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            // A connection attempt can go on after its request was cancelled.
-            ConnectTimeout = TimeSpan.FromSeconds(limits.MaximumTimeoutSeconds),
-            ConnectCallback = this.ConnectAsync,
-        })
-        {
-            Timeout = Timeout.InfiniteTimeSpan,
-        };
+        this._client = GuardedHttp.CreateClient(policy, resolver, TimeSpan.FromSeconds(limits.MaximumTimeoutSeconds));
     }
 
     public async Task<Result<JsonDocument>> GetJsonAsync(
@@ -86,7 +64,7 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
         catch (Exception exception) when (exception is HttpRequestException or IOException or BlockedAddressException)
         {
             // Only the kind of failure: exception messages can name internal hosts and addresses.
-            return this.Fail(connection, ProviderErrors.Unavailable, Reason(exception));
+            return this.Fail(connection, ProviderErrors.Unavailable, GuardedHttp.Reason(exception));
         }
         catch (JsonException)
         {
@@ -126,48 +104,9 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
             return this.Fail(connection, this.FromResponse(response), $"HTTP status {(int)response.StatusCode}");
         }
 
-        await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var buffer = new MemoryStream();
-        byte[] chunk = new byte[BufferSize];
-        int read;
-        while ((read = await body.ReadAsync(chunk, cancellationToken)) > 0)
-        {
-            if (buffer.Length + read > this._limits.MaximumResponseBytes)
-            {
-                return this.Fail(connection, ProviderErrors.QueryLimitExceeded, "response too large");
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        return JsonDocument.Parse(buffer.ToArray());
-    }
-
-    private async ValueTask<Stream> ConnectAsync(
-        SocketsHttpConnectionContext context,
-        CancellationToken cancellationToken
-    )
-    {
-        string host = context.DnsEndPoint.Host;
-        IPAddress[] addresses = await this._resolver.ResolveAsync(host, cancellationToken);
-        if (addresses.Length == 0 || !addresses.All(x => this._policy.Allows(host, x)))
-        {
-            throw new BlockedAddressException();
-        }
-
-        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-        try
-        {
-            // The checked addresses, never the name: a second lookup could answer with another address.
-            await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
-
-            return new NetworkStream(socket, ownsSocket: true);
-        }
-        catch
-        {
-            socket.Dispose();
-            throw;
-        }
+        return await GuardedHttp.ReadAsync(response, this._limits.MaximumResponseBytes, cancellationToken) is { } body
+            ? JsonDocument.Parse(body)
+            : this.Fail(connection, ProviderErrors.QueryLimitExceeded, "response too large");
     }
 
     private Error Fail(IntegrationConnection connection, Error error, string reason)
@@ -183,24 +122,6 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
     )]
     private partial void LogFailure(Guid integrationId, string provider, string errorCode, string reason);
 
-    private static string Reason(Exception exception)
-    {
-        for (Exception? current = exception; current is not null; current = current.InnerException)
-        {
-            switch (current)
-            {
-                case BlockedAddressException:
-                    return "blocked address";
-                case SocketException socket:
-                    return $"socket error {socket.SocketErrorCode}";
-                default:
-                    break;
-            }
-        }
-
-        return exception is HttpRequestException request ? $"HTTP error {request.HttpRequestError}" : exception.GetType().Name;
-    }
-
     private Error FromResponse(HttpResponseMessage response)
     {
         Error error = FromStatus(response.StatusCode);
@@ -209,10 +130,9 @@ internal sealed partial class IntegrationHttpClient : IIntegrationHttpClient, ID
             return error;
         }
 
-        RetryConditionHeaderValue? header = response.Headers.RetryAfter;
-        TimeSpan? delay = header?.Delta ?? header?.Date - this._timeProvider.GetUtcNow();
-
-        return delay > TimeSpan.Zero ? new ThrottledError(error, delay.Value) : error;
+        return GuardedHttp.RetryAfter(response, this._timeProvider.GetUtcNow()) is { } delay
+            ? new ThrottledError(error, delay)
+            : error;
     }
 
     private static Error FromStatus(HttpStatusCode status) =>

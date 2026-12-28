@@ -1,10 +1,11 @@
 using System.Net;
 
-namespace OpsPilot.Infrastructure.Integrations;
+namespace OpsPilot.Infrastructure.Http;
 
 internal sealed class EndpointOptions
 {
-    public const string SectionName = "Security:IntegrationEndpoints";
+    public const string IntegrationSection = "Security:IntegrationEndpoints";
+    public const string AISection = "Security:AiEndpoints";
 
     public IList<string> AllowedNetworks { get; init; } = [];
 

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using OpsPilot.Domain.Integrations;
+using OpsPilot.Infrastructure.Http;
 using OpsPilot.Infrastructure.Integrations;
 using OpsPilot.Integrations.Abstractions;
 

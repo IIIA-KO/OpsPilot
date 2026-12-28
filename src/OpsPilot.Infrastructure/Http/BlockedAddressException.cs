@@ -1,4 +1,4 @@
-namespace OpsPilot.Infrastructure.Integrations;
+namespace OpsPilot.Infrastructure.Http;
 
 internal sealed class BlockedAddressException : Exception
 {

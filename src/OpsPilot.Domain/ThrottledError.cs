@@ -1,6 +1,4 @@
-using OpsPilot.Domain;
-
-namespace OpsPilot.Integrations.Abstractions;
+namespace OpsPilot.Domain;
 
 public sealed record ThrottledError : Error
 {

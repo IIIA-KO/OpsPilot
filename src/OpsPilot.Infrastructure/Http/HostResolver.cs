@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace OpsPilot.Infrastructure.Integrations;
+namespace OpsPilot.Infrastructure.Http;
 
 internal interface IHostResolver
 {
