@@ -11,12 +11,14 @@ internal sealed class AnalysisRequestConfiguration : IEntityTypeConfiguration<An
 {
     public void Configure(EntityTypeBuilder<AnalysisRequest> builder)
     {
-        builder.ToTable("analysis_requests");
+        builder.ToTable("analysis_requests", table =>
+            table.HasCheckConstraint("ck_analysis_request_purpose", CheckConstraints.OneOf<AnalysisRequestPurpose>("purpose")));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.WorkspaceId);
         builder.Property(x => x.InvestigationId);
         builder.Property(x => x.JobId);
+        builder.Property(x => x.Purpose).HasConversion<string>().HasMaxLength(30).HasDefaultValue(AnalysisRequestPurpose.Analysis);
         builder.ComplexProperty(x => x.Origin, AnalysisOriginColumns.Configure);
         // Text and not jsonb, which would change the spaces and the order of what was sent.
         builder.Property(x => x.Context).HasColumnType("text").IsRequired();

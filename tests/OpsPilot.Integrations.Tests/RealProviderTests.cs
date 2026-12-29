@@ -213,10 +213,10 @@ public sealed class RealProviderTests : IClassFixture<RealProviders>, IDisposabl
         );
         Assert.Equal(HttpStatusCode.NoContent, pushed.StatusCode);
 
-        async Task<LogSignalResult> CollectAsync(string? service) =>
+        async Task<LogSignalResult> CollectAsync(string? service, EvidenceSignal signal = EvidenceSignal.ErrorLogs) =>
             Assert.IsType<LogSignalResult>((await provider.CollectAsync(
                 TestTransport.Connection(address, provider: IntegrationProviderType.Loki),
-                new SignalQuery(EvidenceSignal.ErrorLogs, "app", service, new QueryTimeRange(now.AddMinutes(-5), DateTimeOffset.UtcNow)),
+                new SignalQuery(signal, "app", service, new QueryTimeRange(now.AddMinutes(-5), DateTimeOffset.UtcNow)),
                 10,
                 cancellationToken
             )).Value);
@@ -234,6 +234,22 @@ public sealed class RealProviderTests : IClassFixture<RealProviders>, IDisposabl
             every.Entries.Select(x => x.Message).Order(StringComparer.Ordinal)
         );
         Assert.Empty((await CollectAsync("quiet")).Entries);
+
+        LogSignalResult all = await PollAsync(() => CollectAsync("labelled", EvidenceSignal.Logs), result => result.Entries.Count > 1);
+        Assert.Equal(["it broke", "no error here"], all.Entries.Select(x => x.Message).Order(StringComparer.Ordinal));
+        Assert.Equal("all fine", Assert.Single((await CollectAsync("quiet", EvidenceSignal.Logs)).Entries).Message);
+        // Both queries must describe the same line in the same way, or it would be stored twice.
+        Assert.Equal(
+            labelled.Entries[0].Labels.OrderBy(x => x.Key, StringComparer.Ordinal),
+            all.Entries.Single(x => x.Message == "it broke").Labels.OrderBy(x => x.Key, StringComparer.Ordinal)
+        );
+        LogEntry sameUnlabelled = Assert.Single(
+            (await CollectAsync("plain", EvidenceSignal.Logs)).Entries, x => x.Message == unlabelled.Message);
+        Assert.Equal(
+            unlabelled.Labels.OrderBy(x => x.Key, StringComparer.Ordinal),
+            sameUnlabelled.Labels.OrderBy(x => x.Key, StringComparer.Ordinal)
+        );
+        Assert.Empty((await CollectAsync("quote\" and \\ slash", EvidenceSignal.Logs)).Entries);
         Assert.Empty((await CollectAsync("quote\" and \\ slash")).Entries);
     }
 

@@ -63,9 +63,42 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
         using HttpResponseMessage single = await GetAsync(viewer, WorkspaceOne, $"investigations/{id}/ai-requests/{requestId}");
 
         JsonElement item = Assert.Single((await ApiJson.ReadAsync(list)).GetProperty("items").EnumerateArray());
-        Assert.Equal(["id", "model", "evidenceCount", "createdAt"], item.EnumerateObject().Select(x => x.Name));
+        Assert.Equal(["id", "purpose", "model", "evidenceCount", "createdAt"], item.EnumerateObject().Select(x => x.Name));
         Assert.Equal(1, item.GetProperty("evidenceCount").GetInt32());
+        Assert.Equal("analysis", item.GetProperty("purpose").GetString());
         Assert.Equal(Context, (await ApiJson.ReadAsync(single)).GetProperty("context").GetString());
+    }
+
+    [Fact]
+    public async Task ListEvidenceRequests_ShouldReturnWhatTheAIAskedForWithTheOutcome()
+    {
+        (Guid id, Guid requestId) = await this.AnalyzedAsync();
+        await this._factory.ExecuteAsync("UPDATE analysis_requests SET purpose = 'EvidenceRequests' WHERE id = $1", requestId);
+        await this._factory.ExecuteAsync(
+            """
+            INSERT INTO evidence_requests (id, workspace_id, investigation_id, job_id, round, position, signal, service_name, reason,
+                outcome, error_code, error_message, item_count, withheld_count, is_truncated, created_at)
+            VALUES
+                (gen_random_uuid(), $1, $2, $2, 1, 2, 'Secrets', 'vault', 'Told to.', 'Rejected', 'EvidenceRequests.UnknownSignal', 'No.', 0, 0, false, now()),
+                (gen_random_uuid(), $1, $2, $2, 1, 1, 'Logs', 'db', 'A release?', 'NoData', NULL, NULL, 0, 0, false, now())
+            """,
+            WorkspaceOne,
+            id
+        );
+        using HttpClient viewer = this._factory.ClientFor(InvestigationApiFactory.Vic);
+
+        using HttpResponseMessage response = await GetAsync(viewer, WorkspaceOne, $"investigations/{id}/evidence-requests");
+        using HttpResponseMessage calls = await GetAsync(viewer, WorkspaceOne, $"investigations/{id}/ai-requests");
+
+        JsonElement[] items = [.. (await ApiJson.ReadAsync(response)).GetProperty("items").EnumerateArray()];
+        Assert.Equal(["no-data", "rejected"], items.Select(x => x.GetProperty("outcome").GetString()));
+        Assert.Equal("db", items[0].GetProperty("serviceName").GetString());
+        Assert.Equal(JsonValueKind.Null, items[0].GetProperty("error").ValueKind);
+        Assert.Equal("EvidenceRequests.UnknownSignal", items[1].GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(
+            "evidence-requests",
+            Assert.Single((await ApiJson.ReadAsync(calls)).GetProperty("items").EnumerateArray()).GetProperty("purpose").GetString()
+        );
     }
 
     [Theory]
@@ -74,6 +107,7 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
     [InlineData("results/1")]
     [InlineData("analysis-runs")]
     [InlineData("ai-requests")]
+    [InlineData("evidence-requests")]
     [InlineData("ai-requests/{requestId}")]
     public async Task Analysis_ShouldReturnNotFound_WhenItBelongsToAnotherWorkspace(string path)
     {
@@ -106,6 +140,28 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
             "SELECT count(*) FROM audit_events WHERE action = 'Workspace.AIAnalysisEnabled' AND workspace_id = $1 AND actor_user_id = $2",
             workspaceId,
             adminId
+        ));
+    }
+
+    [Fact]
+    public async Task Settings_ShouldSwitchEvidenceRequestsApartFromTheAnalysis()
+    {
+        var workspaceId = Guid.CreateVersion7();
+        using HttpClient admin = this._factory.ClientFor(await this._factory.AddUserAsync(workspaceId, WorkspaceRole.Admin));
+        using HttpClient member = this._factory.ClientFor(await this._factory.AddUserAsync(workspaceId, WorkspaceRole.Member));
+
+        using HttpResponseMessage denied = await PutAsync(member, workspaceId, new { evidenceRequestsEnabled = true });
+        using HttpResponseMessage before = await GetAsync(admin, workspaceId, "ai-settings");
+        using HttpResponseMessage changed = await PutAsync(admin, workspaceId, new { evidenceRequestsEnabled = true });
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.False((await ApiJson.ReadAsync(before)).GetProperty("evidenceRequestsEnabled").GetBoolean());
+        JsonElement settings = await ApiJson.ReadAsync(changed);
+        Assert.True(settings.GetProperty("evidenceRequestsEnabled").GetBoolean());
+        Assert.False(settings.GetProperty("analysisEnabled").GetBoolean());
+        Assert.Equal(1L, await this._factory.ScalarAsync<long>(
+            "SELECT count(*) FROM audit_events WHERE action = 'Workspace.AIEvidenceRequestsEnabled' AND workspace_id = $1",
+            workspaceId
         ));
     }
 

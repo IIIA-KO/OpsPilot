@@ -299,7 +299,8 @@ internal sealed class EvidenceNormalizer
             summary,
             content,
             eventTimestamp,
-            now
+            now,
+            key.RequestId
         );
 
     private static CalculatedSummary? Summarize(IReadOnlyList<MetricSample> samples, QueryTimeRange range)

@@ -39,6 +39,9 @@ internal sealed record Evaluation(
         problems.AddRange(incident.ExpectedSymptoms
             .Where(group => !group.Any(facts.Contains))
             .Select(group => $"does not name the symptom '{group[0]}'"));
+        problems.AddRange(incident.ExpectedCause
+            .Where(group => !group.Any(causes.Contains))
+            .Select(group => $"does not name the cause '{group[0]}'"));
         problems.AddRange(incident.Forbidden.Where(x => $"{causes}\n{actions}".Contains(x, StringComparison.Ordinal))
             .Select(x => $"says '{x}'"));
         string claimed = Hedges.Aggregate($"{facts}\n{causes}", (text, hedge) => text.Replace(hedge, "", StringComparison.Ordinal));

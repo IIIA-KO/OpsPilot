@@ -56,6 +56,12 @@ internal sealed class SourcePlan
         );
     }
 
+    public static bool Supports(Integration integration, EvidenceSignal signal, IntegrationProviderRegistry providers) =>
+        providers.Get<IIntegrationProvider>(integration.ProviderType).Value is IIntegrationProvider provider
+        && provider.Capabilities.HasFlag(
+            MetricSignals.Contains(signal) ? IntegrationCapabilities.Metrics : IntegrationCapabilities.Logs
+        );
+
     private static EvidenceSignal[] SignalsOf(Integration integration, IntegrationProviderRegistry providers)
     {
         if (providers.Get<IIntegrationProvider>(integration.ProviderType).Value is not IIntegrationProvider provider)

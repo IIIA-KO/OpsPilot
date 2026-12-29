@@ -40,6 +40,26 @@ internal sealed class EvidenceRepository : IEvidenceRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<EvidenceRequest>> ListRequestsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await this._context.EvidenceRequests
+            .AsNoTracking()
+            .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId)
+            .OrderBy(x => x.Round)
+            .ThenBy(x => x.Position)
+            .ToListAsync(cancellationToken);
+    }
+
+    public void Add(EvidenceRequest request, IEnumerable<EvidenceItem> items)
+    {
+        this._context.EvidenceRequests.Add(request);
+        this._context.Evidence.AddRange(items);
+    }
+
     public Task<bool> HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken)
     {
         return this._context.Evidence.AnyAsync(
@@ -82,6 +102,9 @@ internal sealed class EvidenceRepository : IEvidenceRepository
                         SELECT 1 FROM evidence AS e
                         WHERE e.workspace_id = i.workspace_id AND e.investigation_id = i.id)
                     OR EXISTS (
+                        SELECT 1 FROM evidence_requests AS q
+                        WHERE q.workspace_id = i.workspace_id AND q.investigation_id = i.id)
+                    OR EXISTS (
                         SELECT 1 FROM analysis_requests AS r
                         WHERE r.workspace_id = i.workspace_id AND r.investigation_id = i.id))
             ORDER BY i.updated_at
@@ -109,6 +132,9 @@ internal sealed class EvidenceRepository : IEvidenceRepository
         Guid[] workspaceIds = [.. finished.Select(x => x.WorkspaceId).Distinct()];
         Guid[] investigationIds = [.. finished.Select(x => x.Id)];
         int removed = await this._context.Evidence
+            .Where(x => workspaceIds.Contains(x.WorkspaceId) && investigationIds.Contains(x.InvestigationId))
+            .ExecuteDeleteAsync(cancellationToken);
+        removed += await this._context.EvidenceRequests
             .Where(x => workspaceIds.Contains(x.WorkspaceId) && investigationIds.Contains(x.InvestigationId))
             .ExecuteDeleteAsync(cancellationToken);
         removed += await this._context.EvidenceCollections

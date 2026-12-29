@@ -24,6 +24,8 @@ internal sealed class OpsPilotDbContext : DbContext
 
     public DbSet<EvidenceCollection> EvidenceCollections => this.Set<EvidenceCollection>();
 
+    public DbSet<EvidenceRequest> EvidenceRequests => this.Set<EvidenceRequest>();
+
     public DbSet<AnalysisRequest> AnalysisRequests => this.Set<AnalysisRequest>();
 
     public DbSet<AnalysisRun> AnalysisRuns => this.Set<AnalysisRun>();

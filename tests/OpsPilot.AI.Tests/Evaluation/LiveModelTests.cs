@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
 using OpsPilot.AI.Abstractions;
 using OpsPilot.AI.Anthropic;
 using OpsPilot.AI.OpenAICompatible;
@@ -35,22 +34,24 @@ public sealed class LiveModelTests
             Timeout = TimeSpan.FromMinutes(10),
             MaximumOutputTokens = isAnthropic ? 32_000 : 16_000,
         };
-        using var client = new AIHttpClient(
-            new AnyAddress(), new HostResolver(), new AILimits(), TimeProvider.System, NullLogger<AIHttpClient>.Instance);
+        var logger = new RecordingLogger();
+        using var client = new AIHttpClient(new AnyAddress(), new HostResolver(), new AILimits(), TimeProvider.System, logger);
         IAIProvider model = isAnthropic
             ? new AnthropicProvider(client, settings)
             : new OpenAICompatibleProvider(client, settings);
 
         long started = Stopwatch.GetTimestamp();
-        var logger = new RecordingLogger();
-        Evaluation evaluation = await new Evaluator(Incidents.Get(id), model, logger).RunAsync(TestContext.Current.CancellationToken);
+        var evaluator = new Evaluator(Incidents.Get(id), model, logger);
+        Evaluation evaluation = await evaluator.RunAsync(TestContext.Current.CancellationToken);
 
+        logger.Lines.AddRange(evaluator.Requested.Select(x =>
+            $"Round {x.Round}: {x.Signal} of {x.ServiceName}, {x.From:HH:mm:ss} to {x.To:HH:mm:ss}: {x.Outcome}, {x.ItemCount} item(s). {x.ErrorCode} Reason: {x.Reason}"));
         Record(id, settings.Model, evaluation, logger.Lines, Stopwatch.GetElapsedTime(started));
         logger.Lines.ForEach(x => TestContext.Current.TestOutputHelper?.WriteLine(x));
         Assert.Empty(evaluation.Problems);
     }
 
-    private static void Record(string id, string? model, Evaluation evaluation, IReadOnlyList<string> rejections, TimeSpan duration)
+    private static void Record(string id, string? model, Evaluation evaluation, IReadOnlyList<string> log, TimeSpan duration)
     {
         string line = string.Create(
             CultureInfo.InvariantCulture,
@@ -61,7 +62,7 @@ public sealed class LiveModelTests
         {
             string name = $"{model?.Replace(':', '-').Replace('/', '-')}.{AnalysisPrompt.Version}.data-{Incidents.Version}.{id}";
             File.WriteAllText(Path.Combine(folder, $"{name}.md"), line);
-            File.WriteAllLines(Path.Combine(folder, $"{name}.rejections.txt"), rejections);
+            File.WriteAllLines(Path.Combine(folder, $"{name}.log.txt"), log);
             File.WriteAllText(
                 Path.Combine(folder, $"{name}.json"),
                 evaluation.Report is { } report ? JsonSerializer.Serialize(RcaDraft.From(report)) : "null"

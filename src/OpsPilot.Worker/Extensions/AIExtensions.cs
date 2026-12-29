@@ -26,6 +26,8 @@ internal static class AIExtensions
                         .All(x => string.IsNullOrWhiteSpace(x.Value)),
                     $"The {RemovedSection} settings are no longer used: each workspace has its own AI providers and keys. Remove every {RemovedSection} setting, then add the provider in the workspace. See CONFIGURATION.md section 9."
                 );
+            builder.Services.AddScoped<AnalysisCalls>();
+            builder.Services.AddScoped<EvidenceRequester>();
             builder.Services.AddScoped<InvestigationAnalyzer>();
         }
     }

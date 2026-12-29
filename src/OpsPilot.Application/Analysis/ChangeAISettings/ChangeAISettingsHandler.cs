@@ -46,7 +46,7 @@ public sealed class ChangeAISettingsHandler
             return accessError;
         }
 
-        if (command is { AnalysisEnabled: null, DefaultProviderId: null })
+        if (command is { AnalysisEnabled: null, DefaultProviderId: null, EvidenceRequestsEnabled: null })
         {
             return AnalysisErrors.SettingsRequired;
         }
@@ -87,6 +87,13 @@ public sealed class ChangeAISettingsHandler
                 "Workspace.DefaultAIProviderChanged",
                 new Dictionary<string, string> { ["providerId"] = providerId.ToString() }
             );
+            changed = true;
+        }
+
+        if (command.EvidenceRequestsEnabled is { } allowed
+            && await this._settings.SetEvidenceRequestsEnabledAsync(command.WorkspaceId, allowed, cancellationToken))
+        {
+            this.Audit(command.WorkspaceId, allowed ? "Workspace.AIEvidenceRequestsEnabled" : "Workspace.AIEvidenceRequestsDisabled");
             changed = true;
         }
 

@@ -9,6 +9,8 @@ public interface IWorkspaceAISettings
     // Changes are saved with the unit of work. True when the value is different from before.
     Task<bool> SetAnalysisEnabledAsync(Guid workspaceId, bool enabled, CancellationToken cancellationToken);
 
+    Task<bool> SetEvidenceRequestsEnabledAsync(Guid workspaceId, bool enabled, CancellationToken cancellationToken);
+
     Task<bool> SetDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken);
 
     Task ClearDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken);

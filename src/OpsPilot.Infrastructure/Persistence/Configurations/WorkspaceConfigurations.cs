@@ -17,6 +17,7 @@ internal sealed class WorkspaceConfiguration : IEntityTypeConfiguration<Workspac
         builder.Property(x => x.Slug).HasMaxLength(100);
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.AIAnalysisEnabled).HasColumnName("ai_analysis_enabled").HasDefaultValue(false).IsConcurrencyToken();
+        builder.Property(x => x.AIEvidenceRequestsEnabled).HasColumnName("ai_evidence_requests_enabled").HasDefaultValue(false).IsConcurrencyToken();
         builder.Property(x => x.DefaultAIProviderId).HasColumnName("default_ai_provider_id").IsConcurrencyToken();
         builder.HasOne<AIProviderConnection>()
             .WithMany()

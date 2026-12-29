@@ -1,5 +1,11 @@
 namespace OpsPilot.Domain.Analysis;
 
+public enum AnalysisRequestPurpose
+{
+    Analysis = 0,
+    EvidenceRequests = 1,
+}
+
 public sealed class AnalysisRequest
 {
     private AnalysisRequest()
@@ -13,6 +19,7 @@ public sealed class AnalysisRequest
         Guid workspaceId,
         Guid investigationId,
         Guid jobId,
+        AnalysisRequestPurpose purpose,
         AnalysisOrigin origin,
         string context,
         IReadOnlyCollection<Guid> evidenceIds,
@@ -27,6 +34,7 @@ public sealed class AnalysisRequest
         this.WorkspaceId = workspaceId;
         this.InvestigationId = investigationId;
         this.JobId = jobId;
+        this.Purpose = purpose;
         this.Origin = origin;
         this.Context = context;
         this.EvidenceIds = [.. evidenceIds];
@@ -40,6 +48,8 @@ public sealed class AnalysisRequest
     public Guid InvestigationId { get; }
 
     public Guid JobId { get; }
+
+    public AnalysisRequestPurpose Purpose { get; }
 
     public AnalysisOrigin Origin { get; private init; }
 

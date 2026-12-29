@@ -140,6 +140,33 @@ public sealed class EvaluationTests
         Assert.All(logger.Lines, x => Assert.DoesNotContain("secret-text", x, StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("pool-lowered-by-release", "inventory-api", "database pool size 5 (was 100)")]
+    [InlineData("cause-in-another-service", "session-cache", "evicting keys")]
+    public async Task HiddenCause_ShouldReachTheReportOnlyThroughARequest(string id, string service, string cause)
+    {
+        var provider = new StubAIProvider
+        {
+            Answer = (request, _) => Task.FromResult<Result<AICompletion>>(StubAIProvider.Completion(
+                request.Instructions == EvidenceRequestPrompt.Instructions
+                    ? $$"""{"requests":[{"signal":"Logs","service":"{{service}}","from":"2026-12-20T13:50:00Z","to":"2026-12-20T14:10:00Z","reason":"What changed?"}]}"""
+                    : StubAIProvider.Report(StubAIProvider.EvidenceNames(request))
+            )),
+        };
+        var evaluator = new Evaluator(Incidents.Get(id), provider, new RecordingLogger());
+
+        Evaluation evaluation = await evaluator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(evaluation.Report);
+        Assert.DoesNotContain(cause, provider.Requests.First().Messages[0].Text, StringComparison.Ordinal);
+        string sent = provider.Requests.Last().Messages[0].Text;
+        Assert.Contains(cause, sent, StringComparison.Ordinal);
+        string[] lines = [.. JsonNode.Parse(sent)!["evidence"]!.AsArray().Select(x => x!["content"]!.ToJsonString())];
+        Assert.Equal(lines.Distinct(), lines);
+        Assert.Contains(evaluator.Requested, x => x.Outcome == Domain.Evidence.EvidenceRequestOutcome.Collected);
+        Assert.Contains(evaluation.Problems, x => x.StartsWith("does not name the cause", StringComparison.Ordinal));
+    }
+
     private static void VeryConfident(JsonNode report)
     {
         report["hypotheses"]![0]!["confidence"] = "High";

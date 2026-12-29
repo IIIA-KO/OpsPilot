@@ -39,6 +39,21 @@ public sealed class CompositionTests
         Assert.Contains("Evidence", exception.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("MaximumRounds", "6")]
+    [InlineData("MaximumRequests", "0")]
+    [InlineData("MaximumLookbackMinutes", "-1")]
+    [InlineData("CollectionTimeLimitSeconds", "0")]
+    public async Task Worker_ShouldNotStart_WhenALimitOfEvidenceRequestsIsInvalid(string setting, string value)
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+
+        OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => TestWorker.StartAsync(database, extraSettings: new() { [$"EvidenceRequests:{setting}"] = value }));
+
+        Assert.Contains("EvidenceRequests", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Worker_ShouldStartAndResolveItsServices_WhenALockoutSettingIsInvalid()
     {

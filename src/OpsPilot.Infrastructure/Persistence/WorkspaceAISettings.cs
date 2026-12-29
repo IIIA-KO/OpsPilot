@@ -26,7 +26,8 @@ internal sealed class WorkspaceAISettings : IWorkspaceAISettings
                 this._context.AIProviders
                     .Where(y => y.WorkspaceId == x.Id && y.Id == x.DefaultAIProviderId && y.DeletedAt == null)
                     .Select(y => (Guid?)y.Id)
-                    .SingleOrDefault()
+                    .SingleOrDefault(),
+                x.AIEvidenceRequestsEnabled
             ))
             .SingleOrDefaultAsync(cancellationToken) ?? new AISettings(false, null);
     }
@@ -40,6 +41,20 @@ internal sealed class WorkspaceAISettings : IWorkspaceAISettings
         }
 
         workspace.AIAnalysisEnabled = enabled;
+        workspace.UpdatedAt = this._timeProvider.GetUtcNow();
+
+        return true;
+    }
+
+    public async Task<bool> SetEvidenceRequestsEnabledAsync(Guid workspaceId, bool enabled, CancellationToken cancellationToken)
+    {
+        WorkspaceRecord workspace = await this.LoadAsync(workspaceId, cancellationToken);
+        if (workspace.AIEvidenceRequestsEnabled == enabled)
+        {
+            return false;
+        }
+
+        workspace.AIEvidenceRequestsEnabled = enabled;
         workspace.UpdatedAt = this._timeProvider.GetUtcNow();
 
         return true;

@@ -6,7 +6,7 @@ namespace OpsPilot.AI.Tests.Evaluation;
 internal static class Incidents
 {
     // Change it with every change of the incidents or of the checks: results of different versions do not compare.
-    public const string Version = "3";
+    public const string Version = "5";
 
     private const string Errors = "ratio";
     private const string Requests = "requests/s";
@@ -91,5 +91,31 @@ internal static class Incidents
             .Metric(ErrorRate, "profile-api", Errors, (0, 0.52, 0.3, 0, 0.5), 18)
             .Log("profile-api", 9.4, "GET /profile returned 500: certificate of cache-01 expired")
             .Log("profile-api", 15.4, "GET /profile returned 500: certificate of cache-01 expired"),
+
+        new Incident("pool-lowered-by-release", "Checkout fails", ErrorWords, ["pool", "connection"])
+            {
+                HighestConfidence = Rating.Medium,
+                ExpectedCause = [["release", "2.4.1", "configuration", "deploy"], ["pool"]],
+            }
+            .Metric(RequestRate, "inventory-api", Requests, (52, 57, 54, 53, 55), 7)
+            .Metric(ErrorRate, "inventory-api", Errors, (0, 0.38, 0.2, 0, 0.35), 12)
+            .Metric(Latency, "inventory-api", Seconds, (0.08, 5.1, 2.4, 0.09, 4.9), 11.5)
+            .Log("inventory-api", 3.1, "GET /stock failed: connection pool exhausted, waited 5000 ms")
+            .Log("inventory-api", 6.4, "GET /stock failed: connection pool exhausted, waited 5000 ms")
+            .Unseen("inventory-api", -22, "info", "Nightly stock import finished in 41 s")
+            .Unseen("inventory-api", -2.5, "info", "inventory-api 2.4.1 started, previous version 2.4.0")
+            .Unseen("inventory-api", -2.4, "info", "Configuration loaded: database pool size 5 (was 100)"),
+
+        new Incident("cause-in-another-service", "Login is slow", LatencyWords, ["login-api"])
+            {
+                HighestConfidence = Rating.Medium,
+                ExpectedCause = [["session-cache"], ["memory", "evict"]],
+            }
+            .Metric(RequestRate, "login-api", Requests, (20, 24, 22, 21, 22), 5)
+            .Metric(Latency, "login-api", Seconds, (0.1, 4.2, 1.9, 0.11, 4), 13)
+            .Log("login-api", 8.2, "Read from session-cache timed out after 2000 ms, falling back to the database")
+            .Log("login-api", 9.9, "Read from session-cache timed out after 2000 ms, falling back to the database")
+            .Unseen("session-cache", 7.4, "warning", "Used memory 3.99 GB of 4 GB, evicting keys")
+            .Unseen("session-cache", 7.9, "warning", "Eviction blocks the main thread for 1900 ms"),
     ];
 }

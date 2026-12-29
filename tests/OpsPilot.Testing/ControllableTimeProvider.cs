@@ -19,6 +19,10 @@ public sealed class ControllableTimeProvider : TimeProvider
         }
     }
 
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override long GetTimestamp() => this.GetUtcNow().UtcTicks;
+
     public void Advance(TimeSpan duration)
     {
         ManualTimer[] due;

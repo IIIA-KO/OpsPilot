@@ -49,7 +49,13 @@ internal sealed record AnalysisResponse(
         );
 }
 
-internal sealed record AnalysisRequestSummaryResponse(Guid Id, ModelResponse Model, int EvidenceCount, DateTimeOffset CreatedAt);
+internal sealed record AnalysisRequestSummaryResponse(
+    Guid Id,
+    string Purpose,
+    ModelResponse Model,
+    int EvidenceCount,
+    DateTimeOffset CreatedAt
+);
 
 internal sealed record AnalysisRequestListResponse(IReadOnlyList<AnalysisRequestSummaryResponse> Items)
 {
@@ -57,15 +63,25 @@ internal sealed record AnalysisRequestListResponse(IReadOnlyList<AnalysisRequest
         new([
             .. list.Items.Select(x => new AnalysisRequestSummaryResponse(
                 x.Id,
+                Purpose(x.Purpose),
                 ModelResponse.From(x.Origin),
                 x.EvidenceCount,
                 x.CreatedAt
             )),
         ]);
+
+    public static string Purpose(AnalysisRequestPurpose purpose) =>
+        purpose switch
+        {
+            AnalysisRequestPurpose.Analysis => "analysis",
+            AnalysisRequestPurpose.EvidenceRequests => "evidence-requests",
+            _ => throw new ArgumentOutOfRangeException(nameof(purpose), purpose, null),
+        };
 }
 
 internal sealed record AnalysisRequestResponse(
     Guid Id,
+    string Purpose,
     ModelResponse Model,
     IReadOnlyList<Guid> EvidenceIds,
     string Context,
@@ -73,7 +89,14 @@ internal sealed record AnalysisRequestResponse(
 )
 {
     public static AnalysisRequestResponse From(AnalysisRequestDetails details) =>
-        new(details.Id, ModelResponse.From(details.Origin), details.EvidenceIds, details.Context, details.CreatedAt);
+        new(
+            details.Id,
+            AnalysisRequestListResponse.Purpose(details.Purpose),
+            ModelResponse.From(details.Origin),
+            details.EvidenceIds,
+            details.Context,
+            details.CreatedAt
+        );
 }
 
 internal sealed record LikelyCauseSummaryResponse(string Title, Rating Confidence);
@@ -147,7 +170,8 @@ internal sealed record AnalysisRunListResponse(IReadOnlyList<AnalysisRunResponse
         new([.. list.Items.Select(AnalysisRunResponse.From)]);
 }
 
-internal sealed record AISettingsResponse(bool AnalysisEnabled, Guid? DefaultProviderId)
+internal sealed record AISettingsResponse(bool AnalysisEnabled, Guid? DefaultProviderId, bool EvidenceRequestsEnabled)
 {
-    public static AISettingsResponse From(AISettings settings) => new(settings.AnalysisEnabled, settings.DefaultProviderId);
+    public static AISettingsResponse From(AISettings settings) =>
+        new(settings.AnalysisEnabled, settings.DefaultProviderId, settings.EvidenceRequestsEnabled);
 }

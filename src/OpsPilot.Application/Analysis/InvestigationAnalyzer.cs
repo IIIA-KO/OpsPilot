@@ -21,14 +21,13 @@ public sealed partial class InvestigationAnalyzer
     private const int CharactersPerToken = 2;
 
     // A high estimate, so that only a server that ignores the output limit exceeds it.
-    private const int MaximumCharactersPerToken = 8;
+    internal const int MaximumCharactersPerToken = 8;
 
     private readonly InvestigationContextBuilder _contextBuilder;
     private readonly IAnalysisRepository _repository;
-    private readonly IWorkspaceAISettings _settings;
-    private readonly IAIProviderRepository _providers;
+    private readonly AnalysisCalls _calls;
+    private readonly EvidenceRequester _requester;
     private readonly AIProviderConnector _connector;
-    private readonly IJobQueue _jobQueue;
     private readonly AILimits _limits;
     private readonly JobOptions _jobOptions;
     private readonly AnalysisSlots _slots;
@@ -38,10 +37,9 @@ public sealed partial class InvestigationAnalyzer
     public InvestigationAnalyzer(
         InvestigationContextBuilder contextBuilder,
         IAnalysisRepository repository,
-        IWorkspaceAISettings settings,
-        IAIProviderRepository providers,
+        AnalysisCalls calls,
+        EvidenceRequester requester,
         AIProviderConnector connector,
-        IJobQueue jobQueue,
         AILimits limits,
         JobOptions jobOptions,
         AnalysisSlots slots,
@@ -51,10 +49,9 @@ public sealed partial class InvestigationAnalyzer
     {
         this._contextBuilder = contextBuilder;
         this._repository = repository;
-        this._settings = settings;
-        this._providers = providers;
+        this._calls = calls;
+        this._requester = requester;
         this._connector = connector;
-        this._jobQueue = jobQueue;
         this._limits = limits;
         this._jobOptions = jobOptions;
         this._slots = slots;
@@ -71,7 +68,8 @@ public sealed partial class InvestigationAnalyzer
         ArgumentNullException.ThrowIfNull(investigation);
         ArgumentNullException.ThrowIfNull(job);
 
-        Result<AIProviderConnection> allowed = await this.ReadAllowedAsync(job, cancellationToken);
+        long started = this._timeProvider.GetTimestamp();
+        Result<AIProviderConnection> allowed = await this._calls.ReadAllowedAsync(job, cancellationToken);
         if (allowed is not AIProviderConnection waiting)
         {
             return (Error)allowed.Value!;
@@ -91,7 +89,7 @@ public sealed partial class InvestigationAnalyzer
 
         try
         {
-            return await this.AnalyzeWithSlotAsync(investigation, job, cancellationToken);
+            return await this.AnalyzeWithSlotAsync(investigation, job, started, cancellationToken);
         }
         finally
         {
@@ -102,10 +100,11 @@ public sealed partial class InvestigationAnalyzer
     private async Task<Result<InvestigationResult>> AnalyzeWithSlotAsync(
         InvestigationDetails investigation,
         ClaimedJob job,
+        long started,
         CancellationToken cancellationToken
     )
     {
-        Result<AIProviderConnection> allowed = await this.ReadAllowedAsync(job, cancellationToken);
+        Result<AIProviderConnection> allowed = await this._calls.ReadAllowedAsync(job, cancellationToken);
         if (allowed is not AIProviderConnection connection)
         {
             return (Error)allowed.Value!;
@@ -122,7 +121,20 @@ public sealed partial class InvestigationAnalyzer
             return (Error)connected.Value!;
         }
 
-        int budget = limits.MaximumInputTokens * CharactersPerToken
+        int characters = limits.MaximumInputTokens * CharactersPerToken;
+        long asked = this._timeProvider.GetTimestamp();
+        AITokens used = await this._requester.RunAsync(
+            investigation,
+            job,
+            connection,
+            limits,
+            characters,
+            TimeSpan.FromSeconds(this._jobOptions.AnalysisTimeLimitSeconds - MaximumCalls * limits.TimeoutSeconds)
+                - this._timeProvider.GetElapsedTime(started),
+            cancellationToken
+        );
+
+        int budget = characters
             - AnalysisPrompt.Instructions.Length
             - AnalysisPrompt.ResponseSchema.Length;
         InvestigationContext context = await this._contextBuilder.BuildAsync(investigation, budget, cancellationToken);
@@ -138,13 +150,14 @@ public sealed partial class InvestigationAnalyzer
             connection.Id,
             connection.Name
         );
-        if (!await this.RecordAsync(job, origin, context, cancellationToken))
+        if (!await this._calls.RecordAsync(
+            job, AnalysisRequestPurpose.Analysis, origin, context.Json, context, cancellationToken))
         {
             // The write that ends the job sees the cancellation or the lost lease and settles it.
             return InvestigationErrors.ProcessingInterrupted;
         }
 
-        var target = new Target(provider, connection.BaseUrl, limits.MaximumOutputTokens, origin);
+        var target = new Target(provider, connection.BaseUrl, limits.MaximumOutputTokens, origin, used, asked);
         Result<InvestigationResult> result = await this.AskAsync(target, context, job, cancellationToken);
         if (result is Error error && IsRetried(error, job))
         {
@@ -160,28 +173,6 @@ public sealed partial class InvestigationAnalyzer
         && job.Attempts < job.MaxAttempts
         && (job.Type != JobType.ReanalyzeInvestigation || error.Code != AIProviderErrors.Timeout.Code);
 
-    // The provider of the job and no other: a deleted or refused one never sends the evidence somewhere else.
-    private async Task<Result<AIProviderConnection>> ReadAllowedAsync(ClaimedJob job, CancellationToken cancellationToken)
-    {
-        AISettings settings = await this._settings.GetAsync(job.WorkspaceId, cancellationToken);
-        if (!settings.AnalysisEnabled)
-        {
-            return AnalysisErrors.NotEnabled;
-        }
-
-        if (job.AIProviderId is not { } providerId)
-        {
-            return AnalysisErrors.NotConfigured;
-        }
-
-        return await this._providers.ReadCurrentAsync(job.WorkspaceId, providerId, cancellationToken) switch
-        {
-            null or { DeletedAt: not null } => AnalysisErrors.ProviderDeleted,
-            { HasConsent: false } => AnalysisErrors.NotConsented,
-            { } connection => connection,
-        };
-    }
-
     private async Task<Result<InvestigationResult>> AskAsync(
         Target target,
         InvestigationContext context,
@@ -189,15 +180,13 @@ public sealed partial class InvestigationAnalyzer
         CancellationToken cancellationToken
     )
     {
-        long started = this._timeProvider.GetTimestamp();
         List<AIMessage> messages = [new(AIRole.User, context.Json)];
-        int? inputTokens = null;
-        int? outputTokens = null;
+        AITokens used = target.Used;
 
         for (int call = 1; ; call++)
         {
             // Asked again right before every call: the workspace may have withdrawn it in the meantime.
-            Result<AIProviderConnection> allowed = await this.ReadAllowedAsync(job, cancellationToken);
+            Result<AIProviderConnection> allowed = await this._calls.ReadAllowedAsync(job, cancellationToken);
             if (allowed is not AIProviderConnection current)
             {
                 return (Error)allowed.Value!;
@@ -222,8 +211,7 @@ public sealed partial class InvestigationAnalyzer
                 return AIProviderErrors.InvalidResponse;
             }
 
-            inputTokens = Sum(inputTokens, completion.InputTokens);
-            outputTokens = Sum(outputTokens, completion.OutputTokens);
+            used = used.Plus(completion.InputTokens, completion.OutputTokens);
 
             switch (completion.FinishReason)
             {
@@ -253,7 +241,7 @@ public sealed partial class InvestigationAnalyzer
                     target.Origin,
                     report.SchemaVersion,
                     AnalysisReportReader.Serialize(report),
-                    new AnalysisUsage(inputTokens, outputTokens, this._timeProvider.GetElapsedTime(started)),
+                    new AnalysisUsage(used.Input, used.Output, this._timeProvider.GetElapsedTime(target.Started)),
                     new EvidenceCoverage(context.EvidenceIds.Count, context.TotalEvidenceCount),
                     this._timeProvider.GetUtcNow()
                 );
@@ -275,52 +263,18 @@ public sealed partial class InvestigationAnalyzer
         }
     }
 
-    // Saved before anything is sent, so that a crash or a failed call cannot hide what left the server.
-    private async Task<bool> RecordAsync(
-        ClaimedJob job,
-        AnalysisOrigin origin,
-        InvestigationContext context,
-        CancellationToken cancellationToken
-    )
-    {
-        DateTimeOffset now = this._timeProvider.GetUtcNow();
-        bool recorded = false;
-        JobWriteResult write = await this._jobQueue.WriteAsync(
-            job,
-            subject =>
-            {
-                recorded = subject.Run is { } run
-                    ? run.Status == AnalysisRunStatus.Pending
-                    : subject.Investigation is { Status: InvestigationStatus.Analyzing, CancellationRequestedAt: null };
-                if (recorded)
-                {
-                    this._repository.Add(new AnalysisRequest(
-                        job.WorkspaceId,
-                        job.InvestigationId,
-                        job.Id,
-                        origin,
-                        context.Json,
-                        context.EvidenceIds,
-                        now
-                    ));
-                }
-
-                return JobDisposition.Keep;
-            },
-            now,
-            cancellationToken
-        );
-
-        return write.LeaseHeld && recorded;
-    }
-
     private static string Correction(IReadOnlyList<string> problems) =>
         "Your answer was rejected. Return the complete corrected JSON, with no other text. Problems:\n"
         + string.Join('\n', problems.Take(MaximumReportedProblems).Select(x => $"- {x}"));
 
-    private static int? Sum(int? total, int? value) => value is null ? total : (total ?? 0) + value;
-
-    private sealed record Target(IAIProvider Provider, string BaseUrl, int MaximumOutputTokens, AnalysisOrigin Origin);
+    private sealed record Target(
+        IAIProvider Provider,
+        string BaseUrl,
+        int MaximumOutputTokens,
+        AnalysisOrigin Origin,
+        AITokens Used,
+        long Started
+    );
 
     [LoggerMessage(
         LogLevel.Warning,

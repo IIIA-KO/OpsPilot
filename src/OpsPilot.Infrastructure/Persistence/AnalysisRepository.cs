@@ -76,7 +76,7 @@ internal sealed class AnalysisRepository : IAnalysisRepository
         return await this.Requests(workspaceId, investigationId)
             .OrderBy(x => x.CreatedAt)
             .ThenBy(x => x.Id)
-            .Select(x => new AnalysisRequestSummary(x.Id, x.Origin, x.EvidenceIds.Count, x.CreatedAt))
+            .Select(x => new AnalysisRequestSummary(x.Id, x.Purpose, x.Origin, x.EvidenceIds.Count, x.CreatedAt))
             .ToListAsync(cancellationToken);
     }
 

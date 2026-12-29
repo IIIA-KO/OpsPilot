@@ -26,7 +26,8 @@ public sealed class EvidenceItem
         string? summary,
         string content,
         DateTimeOffset? eventTimestamp,
-        DateTimeOffset collectedAt
+        DateTimeOffset collectedAt,
+        Guid? requestId = null
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
@@ -45,6 +46,7 @@ public sealed class EvidenceItem
         this.EventTimestamp = eventTimestamp?.ToUniversalTime();
         this.CollectedAt = collectedAt.ToUniversalTime();
         this.CreatedAt = this.CollectedAt;
+        this.RequestId = requestId;
     }
 
     public Guid Id { get; }
@@ -72,4 +74,6 @@ public sealed class EvidenceItem
     public DateTimeOffset CollectedAt { get; }
 
     public DateTimeOffset CreatedAt { get; }
+
+    public Guid? RequestId { get; }
 }

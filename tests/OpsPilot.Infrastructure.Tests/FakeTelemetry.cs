@@ -27,6 +27,11 @@ internal sealed class FakeTelemetry : ICredentialProtector
 
     public ConcurrentQueue<EvidenceSignal> Queries { get; } = new();
 
+    public ConcurrentQueue<SignalQuery> Asked { get; } = new();
+
+    // Null for a query keeps the usual line.
+    public Func<SignalQuery, IReadOnlyList<LogEntry>?>? Lines { get; set; }
+
     public EvidenceSignal[] TakeQueries()
     {
         EvidenceSignal[] queries = [.. this.Queries.Order()];
@@ -41,11 +46,12 @@ internal sealed class FakeTelemetry : ICredentialProtector
     public Result<IntegrationCredentials> Unprotect(CredentialOwner owner, ProtectedCredentials credentials) =>
         ProviderErrors.CredentialsUnavailable;
 
-    private Task<Error?> AskAsync(EvidenceSignal signal, CancellationToken cancellationToken)
+    private Task<Error?> AskAsync(SignalQuery query, CancellationToken cancellationToken)
     {
-        this.Queries.Enqueue(signal);
+        this.Queries.Enqueue(query.Signal);
+        this.Asked.Enqueue(query);
 
-        return this.Answer(signal, cancellationToken);
+        return this.Answer(query.Signal, cancellationToken);
     }
 
     private sealed class MetricsProvider(FakeTelemetry owner) : IMetricsProvider
@@ -62,7 +68,7 @@ internal sealed class FakeTelemetry : ICredentialProtector
             SignalQuery query,
             CancellationToken cancellationToken
         ) =>
-            await owner.AskAsync(query.Signal, cancellationToken) is { } error
+            await owner.AskAsync(query, cancellationToken) is { } error
                 ? error
                 : new MetricSignalResult(
                     "promql",
@@ -87,13 +93,17 @@ internal sealed class FakeTelemetry : ICredentialProtector
             SignalQuery query,
             int limit,
             CancellationToken cancellationToken
-        ) =>
-            await owner.AskAsync(query.Signal, cancellationToken) is { } error
-                ? error
-                : new LogSignalResult(
-                    "logql",
-                    [new LogEntry(query.TimeRange.Start, "login failed, password=hunter2", new Dictionary<string, string> { ["service"] = "api" })],
-                    false
-                );
+        )
+        {
+            if (await owner.AskAsync(query, cancellationToken) is { } error)
+            {
+                return error;
+            }
+
+            IReadOnlyList<LogEntry> lines = owner.Lines?.Invoke(query)
+                ?? [new LogEntry(query.TimeRange.Start, "login failed, password=hunter2", new Dictionary<string, string> { ["service"] = "api" })];
+
+            return new LogSignalResult("logql", [.. lines.Take(limit)], lines.Count > limit);
+        }
     }
 }

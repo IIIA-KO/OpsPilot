@@ -68,6 +68,7 @@ internal sealed class TestHost : IAsyncDisposable
             .AddSingleton<IntegrationConnector>()
             .AddSingleton(new IntegrationProviderRegistry([this.Telemetry.Metrics, this.Telemetry.Logs]))
             .AddLogging()
+            .AddSingleton(new EvidenceRequestOptions())
             .AddScoped<EvidenceCollector>()
             .AddScoped<InvestigationContextBuilder>()
             .AddSingleton(new AILimits { MaximumConcurrentRequests = 2, MaximumAnalysesPerInvestigation = 4 })
@@ -76,6 +77,8 @@ internal sealed class TestHost : IAsyncDisposable
             .AddSingleton<IAIProviderFactory>(this.Models)
             .AddSingleton<AIProviderConnector>()
             .AddSingleton<AnalysisSlots>()
+            .AddScoped<AnalysisCalls>()
+            .AddScoped<EvidenceRequester>()
             .AddScoped<InvestigationAnalyzer>()
             .AddScoped<InvestigationSteps>()
             .AddScoped<IInvestigationSteps>(services => new MixedSteps(

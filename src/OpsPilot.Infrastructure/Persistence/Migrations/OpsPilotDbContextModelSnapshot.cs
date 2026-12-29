@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228205355_AddAIProviders";
+    public override string LastMigrationId => "20261228223315_AddEvidenceRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -173,6 +173,14 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("job_id");
 
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasDefaultValue("Analysis")
+                    .HasColumnName("purpose");
+
                 b.Property<Guid>("WorkspaceId")
                     .HasColumnType("uuid")
                     .HasColumnName("workspace_id");
@@ -215,7 +223,10 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkspaceId", "InvestigationId", "CreatedAt")
                     .HasDatabaseName("ix_analysis_requests_workspace_id_investigation_id_created_at");
 
-                b.ToTable("analysis_requests");
+                b.ToTable("analysis_requests", t =>
+                    {
+                        t.HasCheckConstraint("ck_analysis_request_purpose", "purpose IN ('Analysis', 'EvidenceRequests')");
+                    });
             });
 
         modelBuilder.Entity("OpsPilot.Domain.Analysis.AnalysisRun", b =>
@@ -480,7 +491,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_evidence_collection_outcome", "outcome IN ('Collected', 'NoData', 'Failed')");
 
-                        t.HasCheckConstraint("ck_evidence_collection_signal", "signal IN ('RequestRate', 'ErrorRate', 'Latency', 'ErrorLogs')");
+                        t.HasCheckConstraint("ck_evidence_collection_signal", "signal IN ('RequestRate', 'ErrorRate', 'Latency', 'ErrorLogs', 'Logs')");
                     });
             });
 
@@ -516,6 +527,10 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("InvestigationId")
                     .HasColumnType("uuid")
                     .HasColumnName("investigation_id");
+
+                b.Property<Guid?>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("evidence_request_id");
 
                 b.Property<string>("Signal")
                     .HasMaxLength(40)
@@ -556,11 +571,122 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkspaceId", "InvestigationId", "CollectedAt")
                     .HasDatabaseName("ix_evidence_workspace_id_investigation_id_collected_at");
 
+                b.HasIndex("WorkspaceId", "InvestigationId", "RequestId")
+                    .HasDatabaseName("ix_evidence_workspace_id_investigation_id_evidence_request_id");
+
                 b.ToTable("evidence", t =>
                     {
-                        t.HasCheckConstraint("ck_evidence_signal", "signal IN ('RequestRate', 'ErrorRate', 'Latency', 'ErrorLogs')");
+                        t.HasCheckConstraint("ck_evidence_signal", "signal IN ('RequestRate', 'ErrorRate', 'Latency', 'ErrorLogs', 'Logs')");
 
                         t.HasCheckConstraint("ck_evidence_type", "evidence_type IN ('Log', 'Metric', 'Trace', 'Event', 'Context')");
+                    });
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Evidence.EvidenceRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("CoveredUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("covered_until");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("ErrorCode")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("error_code");
+
+                b.Property<string>("ErrorMessage")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("error_message");
+
+                b.Property<DateTimeOffset?>("From")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("range_from");
+
+                b.Property<Guid>("InvestigationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("investigation_id");
+
+                b.Property<bool>("IsTruncated")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_truncated");
+
+                b.Property<int>("ItemCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("item_count");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("outcome");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<string>("Query")
+                    .HasMaxLength(8000)
+                    .HasColumnType("character varying(8000)")
+                    .HasColumnName("query");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("reason");
+
+                b.Property<int>("Round")
+                    .HasColumnType("integer")
+                    .HasColumnName("round");
+
+                b.Property<string>("ServiceName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("service_name");
+
+                b.Property<string>("Signal")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("signal");
+
+                b.Property<DateTimeOffset?>("To")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("range_to");
+
+                b.Property<int>("WithheldCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("withheld_count");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workspace_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_evidence_requests");
+
+                b.HasAlternateKey("WorkspaceId", "InvestigationId", "Id")
+                    .HasName("ak_evidence_requests_workspace_id_investigation_id_id");
+
+                b.HasIndex("WorkspaceId", "InvestigationId", "Round", "Position")
+                    .IsUnique()
+                    .HasDatabaseName("ix_evidence_requests_workspace_id_investigation_id_round_posit");
+
+                b.ToTable("evidence_requests", t =>
+                    {
+                        t.HasCheckConstraint("ck_evidence_request_error", "outcome NOT IN ('Failed', 'Rejected') OR error_code IS NOT NULL");
+
+                        t.HasCheckConstraint("ck_evidence_request_outcome", "outcome IN ('Collected', 'NoData', 'Failed', 'Rejected')");
                     });
             });
 
@@ -1333,6 +1459,13 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(false)
                     .HasColumnName("ai_analysis_enabled");
 
+                b.Property<bool>("AIEvidenceRequestsEnabled")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("ai_evidence_requests_enabled");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -1480,6 +1613,24 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("WorkspaceId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_evidence_integrations_workspace_id_source_integration_id");
+
+                b.HasOne("OpsPilot.Domain.Evidence.EvidenceRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "InvestigationId", "RequestId")
+                    .HasPrincipalKey("WorkspaceId", "InvestigationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_evidence_evidence_requests_workspace_id_investigation_id_ev");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.Evidence.EvidenceRequest", b =>
+            {
+                b.HasOne("OpsPilot.Domain.Investigations.Investigation", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "InvestigationId")
+                    .HasPrincipalKey("WorkspaceId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_evidence_requests_investigations_workspace_id_investigation");
             });
 
         modelBuilder.Entity("OpsPilot.Domain.Integrations.Integration", b =>

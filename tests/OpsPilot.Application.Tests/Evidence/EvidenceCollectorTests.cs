@@ -8,13 +8,16 @@ namespace OpsPilot.Application.Tests.Evidence;
 public sealed class EvidenceCollectorTests
 {
     [Fact]
-    public async Task Collect_ShouldAskForEverySignalWithServiceAndRangeUpToNow()
+    public async Task Collect_ShouldAskForEveryFixedSignalWithServiceAndRangeUpToNow()
     {
         var harness = new EvidenceHarness(serviceName: "payment-api");
 
         await harness.CollectAsync();
 
-        Assert.Equal(Enum.GetValues<EvidenceSignal>(), harness.Queries.Select(x => x.Signal).Order());
+        Assert.Equal(
+            [EvidenceSignal.RequestRate, EvidenceSignal.ErrorRate, EvidenceSignal.Latency, EvidenceSignal.ErrorLogs],
+            harness.Queries.Select(x => x.Signal).Order()
+        );
         Assert.All(harness.Queries, x =>
         {
             Assert.Equal("payment-api", x.ServiceName);

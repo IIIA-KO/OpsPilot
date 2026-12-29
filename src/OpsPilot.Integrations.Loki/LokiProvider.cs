@@ -62,12 +62,17 @@ public sealed class LokiProvider : ILogsProvider
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (query.Signal != EvidenceSignal.ErrorLogs)
+        string? template = query.Signal switch
+        {
+            EvidenceSignal.ErrorLogs => SignalTemplates.ErrorLogs(query),
+            EvidenceSignal.Logs => SignalTemplates.Logs(query),
+            _ => null,
+        };
+        if (template is null)
         {
             return ProviderErrors.UnsupportedCapability;
         }
 
-        string template = SignalTemplates.ErrorLogs(query);
         Result<LogQueryResult> result = await this.QueryRangeAsync(
             connection,
             new LogQuery(template, query.TimeRange, limit),

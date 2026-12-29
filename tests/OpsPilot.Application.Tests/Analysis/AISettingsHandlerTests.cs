@@ -14,6 +14,7 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
 {
     private readonly ApplicationHarness _harness = new();
     private readonly HashSet<Guid> _enabled = [];
+    private readonly HashSet<Guid> _asking = [];
     private readonly Dictionary<Guid, Guid> _defaults = [];
     private readonly FakeAIProviderRepository _providers = new();
 
@@ -59,6 +60,22 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
     }
 
     [Fact]
+    public async Task Change_ShouldSwitchEvidenceRequestsAloneAndAuditIt()
+    {
+        Guid workspaceId = this._harness.JoinWorkspace(WorkspaceRole.Admin);
+
+        Assert.Equal(new AISettings(false, null, true), (await this.ChangeAsync(workspaceId, null, asking: true)).Value);
+        Assert.Equal(new AISettings(false, null, true), (await this.ChangeAsync(workspaceId, null, asking: true)).Value);
+        Assert.Equal(new AISettings(true, null, true), (await this.ChangeAsync(workspaceId, true)).Value);
+        Assert.Equal(new AISettings(true, null, false), (await this.ChangeAsync(workspaceId, null, asking: false)).Value);
+
+        Assert.Equal(
+            ["Workspace.AIEvidenceRequestsEnabled", "Workspace.AIAnalysisEnabled", "Workspace.AIEvidenceRequestsDisabled"],
+            this._harness.Audit.Entries.Select(x => x.Action)
+        );
+    }
+
+    [Fact]
     public async Task Get_ShouldAnswerMembersOnly()
     {
         Guid workspaceId = this._harness.JoinWorkspace(WorkspaceRole.Viewer);
@@ -88,8 +105,12 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
     Task<AISettings> IWorkspaceAISettings.GetAsync(Guid workspaceId, CancellationToken cancellationToken) =>
         Task.FromResult(new AISettings(
             this._enabled.Contains(workspaceId),
-            this._defaults.TryGetValue(workspaceId, out Guid providerId) ? providerId : null
+            this._defaults.TryGetValue(workspaceId, out Guid providerId) ? providerId : null,
+            this._asking.Contains(workspaceId)
         ));
+
+    Task<bool> IWorkspaceAISettings.SetEvidenceRequestsEnabledAsync(Guid workspaceId, bool enabled, CancellationToken cancellationToken) =>
+        Task.FromResult(enabled ? this._asking.Add(workspaceId) : this._asking.Remove(workspaceId));
 
     Task<bool> IWorkspaceAISettings.SetDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken)
     {
@@ -122,7 +143,7 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
         return provider.Id;
     }
 
-    private Task<Result<AISettings>> ChangeAsync(Guid workspaceId, bool? enabled, Guid? providerId = null) =>
+    private Task<Result<AISettings>> ChangeAsync(Guid workspaceId, bool? enabled, Guid? providerId = null, bool? asking = null) =>
         new ChangeAISettingsHandler(
             this._harness.Authorization(),
             this._harness.CurrentUser,
@@ -130,5 +151,5 @@ public sealed class AISettingsHandlerTests : IWorkspaceAISettings
             this._providers,
             this._harness.Audit,
             this._harness.UnitOfWork
-        ).HandleAsync(new ChangeAISettingsCommand(workspaceId, enabled, providerId), CancellationToken.None);
+        ).HandleAsync(new ChangeAISettingsCommand(workspaceId, enabled, providerId, asking), CancellationToken.None);
 }

@@ -16,6 +16,15 @@ public interface IEvidenceRepository
         CancellationToken cancellationToken
     );
 
+    // In the order in which the AI asked.
+    Task<IReadOnlyList<EvidenceRequest>> ListRequestsAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    );
+
+    void Add(EvidenceRequest request, IEnumerable<EvidenceItem> items);
+
     Task<bool> HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken);
 
     void Add(EvidenceCollection collection, IEnumerable<EvidenceItem> items);

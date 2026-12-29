@@ -14,6 +14,7 @@ using OpsPilot.Application.Analysis.ListAnalysisResults;
 using OpsPilot.Application.Analysis.ListAnalysisRuns;
 using OpsPilot.Application.Analysis.StartAnalysisRun;
 using OpsPilot.Application.Authorization;
+using OpsPilot.Application.Evidence.ListEvidenceRequests;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.CancelInvestigation;
 using OpsPilot.Application.Investigations.CreateInvestigation;
@@ -99,6 +100,7 @@ internal static class ApplicationExtensions
             builder.Services.AddScoped<RetryInvestigationHandler>();
             builder.Services.AddScoped<GetAnalysisHandler>();
             builder.Services.AddScoped<ListAnalysisRequestsHandler>();
+            builder.Services.AddScoped<ListEvidenceRequestsHandler>();
             builder.Services.AddScoped<GetAnalysisRequestHandler>();
             builder.Services.AddScoped<GetAISettingsHandler>();
             builder.Services.AddScoped<ChangeAISettingsHandler>();

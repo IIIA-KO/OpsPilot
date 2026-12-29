@@ -72,6 +72,15 @@ internal static class WorkerExtensions
                 )
                 .ValidateOnStart();
             builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<EvidenceOptions>>().Value);
+            builder.Services
+                .AddOptions<EvidenceRequestOptions>()
+                .BindConfiguration(EvidenceRequestOptions.SectionName)
+                .Validate(
+                    options => options.IsValid,
+                    $"{EvidenceRequestOptions.SectionName} has a limit outside its allowed range. See CONFIGURATION.md section 11."
+                )
+                .ValidateOnStart();
+            builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<EvidenceRequestOptions>>().Value);
             builder.Services.AddScoped<EvidenceCollector>();
             builder.Services.AddScoped<InvestigationContextBuilder>();
             builder.Services.AddScoped<IInvestigationSteps, InvestigationSteps>();

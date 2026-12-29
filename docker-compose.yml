@@ -133,6 +133,10 @@ services:
     environment:
       <<: [*database, *ai]
       BackgroundJobs__AnalysisTimeLimitSeconds:
+      EvidenceRequests__MaximumRounds:
+      EvidenceRequests__MaximumRequests:
+      EvidenceRequests__MaximumRequestsPerRound:
+      EvidenceRequests__MaximumLookbackMinutes:
       # No longer used. The Worker stops with an explanation when .env still has them.
       AiProvider__Provider:
       AiProvider__Model:

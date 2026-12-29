@@ -75,6 +75,7 @@ public sealed class HostConfigurationTests : IClassFixture<ApiFactory>
         AssertResponses(paths, $"{Investigation}/result", "get", "200", "401", "404", "409");
         AssertResponses(paths, $"{Investigation}/ai-requests", "get", "200", "401", "404");
         AssertResponses(paths, $"{Investigation}/ai-requests/{{requestId}}", "get", "200", "401", "404");
+        AssertResponses(paths, $"{Investigation}/evidence-requests", "get", "200", "401", "404");
         AssertResponses(paths, $"{Workspace}/ai-settings", "get", "200", "401", "404");
         AssertResponses(paths, $"{Workspace}/ai-settings", "put", "200", "400", "401", "403", "404");
     }

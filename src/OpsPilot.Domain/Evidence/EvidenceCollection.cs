@@ -100,5 +100,6 @@ public sealed record EvidenceCollectionKey(
     Guid IntegrationId,
     EvidenceSignal Signal,
     string Source,
-    Guid JobId
+    Guid JobId,
+    Guid? RequestId = null
 );

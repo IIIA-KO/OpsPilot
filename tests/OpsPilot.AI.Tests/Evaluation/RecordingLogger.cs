@@ -1,9 +1,10 @@
 using Microsoft.Extensions.Logging;
 using OpsPilot.Application.Analysis;
+using OpsPilot.Infrastructure.AI;
 
 namespace OpsPilot.AI.Tests.Evaluation;
 
-internal sealed class RecordingLogger : ILogger<InvestigationAnalyzer>
+internal sealed class RecordingLogger : ILogger<InvestigationAnalyzer>, ILogger<AIHttpClient>
 {
     public List<string> Lines { get; } = [];
 

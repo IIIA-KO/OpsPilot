@@ -27,6 +27,12 @@ public sealed class InvestigationContextBuilder
     // Room for the sentence that says how much evidence was left out.
     private const int ReducedNoteLength = 200;
 
+    // Otherwise a context that is already full would leave out exactly what the AI asked for.
+    private const double ShareOfRequestedEvidence = 0.4;
+
+    // The AI chose the service names, so a long list must not push the evidence out.
+    private const double ShareOfRequestList = 0.2;
+
     private static readonly EvidenceSignal[] Priority =
         [EvidenceSignal.ErrorRate, EvidenceSignal.ErrorLogs, EvidenceSignal.Latency, EvidenceSignal.RequestRate];
 
@@ -48,7 +54,8 @@ public sealed class InvestigationContextBuilder
     public async Task<InvestigationContext> BuildAsync(
         InvestigationDetails investigation,
         int characterBudget,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        EvidenceAllowance? allowance = null
     )
     {
         ArgumentNullException.ThrowIfNull(investigation);
@@ -56,8 +63,10 @@ public sealed class InvestigationContextBuilder
         return this.Build(
             investigation,
             Math.Min(characterBudget, this._options.MaximumContextCharacters),
-            await this._evidence.ListItemsAsync(investigation.WorkspaceId, investigation.Id, cancellationToken),
+            Distinct(await this._evidence.ListItemsAsync(investigation.WorkspaceId, investigation.Id, cancellationToken)),
             await this._evidence.ListCollectionsAsync(investigation.WorkspaceId, investigation.Id, cancellationToken),
+            await this._evidence.ListRequestsAsync(investigation.WorkspaceId, investigation.Id, cancellationToken),
+            allowance,
             cancellationToken
         );
     }
@@ -65,13 +74,15 @@ public sealed class InvestigationContextBuilder
     private InvestigationContext Build(
         InvestigationDetails investigation,
         int maximumCharacters,
-        IReadOnlyList<EvidenceItem> items,
+        List<EvidenceItem> items,
         IReadOnlyList<EvidenceCollection> collections,
+        IReadOnlyList<EvidenceRequest> requests,
+        EvidenceAllowance? allowance,
         CancellationToken cancellationToken
     )
     {
         EvidenceCollection[] ordered = [.. collections.OrderBy(x => x.IntegrationId).ThenBy(x => x.Signal)];
-        List<string> limitations = [.. ordered.SelectMany(x => Limitations(x, investigation.To))];
+        List<string> limitations = [.. ordered.SelectMany(x => Limitations(x, investigation.To)), .. requests.SelectMany(Limitations)];
         var header = new ContextInvestigation(
             investigation.Id,
             this.Redact(investigation.Title),
@@ -81,33 +92,47 @@ public sealed class InvestigationContextBuilder
         );
         ContextSource[] sources =
             [.. ordered.Select(x => new ContextSource(x.IntegrationId, x.Source, x.Signal, x.Outcome, x.ItemCount))];
+        ContextRequests? asked = requests.Count == 0 ? null : this.Describe(requests, (int)(maximumCharacters * ShareOfRequestList));
 
         string Serialize(IReadOnlyList<ContextEvidence> evidence) =>
             EvidenceJson.Serialize(new ContextDocument(
                 header,
                 evidence,
-                new ContextMetadata(items.Count, evidence.Count, sources, limitations)
+                new ContextMetadata(items.Count, evidence.Count, sources, limitations, asked),
+                allowance
             ));
 
         int free = maximumCharacters - Serialize([]).Length - ReducedNoteLength;
         List<ContextEvidence> included = [];
         List<EvidenceItem> includedItems = [];
-        foreach (EvidenceItem item in Prioritize(items))
+
+        int Include(IEnumerable<EvidenceItem> candidates, int space)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (this.Clean(item, InvestigationContext.NameOf(included.Count)) is not { } evidence)
+            foreach (EvidenceItem item in candidates)
             {
-                continue;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (this.Clean(item, InvestigationContext.NameOf(included.Count)) is not { } evidence)
+                {
+                    continue;
+                }
+
+                int length = EvidenceJson.Serialize(evidence).Length + 1;
+                if (length <= space)
+                {
+                    space -= length;
+                    included.Add(evidence);
+                    includedItems.Add(item);
+                }
             }
 
-            int length = EvidenceJson.Serialize(evidence).Length + 1;
-            if (length <= free)
-            {
-                free -= length;
-                included.Add(evidence);
-                includedItems.Add(item);
-            }
+            return space;
         }
+
+        int reserved = (int)(free * ShareOfRequestedEvidence);
+        free -= reserved - Include(Prioritize(items.Where(x => x.RequestId is not null)), reserved);
+        // What did not fit into the reserved space competes with the rest.
+        HashSet<Guid> reservedIds = [.. includedItems.Select(x => x.Id)];
+        Include(Prioritize(items.Where(x => !reservedIds.Contains(x.Id))), free);
 
         if (included.Count < items.Count)
         {
@@ -124,19 +149,33 @@ public sealed class InvestigationContextBuilder
             includedItems.Where(x => x.Type == EvidenceType.Metric).Select(x => x.Id).ToHashSet(),
             included.Count < items.Count
                 || ordered.Any(x => x.Outcome == CollectionOutcome.Failed || x.IsTruncated || x.WithheldCount > 0)
+                // A cut answer is normal for logs of every level, so it does not count as a gap.
+                || requests.Any(x => x.Outcome != EvidenceRequestOutcome.Rejected && (x.ErrorCode is not null || x.WithheldCount > 0))
         );
     }
 
+    // An answer can repeat a stored line. With two IDs it would count as two pieces of evidence, and the requested one is
+    // kept, so that it gets the reserved space.
+    private static List<EvidenceItem> Distinct(IReadOnlyList<EvidenceItem> items)
+    {
+        HashSet<(Guid?, string)> repeated = [.. items.Where(x => x.RequestId is not null).Select(Key)];
+        HashSet<(Guid?, string)> seen = [];
+
+        return [.. items.Where(x => !repeated.Contains(Key(x)) || x.RequestId is not null && seen.Add(Key(x)))];
+
+        static (Guid?, string) Key(EvidenceItem item) => (item.SourceIntegrationId, item.ContentHash);
+    }
+
     // Takes one item of each signal in turn, so that no signal can use up the space of the others.
-    private static IEnumerable<EvidenceItem> Prioritize(IReadOnlyList<EvidenceItem> items) =>
+    private static IEnumerable<EvidenceItem> Prioritize(IEnumerable<EvidenceItem> items) =>
         items
-            .GroupBy(x => x.Signal)
+            .GroupBy(x => (x.Signal, x.RequestId))
             .SelectMany(group => group
                 .OrderByDescending(Peak)
                 .ThenBy(x => x.EventTimestamp ?? DateTimeOffset.MaxValue)
                 .ThenBy(x => x.ContentHash, StringComparer.Ordinal)
                 .ThenBy(x => x.Id)
-                .Select((item, turn) => (Item: item, Turn: turn, Rank: Rank(group.Key))))
+                .Select((item, turn) => (Item: item, Turn: turn, Rank: Rank(group.Key.Signal))))
             .OrderBy(x => x.Turn)
             .ThenBy(x => x.Rank)
             .Select(x => x.Item);
@@ -186,6 +225,74 @@ public sealed class InvestigationContextBuilder
             );
         }
     }
+
+    // Names the request by its number: the report trusts this list, and the service name is text of the AI.
+    private static IEnumerable<string> Limitations(EvidenceRequest request, int index)
+    {
+        string subject = string.Create(CultureInfo.InvariantCulture, $"The answer to evidence request {index + 1}");
+        if (request.Outcome != EvidenceRequestOutcome.Rejected && request.ErrorMessage is { } message)
+        {
+            yield return request.Outcome == EvidenceRequestOutcome.Failed
+                ? $"{subject} is missing: {message}"
+                : $"{subject} is incomplete: one source failed: {message}";
+        }
+
+        if (request.IsTruncated)
+        {
+            yield return request.CoveredUntil is { } until
+                ? string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{subject} is incomplete: only the earliest entries were kept, up to {until:yyyy-MM-ddTHH:mm:ssZ}."
+                )
+                : $"{subject} is incomplete: there was more data than the limits allow.";
+        }
+
+        if (request.WithheldCount > 0)
+        {
+            yield return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{subject} is incomplete: {request.WithheldCount} item(s) could not be made safe to store or lay outside the time range."
+            );
+        }
+    }
+
+    // Of the rejected ones only the reason and the number: their text is free text of the AI.
+    private ContextRequests Describe(IReadOnlyList<EvidenceRequest> requests, int maximumCharacters)
+    {
+        List<ContextRequest> answered = [];
+        foreach ((int index, EvidenceRequest request) in requests.Index().Where(x => x.Item.Outcome != EvidenceRequestOutcome.Rejected))
+        {
+            ContextRequest described = this.Describe(request, index + 1);
+            maximumCharacters -= EvidenceJson.Serialize(described).Length;
+            if (maximumCharacters < 0)
+            {
+                break;
+            }
+
+            answered.Add(described);
+        }
+
+        return new ContextRequests(
+            answered,
+            requests.Where(x => x.Outcome == EvidenceRequestOutcome.Rejected)
+                .GroupBy(x => x.ErrorMessage ?? "")
+                .Select(x => new ContextRejection(x.Key, x.Count()))
+                .ToArray()
+        );
+    }
+
+    private ContextRequest Describe(EvidenceRequest request, int number) =>
+        new(
+            number,
+            request.Signal is { } signal ? this.Redact(signal) : null,
+            request.ServiceName is { } service ? this.Redact(service) : null,
+            request.From,
+            request.To,
+            request.Outcome,
+            request.ItemCount,
+            request.CoveredUntil,
+            request.ErrorMessage
+        );
 
     // The operator can add a rule after the evidence was stored, so it is redacted again before it is sent.
     private ContextEvidence? Clean(EvidenceItem item, string name)
@@ -250,7 +357,8 @@ public sealed class InvestigationContextBuilder
     private sealed record ContextDocument(
         ContextInvestigation Investigation,
         IReadOnlyList<ContextEvidence> Evidence,
-        ContextMetadata CollectionMetadata
+        ContextMetadata CollectionMetadata,
+        EvidenceAllowance? Allowance
     );
 
     private sealed record ContextInvestigation(
@@ -276,7 +384,24 @@ public sealed class InvestigationContextBuilder
         int TotalEvidenceCount,
         int IncludedEvidenceCount,
         IReadOnlyList<ContextSource> Sources,
-        IReadOnlyList<string> Limitations
+        IReadOnlyList<string> Limitations,
+        ContextRequests? EvidenceRequests
+    );
+
+    private sealed record ContextRequests(IReadOnlyList<ContextRequest> Answered, IReadOnlyList<ContextRejection> Rejected);
+
+    private sealed record ContextRejection(string Reason, int Count);
+
+    private sealed record ContextRequest(
+        int Number,
+        string? Signal,
+        string? Service,
+        DateTimeOffset? From,
+        DateTimeOffset? To,
+        EvidenceRequestOutcome Outcome,
+        int ItemCount,
+        DateTimeOffset? CoveredUntil,
+        string? Message
     );
 
     private sealed record ContextSource(

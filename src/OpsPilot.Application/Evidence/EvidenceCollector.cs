@@ -12,6 +12,8 @@ using OpsPilot.Integrations.Abstractions;
 
 namespace OpsPilot.Application.Evidence;
 
+public sealed record CollectedRequest(EvidenceRequest Request, IReadOnlyList<EvidenceItem> Items);
+
 public sealed partial class EvidenceCollector
 {
     // The rest of the job's time is for saving. A job that runs out of time fails the whole investigation.
@@ -100,6 +102,154 @@ public sealed partial class EvidenceCollector
         return all.All(x => x.Outcome == CollectionOutcome.Failed) ? EvidenceErrors.NoSourceAvailable : new Success();
     }
 
+    public async Task<IReadOnlyList<EvidenceSignal>> ListRequestableSignalsAsync(
+        InvestigationDetails investigation,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(investigation);
+
+        IReadOnlyList<Integration> selected = await this.ListUsableAsync(investigation, cancellationToken);
+
+        return [.. Enum.GetValues<EvidenceSignal>().Where(x => selected.Any(y => SourcePlan.Supports(y, x, this._providers)))];
+    }
+
+    // Asks every integration of the investigation that has the signal. The caller has checked the request and saves the answer.
+    public async Task<CollectedRequest> CollectRequestedAsync(
+        InvestigationDetails investigation,
+        EvidenceRequestKey key,
+        RequestedEvidence requested,
+        EvidenceSignal signal,
+        QueryTimeRange range,
+        EvidenceRequestOptions options,
+        Dictionary<Guid, Error> stopped,
+        CancellationToken queries,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(investigation);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(requested);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(stopped);
+
+        Integration[] sources =
+            [.. (await this.ListUsableAsync(investigation, cancellationToken)).Where(x => SourcePlan.Supports(x, signal, this._providers))];
+        if (sources.Length == 0)
+        {
+            return new CollectedRequest(
+                EvidenceRequest.Failed(key, requested, EvidenceRequestErrors.UnknownSignal, this._timeProvider.GetUtcNow()),
+                []
+            );
+        }
+
+        var share = new EvidenceShare(
+            Math.Clamp(options.MaximumItemsPerRequest / sources.Length, 1, this._limits.MaximumLogEntries),
+            options.MaximumBytesPerRequest / sources.Length
+        );
+        // The sources run in parallel, but the repository can do one thing at a time.
+        using var repository = new SemaphoreSlim(1);
+        var results = new CollectedSignal[sources.Length];
+        await Parallel.ForAsync(
+            0,
+            sources.Length,
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = this._options.MaximumConcurrentSources,
+                CancellationToken = cancellationToken,
+            },
+            async (index, _) =>
+            {
+                Integration source = sources[index];
+                var sourceKey = new EvidenceCollectionKey(
+                    investigation.WorkspaceId,
+                    investigation.Id,
+                    source.Id,
+                    signal,
+                    source.ProviderType.ToString(),
+                    key.JobId,
+                    key.Id
+                );
+                if (stopped.TryGetValue(source.Id, out Error? refusal))
+                {
+                    results[index] = this.Failed(sourceKey, refusal);
+                    return;
+                }
+
+                var query = new SignalQuery(signal, source.Settings.ServiceLabel, requested.ServiceName, range);
+                try
+                {
+                    results[index] = await this.OpenAsync(sourceKey, repository, queries) switch
+                    {
+                        IntegrationConnection connection =>
+                            await this.QuerySignalAsync(sourceKey, query, connection, share, share, queries),
+                        Error error => this.Failed(sourceKey, error),
+                    };
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    results[index] = this.Failed(sourceKey, ProviderErrors.Timeout);
+                }
+            }
+        );
+
+        foreach ((Integration source, CollectedSignal result) in sources.Zip(results))
+        {
+            if (result.Error is { } failure && StopsSource(failure))
+            {
+                stopped[source.Id] = failure;
+            }
+        }
+
+        return this.Combine(key, requested, results);
+    }
+
+    private CollectedRequest Combine(EvidenceRequestKey key, RequestedEvidence requested, CollectedSignal[] results)
+    {
+        DateTimeOffset now = this._timeProvider.GetUtcNow();
+        Error? failure = results.Select(x => x.Error).FirstOrDefault(x => x is not null);
+        CollectedSignal[] answered = [.. results.Where(x => x.Error is null)];
+        if (answered.Length == 0)
+        {
+            return new CollectedRequest(EvidenceRequest.Failed(key, requested, failure!, now), []);
+        }
+
+        // Logs arrive oldest first, so a cut answer ends at its last entry. Unknown for one source means unknown for all.
+        DateTimeOffset?[] ends =
+        [
+            .. answered.Where(x => x.Collection.IsTruncated)
+                .Select(x => x.Items.LastOrDefault(y => y.Type == EvidenceType.Log)?.EventTimestamp),
+        ];
+        DateTimeOffset? coveredUntil = ends.Contains(null) ? null : ends.Min();
+
+        return new CollectedRequest(
+            EvidenceRequest.Answered(
+                key,
+                requested,
+                new EvidenceRequestAnswer(
+                    string.Join('\n', answered.Select(x => x.Collection.Query)),
+                    answered.Sum(x => x.Collection.ItemCount),
+                    answered.Sum(x => x.Collection.WithheldCount),
+                    answered.Any(x => x.Collection.IsTruncated),
+                    coveredUntil,
+                    failure
+                ),
+                now
+            ),
+            [.. answered.SelectMany(x => x.Items)]
+        );
+    }
+
+    private async Task<IReadOnlyList<Integration>> ListUsableAsync(
+        InvestigationDetails investigation,
+        CancellationToken cancellationToken
+    ) =>
+    [
+        .. (await this._integrations.ListSelectedAsync(investigation.WorkspaceId, investigation.IntegrationIds, cancellationToken))
+            .Where(x => x.DeletedAt is null && x.Status != IntegrationStatus.Disabled)
+            .OrderBy(x => x.Id),
+    ];
+
     private async Task<CollectedSignal[]> QueryAsync(
         InvestigationDetails investigation,
         ClaimedJob job,
@@ -186,7 +336,14 @@ public sealed partial class EvidenceCollector
                     result = await this.OpenAsync(key, repository, queries) switch
                     {
                         IntegrationConnection connection =>
-                            await this.QuerySignalAsync(key, queryFor(signal), connection, plan, queries),
+                            await this.QuerySignalAsync(
+                                key,
+                                queryFor(signal),
+                                connection,
+                                new EvidenceShare(plan.MetricSeriesPerQuery, plan.BytesPerQuery),
+                                new EvidenceShare(plan.LogEntriesPerQuery, plan.BytesPerQuery),
+                                queries
+                            ),
                         Error error => this.Failed(key, error),
                     };
                 }
@@ -248,12 +405,13 @@ public sealed partial class EvidenceCollector
         EvidenceCollectionKey key,
         SignalQuery query,
         IntegrationConnection connection,
-        SourcePlan plan,
+        EvidenceShare metricShare,
+        EvidenceShare logShare,
         CancellationToken cancellationToken
     )
     {
         if (this._providers.Get<IMetricsProvider>(connection.ProviderType).Value is IMetricsProvider metrics
-            && query.Signal != EvidenceSignal.ErrorLogs)
+            && query.Signal is not (EvidenceSignal.ErrorLogs or EvidenceSignal.Logs))
         {
             return await metrics.CollectAsync(connection, query, cancellationToken) switch
             {
@@ -264,7 +422,7 @@ public sealed partial class EvidenceCollector
                         key,
                         query,
                         result,
-                        new EvidenceShare(plan.MetricSeriesPerQuery, plan.BytesPerQuery),
+                        metricShare,
                         now,
                         cancellationToken
                     )
@@ -275,7 +433,7 @@ public sealed partial class EvidenceCollector
 
         if (this._providers.Get<ILogsProvider>(connection.ProviderType).Value is ILogsProvider logs)
         {
-            return await logs.CollectAsync(connection, query, plan.LogEntriesPerQuery, cancellationToken) switch
+            return await logs.CollectAsync(connection, query, logShare.Items, cancellationToken) switch
             {
                 LogSignalResult result => this.Collected(
                     key,
@@ -284,7 +442,7 @@ public sealed partial class EvidenceCollector
                         key,
                         query,
                         result,
-                        new EvidenceShare(plan.LogEntriesPerQuery, plan.BytesPerQuery),
+                        logShare,
                         now,
                         cancellationToken
                     )

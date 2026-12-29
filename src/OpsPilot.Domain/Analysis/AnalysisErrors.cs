@@ -66,7 +66,7 @@ public static class AnalysisErrors
         Error.NotFound("Analysis.RequestNotFound", "The AI request does not exist.");
 
     public static readonly Error SettingsRequired =
-        Error.Validation("Analysis.SettingsRequired", "Send analysisEnabled, defaultProviderId or both.");
+        Error.Validation("Analysis.SettingsRequired", "Send analysisEnabled, defaultProviderId or evidenceRequestsEnabled.");
 
     public static readonly Error ProviderRequired =
         Error.Validation("Analysis.ProviderRequired", "Choose the AI provider for the analysis.");
