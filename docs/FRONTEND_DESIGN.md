@@ -643,13 +643,13 @@ Suggested sections:
 
 1. Problem, as reported. Also shown while the investigation runs and after it failed.
 2. Result: the most likely cause with its confidence and the severity, then the answer in a few sentences. On a wide screen it stands next to the problem, and both share one link in the navigation.
-3. Cause chain: the events in order, then the most likely cause.
+3. Cause chain: from the reported problem back to its cause, then the events in order, then the most likely cause.
 4. Impact.
 5. Fixes: fix it now, prevent it next time, check next.
 6. What is missing.
 7. Other possible causes and what the evidence shows.
 
-The RCA document has the same kind of navigation over its own sections. "Write again" replaces its text with a new draft after a question. With several analyses the person chooses one, and the newest is preselected.
+The RCA document has the same kind of navigation over its own sections. "Write again" replaces its text with a new draft after a question. With several analyses the person chooses one, and the newest is preselected. A draft from an analysis without a chain of causes says so and names the next step, and "Write again" is off for such an analysis.
 
 While a stored investigation is analyzed again, its header says so on every tab. When the analysis ends, a message with a link to the new version appears on any page of the workspace and stays until the person closes it.
 

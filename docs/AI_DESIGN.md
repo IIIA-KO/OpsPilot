@@ -408,7 +408,7 @@ The model must be instructed to:
 
 ### 6.2 System Instructions
 
-The instructions are `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v5.md`, with their JSON Schema in `investigation-analysis.v5.schema.json` beside it. The examples in §7 are illustrative; the schema file is the contract. A change to either is a new version (D-43).
+The instructions are `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v6.md`, with their JSON Schema in `investigation-analysis.v6.schema.json` beside it. The examples in §7 are illustrative; the schema file is the contract. A change to either is a new version (D-43).
 
 The person who starts an investigation describes the problem and its bad effect. Both go to the model as `description` and `impact`, with secrets removed. The model explains this problem first and says so when the evidence does not show it. The report of a person is a claim, never evidence.
 
@@ -653,11 +653,11 @@ A completed analysis produces a draft of a root cause analysis document. The app
 
 - Problem statement: `problemStatement`, in the style of an incident report. Never a cause. A result from before schema 1.1 has none, so the report of the person takes its place.
 - Resources: which logs and metrics were used. People add tickets and dashboards.
-- Root cause analysis: `causeChain` as a list that starts with the reported problem and ends with the root cause, one sentence that names the root cause, what is still to verify, and `plainExplanation` for readers without technical knowledge.
+- Root cause analysis: `causeChain` as a list that starts with the reported problem and ends with the root cause, and one short sentence that names the root cause. Nothing else, so that a reader goes through the investigation in seconds. The chain has every step that is needed to explain the problem and no other: 2 or 3 for a simple incident, more than 12 for a complicated one. Only the schema has a technical limit of 30, as for other lists. Every step but the last ends with "because" when the cause is rated `Medium` or `High`. This section never lists events in order: a result from before schema 1.2 has no chain, so only the root cause is written, and the site asks for a new analysis.
 - Systemic impact.
 - Actions: proposed mitigations, marked as not done.
 - Remediations: proposed permanent fixes, grouped by `area`, then the order in which they go live.
-- Investigation: a dated entry that tells the same chain. Each step is a short paragraph followed by its evidence, and leads to the next step. Then the evidence against the cause, other hypotheses, next checks and any other evidence that the document names.
+- Investigation: a dated entry that tells the same chain. Each step is a short paragraph followed by its evidence, and leads to the next step. Then `plainExplanation` for readers without technical knowledge, what is still to verify, the evidence against the cause, other hypotheses, next checks and any other evidence that the document names.
 - Open questions.
 
 Rules for the text:

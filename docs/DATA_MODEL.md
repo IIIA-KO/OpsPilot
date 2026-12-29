@@ -640,7 +640,7 @@ Previous results should remain available for comparison and debugging.
 
 There is no status: only valid results are stored. A failed first analysis is a failed investigation with a reason; a failed later one is a failed AnalysisRun (§5.7.3).
 
-The content follows `investigation-analysis.v5.schema.json` (AI_DESIGN §7), with evidence IDs in place of the short names (AI_DESIGN §8.3).
+The content follows `investigation-analysis.v6.schema.json` (AI_DESIGN §7), with evidence IDs in place of the short names (AI_DESIGN §8.3).
 
 ### Validation Rules
 

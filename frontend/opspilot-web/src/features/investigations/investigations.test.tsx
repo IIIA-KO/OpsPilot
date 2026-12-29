@@ -764,6 +764,32 @@ describe("the RCA document", () => {
     });
   });
 
+  it.each([
+    [1, /choose Analyze again/i],
+    [2, /to use the newest analysis/],
+  ])(
+    "says how to get a chain of causes when the draft has none and there are %i analyses",
+    async (analyses, advice) => {
+      const server = serverWith(investigation, "Owner", analyses);
+      server.routes[`GET ${one}/rca-document`] = { body: rcaDocument };
+      server.routes[`GET ${one}/results/1`] = {
+        body: { ...result, analysis: { ...result.analysis, causeChain: [] } },
+      };
+      const { user } = renderApp(`${one}/rca`);
+      expect(await screen.findByText(advice)).toBeVisible();
+
+      await user.click(screen.getByRole("button", { name: "Write again" }));
+      const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Write again",
+      });
+      if (analyses === 1) {
+        expect(confirm).toBeDisabled();
+      } else {
+        expect(confirm).toBeEnabled();
+      }
+    },
+  );
+
   it("shows evidence as a box and leads to it from other sections", async () => {
     const server = serverWith();
     server.routes[`GET ${one}/rca-document`] = {

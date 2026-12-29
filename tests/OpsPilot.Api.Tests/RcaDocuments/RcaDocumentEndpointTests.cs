@@ -55,12 +55,6 @@ public sealed class RcaDocumentEndpointTests : IClassFixture<InvestigationApiFac
 
             Root cause (likely, medium confidence, not confirmed yet):
             Queries waited.
-
-            Need to verify:
-            - Slow query log
-
-            In plain language:
-            The database probably answered too slowly.
             """,
             sections.GetProperty("causeChain").GetString());
         Assert.Equal(

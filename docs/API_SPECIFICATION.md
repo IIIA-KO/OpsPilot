@@ -1450,7 +1450,7 @@ Response: `200 OK` with the main result: the one that somebody chose (§15.8), o
   "model": {
     "provider": "Anthropic",
     "name": "configured-model",
-    "promptVersion": "investigation-analysis.v5",
+    "promptVersion": "investigation-analysis.v6",
     "providerId": "0198...",
     "providerName": "Claude"
   },
@@ -1492,7 +1492,7 @@ Response: `200 OK` with the main result: the one that somebody chose (§15.8), o
 }
 ```
 
-`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v5.schema.json`, which owns its fields and enum values. Only the evidence fields differ: the schema has the short names that the model sees, and the API returns evidence IDs. `confidenceChanges` comes from OpsPilot and not from the model: it lists the ratings that were lowered (`AI_DESIGN.md` §7.8). `hypothesisId` is null for the overall confidence. `evidenceNames` maps the short names to evidence IDs, because the model also uses them in its sentences. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them. `evidence` counts the evidence that fitted into the request and all evidence of the investigation. `evidence`, `providerId` and `providerName` are null for results from before Phase 5.4.
+`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v6.schema.json`, which owns its fields and enum values. Only the evidence fields differ: the schema has the short names that the model sees, and the API returns evidence IDs. `confidenceChanges` comes from OpsPilot and not from the model: it lists the ratings that were lowered (`AI_DESIGN.md` §7.8). `hypothesisId` is null for the overall confidence. `evidenceNames` maps the short names to evidence IDs, because the model also uses them in its sentences. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them. `evidence` counts the evidence that fitted into the request and all evidence of the investigation. `evidence`, `providerId` and `providerName` are null for results from before Phase 5.4.
 
 All texts are AI output. Render them as text, never as HTML.
 

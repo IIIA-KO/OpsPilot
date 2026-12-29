@@ -2,7 +2,7 @@ namespace OpsPilot.AI.Abstractions;
 
 public static class AnalysisPrompt
 {
-    public const string Version = "investigation-analysis.v5";
+    public const string Version = "investigation-analysis.v6";
 
     public static string Instructions { get; } = PromptFiles.Read($"{Version}.md");
 

@@ -124,17 +124,13 @@ internal sealed partial class RcaSeed
     {
         LikelyCause? cause = draft.LikelyCause;
         bool leadsToCause = cause is { Confidence: > Rating.Low } && cause.Id == report.Hypotheses[0].Id && report.CauseChain.Count > 1;
-        string? events = report.CauseChain.Count == 0
-            ? this.Titled("Events in order:", draft.Timeline.Select(x =>
-                $"{Time(x.Time)}: {this.Text(x.Description)}{this._citations.InBrackets(x.EvidenceIds)}"))
-            : this.Titled(
-                leadsToCause ? "Chain of causes, from the problem to the root cause:" : "What the evidence shows so far:",
-                report.CauseChain.Select((x, i) => this.Step(x, leadsToCause && i < report.CauseChain.Count - 1)));
 
         return Paragraphs([
-            events,
+            this.Titled(
+                leadsToCause ? "Chain of causes, from the problem to the root cause:" : "What the evidence shows so far:",
+                report.CauseChain.Select((x, i) => this.Step(x, leadsToCause && i < report.CauseChain.Count - 1)),
+                RcaSections.SectionMaxLength),
             this.RootCause(cause),
-            report.PlainExplanation is { } explanation ? $"In plain language:\n{this.Text(explanation)}" : null,
         ]);
     }
 
@@ -152,12 +148,8 @@ internal sealed partial class RcaSeed
         { Confidence: Rating.Low } => Paragraphs([
             "Root cause:\nNot established. The evidence supports only a hypothesis.",
             $"Hypothesis: {this.Text(cause.Description)}",
-            this.Titled("Need to verify:", cause.WouldConfirm.Select(this.Text)),
         ]),
-        _ => Paragraphs([
-            $"Root cause (likely, {Lower(cause.Confidence)} confidence, not confirmed yet):\n{this.Text(cause.Description)}",
-            this.Titled("Need to verify:", cause.WouldConfirm.Select(this.Text)),
-        ]),
+        _ => $"Root cause (likely, {Lower(cause.Confidence)} confidence, not confirmed yet):\n{this.Text(cause.Description)}",
     };
 
     private string Impact(AnalysisReport report) =>
@@ -210,6 +202,7 @@ internal sealed partial class RcaSeed
             parts.Add(this._citations.Blocks(evidence));
         }
 
+        parts.Add(report.PlainExplanation is { } explanation ? $"In plain language:\n{this.Text(explanation)}" : null);
         if (draft.LikelyCause is { } cause)
         {
             parts.Add($"Assessment of the likely cause:\n{this.Text(cause.Reasoning)}");
@@ -219,6 +212,7 @@ internal sealed partial class RcaSeed
                 parts.Add(this._citations.Blocks(cause.ContradictingEvidenceIds));
             }
 
+            parts.Add(this.Titled("Need to verify:", cause.WouldConfirm.Select(this.Text)));
             parts.Add(this.Titled("Would rule it out:", cause.WouldDisprove.Select(this.Text)));
         }
 
@@ -258,8 +252,8 @@ internal sealed partial class RcaSeed
         return this._citations.Expand(line);
     }
 
-    private string? Titled(string title, IEnumerable<string> items) =>
-        this.List(items) is { Length: > 0 } list ? $"{title}\n{list}" : null;
+    private string? Titled(string title, IEnumerable<string> items, int shortMaxLength = ShortListMaxLength) =>
+        this.List(items, shortMaxLength) is { Length: > 0 } list ? $"{title}\n{list}" : null;
 
     private static string Paragraphs(IEnumerable<string?> parts) =>
         string.Join("\n\n", parts.Where(x => !string.IsNullOrWhiteSpace(x))).ReplaceLineEndings("\n").Trim();
@@ -267,13 +261,13 @@ internal sealed partial class RcaSeed
     private static string Time(DateTimeOffset time) =>
         string.Create(CultureInfo.InvariantCulture, $"{time.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC");
 
-    private string List(IEnumerable<string> items)
+    private string List(IEnumerable<string> items, int shortMaxLength = ShortListMaxLength)
     {
         var list = new StringBuilder();
         int left = 0;
         foreach (string item in items)
         {
-            if (left > 0 || this._isShort && list.Length + item.Length > ShortListMaxLength)
+            if (left > 0 || this._isShort && list.Length + item.Length > shortMaxLength)
             {
                 left++;
             }

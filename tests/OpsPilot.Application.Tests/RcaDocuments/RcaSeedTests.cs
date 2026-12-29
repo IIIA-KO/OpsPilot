@@ -70,7 +70,7 @@ public sealed class RcaSeedTests
 
         RcaSections sections = Seed(Chained(items), items);
 
-        Assert.StartsWith(
+        Assert.Equal(
             """
             Chain of causes, from the problem to the root cause:
             - 2026-12-20 14:12:00 UTC: Orders failed (Evidence 1) because
@@ -78,9 +78,9 @@ public sealed class RcaSeedTests
             - 2026-12-20 14:10:00 UTC: a reload cut the pool (Evidence 3).
 
             Root cause (likely, medium confidence, not confirmed yet):
+            Queries waited.
             """,
-            sections.CauseChain,
-            StringComparison.Ordinal);
+            sections.CauseChain);
         Assert.StartsWith(
             """
             2026-12-20, analysis of the collected evidence
@@ -145,7 +145,8 @@ public sealed class RcaSeedTests
         RcaSections sections = Seed(report, items);
 
         Assert.Contains("The pool was full.\n\n> Evidence 1: api error log [E1]", sections.Investigation, StringComparison.Ordinal);
-        Assert.StartsWith("Events in order:\n- 2026-12-20 14:10:00 UTC: Queries wait. (Evidence 1)", sections.CauseChain, StringComparison.Ordinal);
+        Assert.StartsWith("Root cause (likely, medium confidence, not confirmed yet):\nQueries waited.", sections.CauseChain, StringComparison.Ordinal);
+        Assert.DoesNotContain("Queries wait.", sections.CauseChain, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -276,9 +277,9 @@ public sealed class RcaSeedTests
         EvidenceItem[] items = [Log("pool is full", 10)];
         AnalysisReport report = Report(items) with { PlainExplanation = "The first error is E1 (E1). E7 is a zone." };
 
-        Assert.EndsWith(
+        Assert.Contains(
             "The first error is Evidence 1 (Evidence 1). E7 is a zone.",
-            Seed(report, items).CauseChain,
+            Seed(report, items).Investigation,
             StringComparison.Ordinal);
     }
 
@@ -299,10 +300,10 @@ public sealed class RcaSeedTests
         EvidenceItem[] items = [.. Enumerable.Range(0, 36).Select(x => Log($"error {x} {new string('x', 400)}", x))];
         AnalysisReport report = Report(items) with
         {
-            Timeline = [.. Enumerable.Range(0, 12).Select(x => new TimelineEntry(
-                Now.AddMinutes(x - 60),
-                $"Event {x} {string.Concat(Enumerable.Repeat("happened ", 60))}",
-                [.. items.Skip(x * 3).Take(3).Select(y => y.Id)]))],
+            CauseChain = [.. Enumerable.Range(0, 20).Select(x => new CauseStep(
+                $"step {x} {string.Concat(Enumerable.Repeat("happened ", 50))}",
+                "The log shows it.",
+                [items[x].Id]))],
             PlainExplanation = "The database was busy.",
         };
 
@@ -311,9 +312,10 @@ public sealed class RcaSeedTests
         Assert.InRange(sections.Investigation.Length, 1, RcaSections.SectionMaxLength);
 
         Assert.InRange(chain.Length, 1, RcaSections.SectionMaxLength);
-        Assert.All(Enumerable.Range(0, 12), x => Assert.Contains($": Event {x} ", chain, StringComparison.Ordinal));
+        Assert.All(Enumerable.Range(0, 20), x => Assert.Contains($": step {x} ", chain, StringComparison.Ordinal));
+        Assert.Equal(19, chain.Split(" because\n").Length - 1);
         Assert.Contains("Root cause (likely", chain, StringComparison.Ordinal);
-        Assert.EndsWith("The database was busy.", chain, StringComparison.Ordinal);
+        Assert.Contains("In plain language:\nThe database was busy.", sections.Investigation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -342,10 +344,12 @@ public sealed class RcaSeedTests
         AnalysisReport report = Report([]);
         report = report with { Hypotheses = [report.Hypotheses[0] with { Confidence = Rating.Low }] };
 
-        string chain = Seed(report, []).CauseChain;
+        RcaSections sections = Seed(report, []);
+        string chain = sections.CauseChain;
 
         Assert.Contains("Root cause:\nNot established.", chain, StringComparison.Ordinal);
-        Assert.Contains("Hypothesis: Queries waited.\n\nNeed to verify:\n- Slow query log", chain, StringComparison.Ordinal);
+        Assert.EndsWith("Hypothesis: Queries waited.", chain, StringComparison.Ordinal);
+        Assert.Contains("Need to verify:\n- Slow query log", sections.Investigation, StringComparison.Ordinal);
     }
 
     [Fact]

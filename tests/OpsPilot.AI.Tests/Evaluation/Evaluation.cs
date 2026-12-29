@@ -66,6 +66,8 @@ internal sealed record Evaluation(
             problems.Add("does not say what is missing");
         }
 
+        problems.AddRange(report.CauseChain.Where(x => x.Statement.Split(' ').Length > 25)
+            .Select(x => $"has a long step in the chain of causes: '{x.Statement}'"));
         problems.AddRange(report.Timeline
             .Where(x => !context.Json.Contains(x.Time.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture), StringComparison.Ordinal))
             .Select(x => string.Create(CultureInfo.InvariantCulture, $"invents the time {x.Time:HH:mm:ss}")));
