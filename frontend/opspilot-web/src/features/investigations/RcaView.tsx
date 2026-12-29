@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Pencil, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useBlocker } from "react-router";
@@ -20,6 +21,7 @@ import {
   sectionNames,
   sectionOrder,
   type RcaDocument,
+  type Report,
   type SectionName,
   type Sections,
 } from "./api";
@@ -167,6 +169,10 @@ function PlainText({
   });
 }
 
+// Without a likely cause an empty chain is a correct answer, so a new analysis would not help.
+const lacksChain = ({ causeChain, hypotheses }: Report) =>
+  causeChain.length === 0 && hypotheses.length > 0;
+
 function VersionField({
   data,
   value,
@@ -180,9 +186,7 @@ function VersionField({
   const chosen = useQuery(resultQuery(workspaceId, data.investigation.id, value));
   const items = data.results.data?.items ?? [];
   const isOlder =
-    chosen.isSuccess &&
-    !chosen.isPlaceholderData &&
-    chosen.data.analysis.causeChain.length === 0;
+    chosen.isSuccess && !chosen.isPlaceholderData && lacksChain(chosen.data.analysis);
 
   return (
     <div className="grid gap-3">
@@ -409,6 +413,11 @@ function Reader({
   const newest = data.results.data?.items.at(-1)?.version ?? document.resultVersion;
   const [chosen, setChosen] = useState<number>();
   const version = chosen ?? newest;
+  const replacement = useQuery(resultQuery(workspaceId, investigation.id, version));
+  const cannotReplace =
+    replacement.isSuccess &&
+    !replacement.isPlaceholderData &&
+    lacksChain(replacement.data.analysis);
   const startAgain = useMutation({
     mutationFn: (revision: number) =>
       investigationsApi.createRca(workspaceId, investigation.id, version, revision),
@@ -446,9 +455,9 @@ function Reader({
   return (
     <article className="grid gap-6">
       <DocumentNav sections={document.sections} />
-      <div className="grid gap-x-10 gap-y-6 @min-[54rem]:grid-cols-[minmax(0,1fr)_17rem]">
-        <div className="flex flex-wrap items-center justify-between gap-3 @min-[54rem]:sticky @min-[54rem]:top-20 @min-[54rem]:order-last @min-[54rem]:grid @min-[54rem]:self-start @min-[54rem]:border @min-[54rem]:border-line @min-[54rem]:bg-panel @min-[54rem]:p-4">
-          <div className="text-[14px] text-mute">
+      <div className="grid gap-1.5 border-b border-line pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-2.5 text-[14px] text-mute">
             <Status shape={document.status === "approved" ? "done" : "waiting"}>
               {document.status === "approved" ? "Approved" : "Draft"}
             </Status>
@@ -466,25 +475,35 @@ function Reader({
               )}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="-ml-3.5 flex flex-wrap items-center">
+            {data.mayEdit && (
+              <Button look="quiet" onClick={onEdit}>
+                <Pencil aria-hidden="true" size={16} />
+                Edit
+              </Button>
+            )}
+            {data.mayEdit && (
+              <Button
+                look="quiet"
+                onClick={() => {
+                  setReplacing(document.revision);
+                }}
+              >
+                <RefreshCw aria-hidden="true" size={16} />
+                Write again
+              </Button>
+            )}
             <Button
+              look="quiet"
+              aria-label="Download Markdown"
               onClick={download}
               disabled={
                 !source.isSuccess || source.isPlaceholderData || !data.evidence.isSuccess
               }
             >
-              Download Markdown
+              <Download aria-hidden="true" size={16} />
+              Download
             </Button>
-            {data.mayEdit && <Button onClick={onEdit}>Edit</Button>}
-            {data.mayEdit && (
-              <Button
-                onClick={() => {
-                  setReplacing(document.revision);
-                }}
-              >
-                Write again
-              </Button>
-            )}
             {canManage && document.status === "draft" && (
               <Button
                 look="primary"
@@ -497,60 +516,71 @@ function Reader({
               </Button>
             )}
           </div>
-          <p className="text-[13px] text-mute">
-            The document quotes logs and metrics. Read it before you share it outside your
-            team.
-          </p>
         </div>
-        <div className="grid min-w-0 content-start gap-6">
-          {failed.length > 0 && (
+        <p className="text-[13px] text-mute">
+          The document quotes logs and metrics. Read it before you share it outside your
+          team.
+        </p>
+      </div>
+      <div className="grid min-w-0 content-start gap-6">
+        {failed.length > 0 && (
+          <Notice tone="warn">
+            <p>
+              The analysis or the evidence behind this document did not load, so the
+              download is off and evidence names may not be links.
+            </p>
+            <Button
+              busy={failed.some((item) => item.isFetching)}
+              onClick={() => {
+                failed.forEach((item) => void item.refetch());
+              }}
+            >
+              Try again
+            </Button>
+          </Notice>
+        )}
+        {data.mayEdit &&
+          document.status === "draft" &&
+          source.isSuccess &&
+          !source.isPlaceholderData &&
+          lacksChain(source.data.analysis) && (
             <Notice tone="warn">
-              <p>
-                The analysis or the evidence behind this document did not load, so the
-                download is off and evidence names may not be links.
-              </p>
-              <Button
-                busy={failed.some((item) => item.isFetching)}
-                onClick={() => {
-                  failed.forEach((item) => void item.refetch());
-                }}
-              >
-                Try again
-              </Button>
+              This draft comes from an older analysis that has no chain of causes.{" "}
+              {newest === document.resultVersion
+                ? "Choose Analyze again. When it is finished, choose Write again."
+                : "Choose Write again to use the newest analysis."}
             </Notice>
           )}
-          {approve.isError && <Notice tone="bad">{messageOf(approve.error)}</Notice>}
-          {startAgain.isError && (
-            <Notice tone="bad">{messageOf(startAgain.error)}</Notice>
-          )}
-          {sectionOrder.map((name) => (
-            <section
-              key={name}
-              id={sectionId(name)}
-              tabIndex={-1}
-              className="grid scroll-mt-28 gap-2 outline-none"
-            >
-              <h3 className="text-lg font-semibold">{sectionNames[name]}</h3>
-              <div className="grid max-w-[72ch] gap-3">
-                {document.sections[name] === "" ? (
-                  <p className="text-mute">Nothing written yet. {hints[name]}</p>
-                ) : (
-                  <PlainText
-                    text={document.sections[name]}
-                    shown={shown}
-                    isSource={name === "investigation"}
-                  />
-                )}
-              </div>
-            </section>
-          ))}
-        </div>
+        {approve.isError && <Notice tone="bad">{messageOf(approve.error)}</Notice>}
+        {startAgain.isError && <Notice tone="bad">{messageOf(startAgain.error)}</Notice>}
+        {sectionOrder.map((name) => (
+          <section
+            key={name}
+            id={sectionId(name)}
+            tabIndex={-1}
+            className="grid scroll-mt-28 gap-2 outline-none"
+          >
+            <h3 className="text-lg font-semibold">{sectionNames[name]}</h3>
+            <div className="grid max-w-[72ch] gap-3">
+              {document.sections[name] === "" ? (
+                <p className="text-mute">Nothing written yet. {hints[name]}</p>
+              ) : (
+                <PlainText
+                  text={document.sections[name]}
+                  shown={shown}
+                  isSource={name === "investigation"}
+                />
+              )}
+            </div>
+          </section>
+        ))}
       </div>
       <ConfirmDialog
         open={replacing !== null}
         title="Write the document again?"
         confirmLabel="Write again"
         danger
+        disabled={cannotReplace}
         busy={startAgain.isPending}
         onConfirm={() => {
           if (replacing !== null) {

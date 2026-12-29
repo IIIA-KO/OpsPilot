@@ -2,7 +2,7 @@ import { LoaderCircle } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
 
-type Look = "primary" | "plain" | "danger";
+type Look = "primary" | "plain" | "quiet" | "danger";
 
 const base =
   "relative inline-flex min-h-9 pointer-coarse:min-h-11 items-center justify-center gap-2 rounded-ui border px-3.5 py-1.5 font-medium no-underline transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
@@ -10,6 +10,7 @@ const base =
 const looks: Record<Look, string> = {
   primary: "border-accent bg-accent text-on-accent hover:opacity-90",
   plain: "border-line bg-panel text-ink hover:bg-soft",
+  quiet: "border-transparent text-mute hover:bg-soft hover:text-ink",
   danger: "border-bad bg-panel text-bad hover:bg-bad-soft",
 };
 

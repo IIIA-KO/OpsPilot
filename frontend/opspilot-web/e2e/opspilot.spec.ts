@@ -334,6 +334,8 @@ test("the owner turns the analysis into an approved RCA document", async ({ page
   await page.getByLabel("Problem statement").fill("Orders failed for four minutes.");
   await checkPage(page, "rca-edit");
   await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+  await page.screenshot({ path: "test-results/pages/rca-draft.png" });
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText("Approved", { exact: true })).toBeVisible();
   await checkPage(page, "rca");
