@@ -569,6 +569,26 @@ The application should:
 5. Apply redaction.
 6. Enforce final context budgets.
 
+### 11.4 Evidence Requests of the AI
+
+Section `EvidenceRequests`, read by the Worker (ADR 0039). It applies only to workspaces that have switched evidence requests on. The Worker refuses to start with values outside these ranges.
+
+| Setting | Default | Range | Description |
+|---|---:|---|---|
+| MaximumRounds | 2 | 0 to 5 | How often the AI may ask per investigation. Every round is one more call to the provider. 0 switches the feature off for all workspaces |
+| MaximumRequests | 6 | 1 to 30 | Accepted requests per investigation |
+| MaximumRequestsPerRound | 3 | 1 to 10 | Accepted requests per round |
+| MaximumLookbackMinutes | 60 | 0 to 1440 | How far before the incident a request may start |
+| MaximumItemsPerRequest | 50 | 1 to 500 | Shared by the integrations that are asked, at least one item each |
+| MaximumBytesPerRequest | 262144 | 32768 to 10485760 | Shared in the same way |
+| CollectionTimeLimitSeconds | 60 | 1 to 600 | For all requests of one round together |
+
+- **On top of §11.2.** Requested evidence does not count towards `MaximumEvidenceItems` and `MaximumEvidencePayloadBytes`. With the defaults an investigation can store 300 more items and 1.5 MiB more.
+
+- **Time.** A round starts only when at least 30 seconds are left for its call: `AnalysisTimeLimitSeconds` − 2 × the timeout of the provider − `CollectionTimeLimitSeconds`. With 720 seconds for the job, a timeout of 240 leaves 180 seconds, 300 leaves 60, and 330 or more leaves no time, so the AI is never asked. The Worker then logs a warning. Raise `BackgroundJobs:AnalysisTimeLimitSeconds` for slow models.
+
+Compose passes on the first four settings from `.env`.
+
 ---
 
 ## 12. Integration Configuration

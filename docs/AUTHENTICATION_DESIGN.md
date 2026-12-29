@@ -647,6 +647,7 @@ Conceptual permissions may include:
 | View the AI provider list (no addresses) | Yes | Yes | Yes | Yes |
 | Manage and test AI providers, give consent, choose the default | Yes | Yes | No | No |
 | Switch AI analysis on or off | Yes | Yes | No | No |
+| Let the AI ask for more evidence, or stop it | Yes | Yes | No | No |
 | Analyze an investigation again, choose the main result | Yes | Yes | Yes | No |
 | View AI results and what was sent | Yes | Yes | Yes | Yes |
 | Create investigations | Yes | Yes | Yes | No |

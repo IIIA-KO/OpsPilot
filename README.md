@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis. OpsPilot never changes the systems it observes.
 
-**Status:** Phase 5.4 (AI analysis with several providers). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. You can let several providers analyze the same evidence and compare the results. There is no user interface yet, only the API. See `docs/IMPLEMENTATION_PLAN.md`.
+**Status:** Phase 5.5 (the AI can ask for more evidence). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. You can let several providers analyze the same evidence and compare the results. There is no user interface yet, only the API. See `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Repository layout
 
@@ -142,6 +142,8 @@ PUT /ai-settings
 OpenAI, Gemini, Ollama and similar servers use `"provider": "openai-compatible"` and need a `baseUrl`. `.env.example` explains how to allow a model on your own machine.
 
 To compare, `POST .../investigations/{id}/analysis-runs` with another `providerId` analyzes the stored evidence of a completed investigation again, and `GET .../investigations/{id}/results` lists the results side by side.
+
+The AI can also follow a lead: with `{ "evidenceRequestsEnabled": true }` in `PUT /ai-settings` it may ask for a few more metrics or logs before it writes the report. OpsPilot checks every request, collects read-only and stores what was asked (`GET .../investigations/{id}/evidence-requests`). This also sends redacted log lines that are not errors to the provider, and costs up to two more calls.
 
 `GET .../investigations/{id}/result` returns the analysis and the RCA draft, `GET .../investigations/{id}/ai-requests` what was sent. `docs/AI_EVALUATION.md` lists the tested models.
 

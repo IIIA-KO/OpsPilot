@@ -225,6 +225,7 @@ A workspace owns integrations, investigations, and related operational records.
 | Description | VARCHAR(500) | No | Optional description |
 | IsActive | BOOLEAN | Yes | Workspace availability |
 | AiAnalysisEnabled | BOOLEAN | Yes | Whether evidence may be sent to an AI provider at all. `false` at first |
+| AiEvidenceRequestsEnabled | BOOLEAN | Yes | Whether the AI may ask for more evidence. `false` at first |
 | DefaultAiProviderId | UUID | No | The AI provider for new investigations (§5.7.2) |
 | CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
 | UpdatedAt | TIMESTAMPTZ | Yes | Last modification timestamp |
@@ -595,7 +596,7 @@ Do not store credentials, complete provider responses, or unbounded raw query re
 
 ### Retention
 
-The Worker's maintenance deletes the evidence, the collection rows and the AI requests (§5.7.1) of an investigation `Retention:EvidenceDays` (90 by default) after it completed, failed or was cancelled. The investigation itself stays.
+The Worker's maintenance deletes the evidence, the collection rows, the evidence requests (§8.6.1) and the AI requests (§5.7.1) of an investigation `Retention:EvidenceDays` (90 by default) after it completed, failed or was cancelled. The investigation itself stays.
 
 ---
 
@@ -669,6 +670,7 @@ Records what was sent to the AI provider (ADR 0040). It is written before the ca
 | Id | UUID | Yes | Primary key |
 | WorkspaceId, InvestigationId | UUID | Yes | Owning workspace and investigation |
 | JobId | UUID | Yes | The job that sent it. No foreign key, because finished jobs are deleted earlier |
+| Purpose | VARCHAR(30) | Yes | `Analysis`, or `EvidenceRequests` for a call that only asks for more evidence (ADR 0039) |
 | Provider, Model, PromptVersion | VARCHAR | Yes | Where it went, and with which instructions |
 | Context | TEXT | Yes | The exact redacted JSON. Text and not JSONB, because JSONB would change it |
 | EvidenceIds | UUID[] | Yes | The evidence in it |
@@ -946,7 +948,7 @@ Initial values:
 - `Authentication.Failed`
 - `Authorization.Denied`
 
-Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`, `.AIAnalysisEnabled`, `.AIAnalysisDisabled`, `.DefaultAIProviderChanged`; `AIProvider.Created`, `.Updated`, `.ApiKeyReplaced`, `.ConsentGranted`, `.ConsentWithdrawn`, `.Deleted`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `.Cancelled`, `.AnalysisRequested`, `.AnalysisStopped`, `.MainResultChosen`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
+Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`, `.AIAnalysisEnabled`, `.AIAnalysisDisabled`, `.AIEvidenceRequestsEnabled`, `.AIEvidenceRequestsDisabled`, `.DefaultAIProviderChanged`; `AIProvider.Created`, `.Updated`, `.ApiKeyReplaced`, `.ConsentGranted`, `.ConsentWithdrawn`, `.Deleted`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `.Cancelled`, `.AnalysisRequested`, `.AnalysisStopped`, `.MainResultChosen`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
 
 ### Rules
 
@@ -1084,6 +1086,7 @@ CREATE TABLE workspaces (
     description VARCHAR(500),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     ai_analysis_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    ai_evidence_requests_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     default_ai_provider_id UUID,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
@@ -1253,6 +1256,7 @@ CREATE TABLE evidence (
     workspace_id UUID NOT NULL,
     investigation_id UUID NOT NULL,
     source_integration_id UUID,
+    evidence_request_id UUID,
     evidence_type VARCHAR(40) NOT NULL,
     signal VARCHAR(40),
     source VARCHAR(100) NOT NULL,
@@ -1288,6 +1292,8 @@ The composite foreign keys enforce workspace consistency.
 
 The source integration may be null for user-provided or system-generated context.
 
+`evidence_request_id` is empty for the fixed collection. For evidence that the AI asked for it names the request, with a foreign key on `(workspace_id, investigation_id, evidence_request_id)`. An answer can repeat a line that is already stored; the context shows one of them per integration, found by `content_hash`.
+
 `content_hash` covers the text before it is stored. PostgreSQL reorders `jsonb` keys, so the hash cannot verify a stored row.
 
 `evidence_collections` holds one row for every question asked: one signal of one integration in one investigation. It is what makes a retried job skip finished work, and what tells the user and the AI which data is missing (ADR 0025).
@@ -1318,6 +1324,46 @@ CREATE TABLE evidence_collections (
     CHECK ((outcome = 'Failed') = (error_code IS NOT NULL))
 );
 ```
+
+### 8.6.1 Evidence Requests
+
+One row for everything the AI asked for, also what was rejected (ADR 0039).
+
+```sql
+CREATE TABLE evidence_requests (
+    id UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL,
+    investigation_id UUID NOT NULL,
+    job_id UUID NOT NULL,
+    round INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    signal VARCHAR(100),
+    service_name VARCHAR(200),
+    range_from TIMESTAMPTZ,
+    range_to TIMESTAMPTZ,
+    reason VARCHAR(1000),
+    outcome VARCHAR(30) NOT NULL,
+    error_code VARCHAR(100),
+    error_message VARCHAR(1000),
+    query VARCHAR(8000),
+    item_count INTEGER NOT NULL,
+    withheld_count INTEGER NOT NULL,
+    is_truncated BOOLEAN NOT NULL,
+    covered_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL,
+
+    FOREIGN KEY (workspace_id, investigation_id)
+        REFERENCES investigations(workspace_id, id),
+    UNIQUE (workspace_id, investigation_id, id),
+    UNIQUE (workspace_id, investigation_id, round, position),
+    CHECK (outcome IN ('Collected', 'NoData', 'Failed', 'Rejected')),
+    CHECK (outcome NOT IN ('Failed', 'Rejected') OR error_code IS NOT NULL)
+);
+```
+
+`signal`, `service_name` and `reason` are the redacted words of the AI, so `signal` has no list of allowed values.
+
+Going back to the schema before this table deletes the requested evidence and the AI calls that only asked for it, because the old schema cannot hold them.
 
 ### 8.7 Investigation Results
 
@@ -1355,6 +1401,7 @@ CREATE TABLE analysis_requests (
     workspace_id UUID NOT NULL,
     investigation_id UUID NOT NULL,
     job_id UUID NOT NULL,
+    purpose VARCHAR(30) NOT NULL DEFAULT 'Analysis' CHECK (purpose IN ('Analysis', 'EvidenceRequests')),
     provider VARCHAR(50) NOT NULL,
     model VARCHAR(200) NOT NULL,
     prompt_version VARCHAR(100) NOT NULL,
@@ -1595,6 +1642,8 @@ Recommended initial indexes:
 | investigations | workspace_id + status | Status filtering |
 | investigations | created_by_user_id | Foreign key to users |
 | evidence | workspace_id + investigation_id + collected_at | Evidence retrieval |
+| evidence | workspace_id + investigation_id + evidence_request_id | Foreign key to evidence_requests |
+| evidence_requests | Unique workspace_id + investigation_id + round + position | Requests of an investigation in order |
 | evidence_collections | Primary key workspace_id + investigation_id + integration_id + signal | One outcome per query, see §8.6 |
 | investigation_results | investigation_id + version | Result history |
 | background_jobs | status + available_at | Job polling |

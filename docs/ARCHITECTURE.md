@@ -1136,7 +1136,7 @@ This table is the single ADR index (decided 2026-12-20, `OPEN_DECISIONS.md` D-12
 | 0036 | Seven domain states, five public API statuses (D-26) | Phase 1 |
 | 0037 | HTTPS through a customer-chosen reverse proxy | Phase 2.5 |
 | 0038 | Known browsers can sign in while an account is locked | Phase 2.5 |
-| 0039 | The AI may ask for more evidence from a fixed list | Before Phase 5.5 |
+| 0039 | The AI may ask for more evidence from a fixed list | Phase 5.5 |
 | 0040 | The analysis is its own job, and what was sent is stored | Phase 5, written |
 
 Merged duplicates: AI_DESIGN "AI provider abstraction and SDK selection" is part of 0006; INTEGRATIONS_DESIGN "Provider abstraction design" is part of 0005; DATA_MODEL "PostgreSQL-backed job queue implementation" is part of 0004. The ADR tables in AI_DESIGN §19, INTEGRATIONS_DESIGN and DATA_MODEL use these numbers.

@@ -1015,7 +1015,7 @@ Recommended configurable defaults:
 | Maximum provider response | 5 MB |
 | Maximum concurrent provider requests per investigation | 5 |
 | Maximum query range | 24 hours |
-| Maximum queries per investigation | 30 per attempt: 10 integrations with at most 3 signals each. Not configurable |
+| Maximum queries per investigation | 30 per attempt: 10 integrations with at most 3 signals each. Not configurable. Requests of the AI come on top: each asks every integration that has the signal once, 6 requests by default (CONFIGURATION §11.4) |
 
 The authoritative keys and default values for every limit live in `CONFIGURATION.md`; this table describes intent, and where it differs, `CONFIGURATION.md` wins (decided 2026-12-20, `OPEN_DECISIONS.md` D-22).
 

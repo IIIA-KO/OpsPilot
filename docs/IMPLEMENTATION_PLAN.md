@@ -791,12 +791,12 @@ Let the AI follow a lead: it may ask for more evidence, and the application deci
 
 ## Tasks
 
-- [ ] Add evidence requests to the analysis schema: signal, service, time range and reason.
-- [ ] Check every request against the investigation's integrations, workspace, time range and limits.
-- [ ] Collect through the normal evidence path, with the same redaction and size limits.
-- [ ] Limit rounds and requests per investigation in configuration.
-- [ ] Store every request and its outcome, also rejected ones.
-- [ ] Add evaluation scenarios whose cause the fixed signals do not show.
+- [x] Add evidence requests: signal, service, time range and reason. They have their own small schema and call before the report, so the report schema stays as it is.
+- [x] Check every request against the investigation's integrations, workspace, time range and limits.
+- [x] Collect through the normal evidence path, with the same redaction and size limits.
+- [x] Limit rounds and requests per investigation in configuration.
+- [x] Store every request and its outcome, also rejected ones.
+- [x] Add evaluation scenarios whose cause the fixed signals do not show.
 
 ## Out of Scope
 
@@ -804,10 +804,10 @@ MCP, queries written by the AI, source code access (D-68) and any write operatio
 
 ## Acceptance Criteria
 
-- [ ] The AI can get additional evidence and cite it.
-- [ ] A request outside the list, the workspace or the limits is rejected and recorded.
-- [ ] Instructions inside telemetry cannot widen what may be asked.
-- [ ] The analysis finishes when the limit is reached.
+- [x] The AI can get additional evidence and cite it.
+- [x] A request outside the list, the workspace or the limits is rejected and recorded.
+- [x] Instructions inside telemetry cannot widen what may be asked.
+- [x] The analysis finishes when the limit is reached.
 
 ---
 

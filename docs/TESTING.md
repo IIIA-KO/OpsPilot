@@ -695,6 +695,8 @@ dotnet test --project tests/OpsPilot.AI.Tests -c Release --filter-class '*LiveMo
 
 `AI_EVALUATION_API_KEY` holds the key of a hosted model, and `AI_EVALUATION_INCIDENT` runs one incident only. The output folder gets the result, the report and the reasons for every rejected answer: the places and rules that it broke. Record the results in `AI_EVALUATION.md`.
 
+In two incidents, `pool-lowered-by-release` and `cause-in-another-service`, the fixed signals do not show the cause. The model passes only if it asks for the right logs and names what they say.
+
 ## 13. AI Evaluation Dataset
 
 Maintain a version-controlled dataset of synthetic investigation scenarios.

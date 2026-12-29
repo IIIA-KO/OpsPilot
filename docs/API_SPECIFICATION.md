@@ -1353,7 +1353,7 @@ GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/ai-request
 
 Authorization: Workspace access required (every role).
 
-The list returns `items` with `id`, `model`, `evidenceCount` and `createdAt`. A single request also has `evidenceIds` and `context`: the exact redacted JSON text that was sent, as a string. The text names the evidence `E1`, `E2` and so on, in the order of `evidenceIds`. There is one record per attempt; it is written before the call, so it exists even when the call failed. The records are deleted together with the evidence. An unknown request answers `404` with `Analysis.RequestNotFound`.
+The list returns `items` with `id`, `purpose`, `model`, `evidenceCount` and `createdAt`. `purpose` is `analysis` or `evidence-requests`, a call in which the AI only asks for more evidence (§15.9). A single request also has `evidenceIds` and `context`: the exact redacted JSON text that was sent, as a string. The text names the evidence `E1`, `E2` and so on, in the order of `evidenceIds`. There is one record per attempt; it is written before the call, so it exists even when the call failed. The records are deleted together with the evidence. An unknown request answers `404` with `Analysis.RequestNotFound`.
 
 ### 15.5 AI settings of a workspace
 
@@ -1363,12 +1363,14 @@ PUT /api/v1/workspaces/{workspaceId}/ai-settings
 ```
 
 ```json
-{ "analysisEnabled": true, "defaultProviderId": "0198..." }
+{ "analysisEnabled": true, "defaultProviderId": "0198...", "evidenceRequestsEnabled": false }
 ```
 
-Every role may read it; Owners and Admins change it. A new workspace has `false` and `null`. A change sends one field or both; a missing field stays as it is. Neither field gives `400` with `Analysis.SettingsRequired`.
+Every role may read it; Owners and Admins change it. A new workspace has `false`, `null` and `false`. A change sends one or more fields; a missing field stays as it is. No field gives `400` with `Analysis.SettingsRequired`.
 
-New investigations use the default provider. A change applies to analyses that are queued after it: a queued one keeps its provider. Switching the analysis off stops also the running ones before their next call. Every change is audited, needs the antiforgery token and is rate-limited.
+New investigations use the default provider. A change applies to analyses that are queued after it: a queued one keeps its provider. Switching the analysis off stops also the running ones before their next call. `evidenceRequestsEnabled` lets the AI ask for more evidence before it writes the report (§15.9). It has no effect while the analysis is off.
+
+Every change is audited, needs the antiforgery token and is rate-limited.
 
 ### 15.6 AI providers of a workspace
 
@@ -1450,7 +1452,7 @@ Response: `202 Accepted` with the run
 }
 ```
 
-`status` is `pending`, `completed` or `failed`. The run uses the stored evidence and collects nothing. The investigation stays `completed`, also when the run fails, and the main result does not change. A model that does not answer in time is not asked again, unlike in a first analysis.
+`status` is `pending`, `completed` or `failed`. The run uses the stored evidence, also what an earlier analysis asked for, and collects nothing. The investigation stays `completed`, also when the run fails, and the main result does not change. A model that does not answer in time is not asked again, unlike in a first analysis.
 
 | Status | Code | Reason |
 |---|---|---|
@@ -1473,6 +1475,39 @@ PUT /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/main-resul
 The list returns `mainVersion` and `items`, the oldest first. Each item has `version`, `model`, `likelyCause` (`title` and `confidence`, or null), `overallConfidence`, `usage`, `evidence` and `generatedAt`. A single result has the form of §15.1; an unknown version answers `404` with `Analysis.ResultNotFound`.
 
 `PUT .../main-result` with `{ "version": 2 }` chooses the result that §15.1 returns. Owner, Admin or Member; audited.
+
+`usage` covers all AI calls of a result. The first one can include calls that asked for more evidence, which a further analysis never makes.
+
+### 15.9 What the AI asked for
+
+```http
+GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/evidence-requests
+```
+
+Every role may read it. `items` is empty when the AI asked for nothing or was not allowed to ask, and also when the call failed, its answer was unusable or no time was left. The log of the Worker has a warning for the last three.
+
+```json
+{
+  "id": "0198...",
+  "round": 1,
+  "signal": "Logs",
+  "serviceName": "inventory-api",
+  "from": "2026-12-20T13:50:00Z",
+  "to": "2026-12-20T14:05:00Z",
+  "reason": "Shows whether a release came before the first error.",
+  "outcome": "collected",
+  "error": null,
+  "itemCount": 12,
+  "withheldCount": 0,
+  "isTruncated": false,
+  "coveredUntil": null,
+  "createdAt": "2026-12-28T14:30:00Z"
+}
+```
+
+`outcome` is `collected`, `no-data`, `failed` or `rejected`. `signal`, `serviceName` and `reason` are the redacted words of the AI and can be null or meaningless in a rejected request. `coveredUntil` is the time of the last line when the answer was cut. A `collected` request can still have an `error`, when one of several sources failed.
+
+Reasons for a rejection: `EvidenceRequests.UnknownSignal`, `.InvalidService`, `.InvalidTimeRange`, `.Duplicate`, `.LimitReached` and `.SwitchedOff`.
 
 ## 16. Background Job Endpoints
 

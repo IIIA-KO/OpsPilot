@@ -368,6 +368,8 @@ Possible priorities:
 5. Evidence correlated with the reported symptoms.
 6. Relevant contextual information.
 
+Evidence that the AI asked for comes first, in up to 40% of the space (ADR 0039).
+
 Do not silently remove evidence without recording that the context was reduced.
 
 The resulting analysis must disclose relevant collection or context limitations.
@@ -785,7 +787,7 @@ The model receives a bounded investigation context and returns a structured anal
 
 ### 9.4 Future Tool-Based Analysis
 
-From Phase 5.5 the model may ask for more evidence from a fixed read-only list. The application checks and runs each request (ADR 0039). MCP follows in Phase 11 at the earliest.
+Since Phase 5.5 the model may ask for more evidence from a fixed read-only list, before it writes the report and only when the workspace has switched it on. This is a structured answer with its own prompt (`evidence-requests.v1`), not tool calling. The application checks and runs each request, and the model never learns more than its result (ADR 0039). MCP follows in Phase 11 at the earliest.
 
 If model tool calling is introduced later:
 
