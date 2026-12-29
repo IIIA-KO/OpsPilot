@@ -1,6 +1,15 @@
-import { RouterProvider } from "react-router";
-import { router } from "./router";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { RouterProvider, type RouterProviderProps } from "react-router";
 
-export function App() {
-  return <RouterProvider router={router} />;
+interface AppProps {
+  client: QueryClient;
+  router: RouterProviderProps["router"];
+}
+
+export function App({ client, router }: AppProps) {
+  return (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
 }

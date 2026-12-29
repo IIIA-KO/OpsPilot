@@ -1,0 +1,78 @@
+import { useEffect, useState } from "react";
+import { useShowCurrent } from "../useShowCurrent";
+
+export interface SectionLink {
+  id: string;
+  name: string;
+  note?: string | number | undefined;
+}
+
+export function SectionNav({ label, items }: { label: string; items: SectionLink[] }) {
+  const [current, setCurrent] = useState(items[0]?.id);
+  const bar = useShowCurrent(current);
+  const ids = items.map((item) => item.id).join(" ");
+  useEffect(() => {
+    const visible = new Set<string>();
+    const order = ids.split(" ");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) {
+            visible.add(target.id);
+          } else {
+            visible.delete(target.id);
+          }
+        }
+
+        const { scrollHeight } = document.documentElement;
+        const atEnd = scrollY > 0 && scrollY + innerHeight >= scrollHeight - 2;
+        const first = atEnd ? order.at(-1) : order.find((id) => visible.has(id));
+        if (first !== undefined) {
+          setCurrent(first);
+        }
+      },
+      { rootMargin: "-112px 0px -55% 0px" },
+    );
+    for (const id of order) {
+      const section = document.getElementById(id);
+      if (section !== null) {
+        observer.observe(section);
+      }
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [ids]);
+
+  return (
+    <nav
+      ref={bar}
+      aria-label={label}
+      className="sticky top-0 z-5 -mx-5 -mt-5 flex gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap border-b border-line bg-canvas px-5 py-2.5"
+    >
+      {items.map(({ id, name, note }) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          onClick={(event) => {
+            const section = document.getElementById(id);
+            if (section !== null && !event.metaKey && !event.ctrlKey) {
+              // The address stays as it is, so that Back leaves the page and not the section.
+              event.preventDefault();
+              section.scrollIntoView();
+              section.focus({ preventScroll: true });
+            }
+          }}
+          aria-current={id === current ? "location" : undefined}
+          className="rounded-ui border border-transparent px-2.5 py-1 text-[14px] whitespace-nowrap text-mute no-underline transition-colors duration-150 hover:bg-soft hover:text-ink aria-[current=location]:border-line aria-[current=location]:bg-panel aria-[current=location]:font-medium aria-[current=location]:text-ink"
+        >
+          {name}
+          {note !== undefined && (
+            <span className="font-normal text-mute tabular-nums"> {note}</span>
+          )}
+        </a>
+      ))}
+    </nav>
+  );
+}

@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-sans/cyrillic-400.css";
+@import "@fontsource/ibm-plex-sans/cyrillic-500.css";
+@import "@fontsource/ibm-plex-sans/cyrillic-600.css";
+@import "@fontsource/ibm-plex-mono/cyrillic-400.css";
+
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#e6e9f3, #141722);
+  --panel: light-dark(#ffffff, #212638);
+  --ink: light-dark(#1c2033, #e6e9f5);
+  --mute: light-dark(#525974, #a6adc8);
+  --line: light-dark(#bfc5da, #414967);
+  --field: light-dark(#7a819e, #747da0);
+  --accent: light-dark(#3f4fc4, #9dacff);
+  --on-accent: light-dark(#ffffff, #151938);
+  --soft: light-dark(#d9defa, #343d70);
+  --bad: light-dark(#b42a4b, #ff91a8);
+  --bad-soft: light-dark(#f8dde4, #48283a);
+  --good: light-dark(#1b6f63, #74d0c1);
+  --warn: light-dark(#7d5200, #e8bc66);
+  --rail: light-dark(#1c2033, #0b0d14);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The width from which the menu shows names and the investigation page keeps two columns. */
+@custom-variant named {
+  @media (width >= 85rem) {
+    @slot;
+  }
+
+  &:where([data-menu="open"] *) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-soft: var(--soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-rail: var(--rail);
+  --radius-ui: 3px;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink text-[15px] leading-normal wrap-anywhere;
+  }
+
+  a {
+    @apply text-accent underline;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--accent);
+  }
+
+  ::placeholder {
+    color: var(--mute);
+    opacity: 1;
+  }
+
+  /* The browser paints a saved password in its own colours. */
+  input:autofill {
+    box-shadow: inset 0 0 0 100px var(--panel);
+    -webkit-text-fill-color: var(--ink);
+  }
+
+  /* Edge adds a second button to show a password. */
+  ::-ms-reveal {
+    display: none;
+  }
+
+  time,
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  main:focus {
+    outline: none;
+  }
+}
+
+/* Waits a moment, so that a fast answer does not flash. */
+.skeleton > span:not(.sr-only) {
+  border-radius: 3px;
+  background: var(--line);
+  opacity: 0;
+  animation: skeleton 1.4s ease-in-out 0.2s infinite alternate;
+}
+
+@keyframes skeleton {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .skeleton > span:not(.sr-only) {
+    opacity: 0.6;
+  }
+}
