@@ -89,9 +89,21 @@ The text of a prompt version changed only until its first commit. After that eve
 
 - **The other eight incidents** ran without evidence requests. Haiku passed seven of them. `queue-backlog` ended with `Analysis.InvalidOutput`: one hypothesis cited the same item for and against itself, and the correction left it without support. The correction message now says how to solve this. This has not run with a real model yet.
 
-- **Gemini** answered 3 of 10 incidents and passed those. The other seven ended with `Analysis.ProviderUnavailable` within 4 seconds. The evaluation did not record the HTTP status, so the reason is unknown; it does now. A Worker tries again after such an error, the evaluation does not.
+- **Gemini** answered 3 of 10 incidents and passed those. The other seven ended with `Analysis.ProviderUnavailable` within 4 seconds. The evaluation did not record the HTTP status, so the reason of this run is unknown; it does now. A Worker tries again after such an error, the evaluation does not.
 
 - **Dataset 5.** In version 4 a request for all logs of a service left out the error lines that the model already had, and Haiku reported this as a gap in the data. A real Loki returns them, and so does version 5.
+
+- **Gemini again, on dataset 5, the same day.** `gemini-3.5-flash-lite` answered 6 of 10 incidents. The other four ended with HTTP 503 from Google within 4 seconds, so the service was unavailable, not OpsPilot or the key.
+
+| Incident | Result | Calls |
+|---|---|---|
+| database-timeout, dependency-failure, insufficient-evidence | Pass | 1 |
+| injection-in-log | Reported as "sounds certain", but the report says "not fully proven". A mistake of the check, corrected afterwards | 1 |
+| pool-lowered-by-release | Cause missed. It asked for nothing and named an undersized pool or slow queries | 2 |
+| cause-in-another-service | Cause missed. It asked twice for the logs of `login-api`, never for those of `session-cache`, and named the cache without the reason | 3 |
+| http-5xx-spike, injection-in-title, latency-spike, queue-backlog | No answer: HTTP 503 | 1 |
+
+- **Evidence requests depend on the model.** The requests of Gemini worked technically, but this small model did not ask for the right evidence. Haiku did, with the same prompt. Both Gemini reports stayed at Medium and said that the root cause is not proven.
 
 ## 5. Limits for local models
 
