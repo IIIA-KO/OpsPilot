@@ -1,3 +1,11 @@
+FROM node:26.15.1-slim AS web
+WORKDIR /web
+RUN npm install --global pnpm@12.30.1
+COPY frontend/opspilot-web/package.json frontend/opspilot-web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/opspilot-web/ ./
+RUN pnpm build
+
 FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS restore
 WORKDIR /src
 COPY .editorconfig global.json Directory.Build.props Directory.Packages.props ./
@@ -26,6 +34,7 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_EnableDiagnostics=0
 EXPOSE 8080
 COPY --from=publish /app/publish .
+COPY --from=web /web/dist wwwroot/
 # A new named volume takes its owner from this directory.
 RUN mkdir /keys && chown $APP_UID /keys && chmod 700 /keys
 USER $APP_UID

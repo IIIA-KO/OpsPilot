@@ -19,6 +19,7 @@ internal static class RateLimitingExtensions
     public const string IntegrationTestPolicy = "integration-test";
     public const string AnonymousAuthenticationPolicy = "authentication";
     public const string PasswordChangePolicy = "password-change";
+    public const string SetupStatusPolicy = "setup-status";
 
     private const int Ipv6PrefixBytes = 8;
 
@@ -65,6 +66,10 @@ internal static class RateLimitingExtensions
                     options => IsValid(options.Authentication),
                     $"{RateLimitingOptions.SectionName}:Authentication needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
+                .Validate(
+                    options => IsValid(options.SetupStatus),
+                    $"{RateLimitingOptions.SectionName}:SetupStatus needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
                 .ValidateOnStart();
 
             builder.Services.AddRateLimiter(rateLimiter =>
@@ -99,6 +104,8 @@ internal static class RateLimitingExtensions
                     FixedWindow(context, UserPartition(context), options => options.IntegrationTest));
                 rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>
                     FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Authentication));
+                rateLimiter.AddPolicy(SetupStatusPolicy, context =>
+                    FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.SetupStatus));
                 rateLimiter.AddPolicy(PasswordChangePolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.Authentication));
             });

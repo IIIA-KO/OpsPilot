@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228223315_AddEvidenceRequests";
+    public override string LastMigrationId => "20261229141115_AddSetupCodes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1277,6 +1277,35 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_workspace_membership_role", "role IN ('Owner', 'Admin', 'Member', 'Viewer')");
                     });
+            });
+
+        modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.SetupCodeRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("CodeHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("code_hash");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_setup_codes");
+
+                b.HasIndex("CodeHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_setup_codes_code_hash");
+
+                b.ToTable("setup_codes");
             });
 
         modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.UserRecord", b =>

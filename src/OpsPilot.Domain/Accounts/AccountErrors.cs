@@ -32,6 +32,12 @@ public static class AccountErrors
     public static readonly Error RegistrationDisabled =
         Error.Forbidden("Accounts.RegistrationDisabled", "Registration is not enabled.");
 
+    public static readonly Error InvalidSetupCode =
+        Error.Validation("Accounts.InvalidSetupCode", "The setup code is not correct, was already used or has expired.");
+
+    public static readonly Error SetupFinished =
+        Error.Conflict("Accounts.SetupFinished", "A workspace exists already. Use create-owner to add another one.");
+
     public static readonly Error Rejected =
         Error.Validation("Accounts.Rejected", "The account details were not accepted.");
 

@@ -76,6 +76,7 @@ public sealed class PostgresDatabase : IAsyncDisposable
     private static async Task<PostgreSqlContainer> StartServerAsync()
     {
         PostgreSqlContainer server = new PostgreSqlBuilder(Image)
+            .WithTmpfsMount("/var/lib/postgresql/data")
             .WithCommand("-c", "max_connections=300", "-c", "fsync=off", "-c", "max_wal_size=256MB")
             .Build();
         await server.StartAsync();

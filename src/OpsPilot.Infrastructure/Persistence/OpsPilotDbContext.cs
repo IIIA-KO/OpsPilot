@@ -48,6 +48,8 @@ internal sealed class OpsPilotDbContext : DbContext
 
     public DbSet<KnownDeviceRecord> KnownDevices => this.Set<KnownDeviceRecord>();
 
+    public DbSet<SetupCodeRecord> SetupCodes => this.Set<SetupCodeRecord>();
+
     public DbSet<AuditEventRecord> AuditEvents => this.Set<AuditEventRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

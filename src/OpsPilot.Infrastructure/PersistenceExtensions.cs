@@ -87,6 +87,8 @@ public static class PersistenceExtensions
             services.TryAddScoped<ISessionStore, SessionStore>();
             services.TryAddScoped<IAuditWriter, AuditWriter>();
             services.TryAddScoped<IAuditCleanup, AuditCleanup>();
+            services.TryAddScoped<AccountWriter>();
+            services.TryAddScoped<MembershipWriter>();
         }
     }
 
@@ -104,8 +106,9 @@ public static class PersistenceExtensions
                 .ValidateOnStart();
 
             services.TryAddSingleton<DummyPasswordHash>();
-            services.TryAddScoped<AccountWriter>();
             services.TryAddScoped<IAccountService, AccountService>();
+            services.TryAddScoped<AccountProvisioning>();
+            services.TryAddScoped<IWorkspaceSetup, WorkspaceSetup>();
 
             return services;
         }
@@ -119,8 +122,9 @@ public static class PersistenceExtensions
 
         public IServiceCollection AddAccountProvisioning()
         {
-            services.TryAddScoped<AccountWriter>();
-            services.TryAddScoped<IAccountProvisioning, AccountProvisioning>();
+            services.TryAddScoped<AccountProvisioning>();
+            services.TryAddScoped<IAccountProvisioning>(x => x.GetRequiredService<AccountProvisioning>());
+            services.TryAddScoped<ISetupCodeIssuer, SetupCodeIssuer>();
 
             return services;
         }

@@ -17,6 +17,7 @@ internal sealed class AccountProvisioning : IAccountProvisioning
 
     private readonly OpsPilotDbContext _context;
     private readonly AccountWriter _accounts;
+    private readonly MembershipWriter _memberships;
     private readonly IAuditWriter _audit;
     private readonly ILookupNormalizer _normalizer;
     private readonly TimeProvider _timeProvider;
@@ -24,6 +25,7 @@ internal sealed class AccountProvisioning : IAccountProvisioning
     public AccountProvisioning(
         OpsPilotDbContext context,
         AccountWriter accounts,
+        MembershipWriter memberships,
         IAuditWriter audit,
         ILookupNormalizer normalizer,
         TimeProvider timeProvider
@@ -31,6 +33,7 @@ internal sealed class AccountProvisioning : IAccountProvisioning
     {
         this._context = context;
         this._accounts = accounts;
+        this._memberships = memberships;
         this._audit = audit;
         this._normalizer = normalizer;
         this._timeProvider = timeProvider;
@@ -41,12 +44,27 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         CancellationToken cancellationToken
     )
     {
+        await using IDbContextTransaction transaction =
+            await this._context.Database.BeginTransactionAsync(cancellationToken);
+        await SetupLock.AcquireAsync(this._context, cancellationToken);
+        Result<ProvisionedAccount> result = await this.AddOwnerAsync(owner, cancellationToken);
+        if (result is ProvisionedAccount)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
+    }
+
+    // The caller owns the transaction and must not commit it after an error.
+    internal async Task<Result<ProvisionedAccount>> AddOwnerAsync(NewOwner owner, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(owner);
 
-        string name = owner.WorkspaceName.Trim();
-        if (name.Length == 0 || name.Length > WorkspaceLimits.NameMaxLength || name.Any(char.IsControl))
+        Result<string> named = WorkspaceName.Create(owner.WorkspaceName);
+        if (named is not string name)
         {
-            return WorkspaceErrors.InvalidName;
+            return (Error)named.Value!;
         }
 
         string slug = owner.WorkspaceSlug ?? WorkspaceSlug.FromName(name);
@@ -55,8 +73,6 @@ internal sealed class AccountProvisioning : IAccountProvisioning
             return WorkspaceErrors.InvalidSlug;
         }
 
-        await using IDbContextTransaction transaction =
-            await this._context.Database.BeginTransactionAsync(cancellationToken);
         Result<Guid> created = await this._accounts.CreateAsync(
             owner.Email,
             owner.DisplayName,
@@ -81,7 +97,9 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         this._context.Workspaces.Add(workspace);
         this.AddAudit("Workspace.Created", "Workspace", workspace.Id, workspace.Id);
 
-        return await this.JoinAsync(transaction, userId, workspace.Id, slug, WorkspaceRole.Owner, cancellationToken);
+        await this._context.SetupCodes.ExecuteDeleteAsync(cancellationToken);
+
+        return await this.JoinAsync(userId, workspace.Id, slug, WorkspaceRole.Owner, cancellationToken);
     }
 
     public async Task<Result<ProvisionedAccount>> AddUserAsync(
@@ -120,7 +138,14 @@ internal sealed class AccountProvisioning : IAccountProvisioning
             return (Error)created.Value!;
         }
 
-        return await this.JoinAsync(transaction, userId, id, member.WorkspaceSlug, member.Role, cancellationToken);
+        Result<ProvisionedAccount> result =
+            await this.JoinAsync(userId, id, member.WorkspaceSlug, member.Role, cancellationToken);
+        if (result is ProvisionedAccount)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
     }
 
     public async Task<Result> AddMemberAsync(
@@ -145,7 +170,7 @@ internal sealed class AccountProvisioning : IAccountProvisioning
             return WorkspaceErrors.AlreadyMember;
         }
 
-        this.AddMembership(target.UserId, target.WorkspaceId, role);
+        this._memberships.Add(target.UserId, target.WorkspaceId, role, MembershipActor.System);
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -174,22 +199,13 @@ internal sealed class AccountProvisioning : IAccountProvisioning
             return WorkspaceErrors.MemberNotFound;
         }
 
-        if (membership.Role == role)
+        Result changed =
+            await this._memberships.ChangeRoleAsync(membership, role, MembershipActor.System, cancellationToken);
+        if (changed is Error error)
         {
-            return new Success();
+            return error;
         }
 
-        if (await this.IsLastOwnerAsync(membership, cancellationToken))
-        {
-            return AccountErrors.LastOwner;
-        }
-
-        this.AddMembershipAudit(
-            "WorkspaceMembership.RoleChanged",
-            membership,
-            new() { ["previousRole"] = membership.Role.ToString(), ["role"] = role.ToString() }
-        );
-        membership.Role = role;
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -215,17 +231,12 @@ internal sealed class AccountProvisioning : IAccountProvisioning
             return WorkspaceErrors.MemberNotFound;
         }
 
-        if (await this.IsLastOwnerAsync(membership, cancellationToken))
+        Result removed = await this._memberships.RemoveAsync(membership, MembershipActor.System, cancellationToken);
+        if (removed is Error error)
         {
-            return AccountErrors.LastOwner;
+            return error;
         }
 
-        this.AddMembershipAudit(
-            "WorkspaceMembership.Removed",
-            membership,
-            new() { ["role"] = membership.Role.ToString() }
-        );
-        this._context.Memberships.Remove(membership);
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -270,7 +281,6 @@ internal sealed class AccountProvisioning : IAccountProvisioning
     }
 
     private async Task<Result<ProvisionedAccount>> JoinAsync(
-        IDbContextTransaction transaction,
         Guid userId,
         Guid workspaceId,
         string slug,
@@ -279,7 +289,7 @@ internal sealed class AccountProvisioning : IAccountProvisioning
     )
     {
         this.AddAudit("Account.Created", "User", userId, null);
-        this.AddMembership(userId, workspaceId, role);
+        this._memberships.Add(userId, workspaceId, role, MembershipActor.System);
 
         try
         {
@@ -292,8 +302,6 @@ internal sealed class AccountProvisioning : IAccountProvisioning
 
             return WorkspaceErrors.SlugTaken;
         }
-
-        await transaction.CommitAsync(cancellationToken);
 
         return new ProvisionedAccount(userId, workspaceId, slug);
     }
@@ -316,62 +324,18 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         }
 
         await this._accounts.LockAsync(userId, cancellationToken);
-        List<Guid> workspaces = await this._context.Database
-            .SqlQuery<Guid>(
-                $"""
-                SELECT id AS "Value" FROM workspaces
-                WHERE slug = {workspaceSlug} AND is_active
-                FOR NO KEY UPDATE
-                """
-            )
-            .ToListAsync(cancellationToken);
-        if (workspaces is not [Guid workspaceId])
+        Guid? found = await this._context.Workspaces
+            .Where(x => x.Slug == workspaceSlug)
+            .Select(x => (Guid?)x.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (found is not { } workspaceId || !await this._memberships.LockWorkspaceAsync(workspaceId, cancellationToken))
         {
             return WorkspaceErrors.NotFound;
         }
 
-        MembershipRecord? record = await this._context.Memberships
-            .SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId && x.UserId == userId, cancellationToken);
+        MembershipRecord? record = await this._memberships.FindAsync(workspaceId, userId, cancellationToken);
 
         return new Membership(userId, workspaceId, record);
-    }
-
-    private async Task<bool> IsLastOwnerAsync(MembershipRecord membership, CancellationToken cancellationToken)
-    {
-        if (membership.Role != WorkspaceRole.Owner)
-        {
-            return false;
-        }
-
-        List<Guid> owners = await (
-            from other in this._context.Memberships
-            join user in this._context.Users on other.UserId equals user.Id
-            where other.WorkspaceId == membership.WorkspaceId && other.Role == WorkspaceRole.Owner && user.IsActive
-            select user.Id
-        ).ToListAsync(cancellationToken);
-
-        return owners is [Guid only] && only == membership.UserId;
-    }
-
-    private void AddMembership(Guid userId, Guid workspaceId, WorkspaceRole role)
-    {
-        DateTimeOffset now = this._timeProvider.GetUtcNow();
-        var membership = new MembershipRecord
-        {
-            Id = Guid.CreateVersion7(now),
-            UserId = userId,
-            WorkspaceId = workspaceId,
-            Role = role,
-            CreatedAt = now,
-        };
-        this._context.Memberships.Add(membership);
-        this.AddMembershipAudit("WorkspaceMembership.Created", membership, new() { ["role"] = role.ToString() });
-    }
-
-    private void AddMembershipAudit(string action, MembershipRecord membership, Dictionary<string, string> metadata)
-    {
-        metadata["userId"] = membership.UserId.ToString();
-        this.AddAudit(action, "WorkspaceMembership", membership.Id, membership.WorkspaceId, metadata);
     }
 
     private static void RequireDefined(WorkspaceRole role)
@@ -382,20 +346,13 @@ internal sealed class AccountProvisioning : IAccountProvisioning
         }
     }
 
-    private void AddAudit(
-        string action,
-        string resourceType,
-        Guid resourceId,
-        Guid? workspaceId,
-        IReadOnlyDictionary<string, string>? metadata = null
-    )
+    private void AddAudit(string action, string resourceType, Guid resourceId, Guid? workspaceId)
     {
         this._audit.Add(new AuditEntry(AuditActorType.System, action, AuditOutcome.Success)
         {
             WorkspaceId = workspaceId,
             ResourceType = resourceType,
             ResourceId = resourceId,
-            Metadata = metadata,
         });
     }
 

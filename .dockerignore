@@ -5,7 +5,10 @@
 !Directory.Packages.props
 !src/
 !deploy/demo/telemetry/
+!frontend/opspilot-web/
 
+**/node_modules/
+**/dist/
 **/bin/
 **/obj/
 **/*.Development.json
@@ -19,3 +22,4 @@
 **/.env
 **/.env.*
 **/.keys/
+frontend/opspilot-web/e2e/

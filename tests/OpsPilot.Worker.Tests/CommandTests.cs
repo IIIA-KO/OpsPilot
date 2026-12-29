@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -133,6 +134,21 @@ public sealed class CommandTests : IAsyncLifetime
         this.AssertPasswordNowhere(reset);
     }
 
+    [Fact]
+    public async Task CreateSetupCode_ShouldPrintACodeOnlyWhileThereIsNoWorkspace()
+    {
+        CommandRun created = await this.RunAsync(null, "create-setup-code");
+        await this.RunAsync(Password, CreateOwner);
+        CommandRun refused = await this.RunAsync(null, "create-setup-code");
+
+        Assert.Equal((0, 1), (created.ExitCode, refused.ExitCode));
+        string code = Regex.Match(created.Output, "Setup code: ([A-Z0-9-]{23})").Groups[1].Value;
+        Assert.NotEmpty(code);
+        Assert.DoesNotContain(code, this._logs.Text);
+        Assert.Contains("already", refused.Error);
+        Assert.Empty(refused.Output);
+    }
+
     [Theory]
     [InlineData("enable-user")]
     [InlineData("reset-password")]
@@ -199,6 +215,7 @@ public sealed class CommandTests : IAsyncLifetime
     [InlineData("create-owner", Canary)]
     [InlineData("add-user", "--email", "a@b.test", "--name", "A", "--workspace", "w", "--role", Canary)]
     [InlineData("add-user", "--email", "a@b.test", "--name", "A", "--workspace", "w", "--role", "1")]
+    [InlineData("create-setup-code", Canary)]
     [InlineData("disable-user", "--email", "a@b.test", "--email", Canary)]
     [InlineData("disable-user", "--email", "a@b.test", "--allow-ownerless=" + Canary)]
     [InlineData("disable-user", "--email", "--allow-ownerless")]

@@ -100,6 +100,36 @@ public sealed class AuthenticationRateLimitTests : IClassFixture<InvestigationAp
         Assert.Equal(HttpStatusCode.BadRequest, otherUser.StatusCode);
     }
 
+    [Fact]
+    public async Task Setup_ShouldBeLimitedPerAddress()
+    {
+        using WebApplicationFactory<Program> factory = this.Limited(("RateLimiting:SetupStatus:PermitLimit", "3"));
+        using Browser browser = await ClientAsync(factory, "203.0.113.5");
+        using Browser elsewhere = await ClientAsync(factory, "203.0.113.6");
+
+        List<HttpStatusCode> reads = [];
+        List<HttpStatusCode> attempts = [];
+        for (int i = 0; i < 4; i++)
+        {
+            using HttpResponseMessage read = await browser.GetAsync("/api/v1/auth/setup");
+            using HttpResponseMessage attempt = await browser.PostAsync("/api/v1/auth/setup", new { });
+            reads.Add(read.StatusCode);
+            attempts.Add(attempt.StatusCode);
+        }
+
+        using HttpResponseMessage otherAddress = await elsewhere.GetAsync("/api/v1/auth/setup");
+
+        Assert.Equal(
+            [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests],
+            reads
+        );
+        Assert.Equal(
+            [HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests],
+            attempts
+        );
+        Assert.Equal(HttpStatusCode.OK, otherAddress.StatusCode);
+    }
+
     [Theory]
     [InlineData("2001:db8:1:2::1", "2001:db8:1:2:ffff:ffff:ffff:ffff", true)]
     [InlineData("2001:db8:1:2::1", "2001:db8:1:3::1", false)]

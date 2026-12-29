@@ -53,6 +53,9 @@ internal static class ApplicationExtensions
                         : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
             });
 
+            // Over HTTPS as well: only the public files of the site are compressed, never an answer with private data.
+            builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+
             builder.AddDefaultHealthChecks();
 
             return builder;
@@ -138,6 +141,7 @@ internal static class ApplicationExtensions
                 app.UseRequireHttps();
             }
 
+            app.UseWebApp();
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseMiddleware<AntiforgeryValidationMiddleware>();

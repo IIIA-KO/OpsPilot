@@ -13,6 +13,7 @@ internal static class OperatorCommands
     public const int Misused = 2;
 
     private const string CreateOwner = "create-owner";
+    private const string CreateSetupCode = "create-setup-code";
     private const string AddUser = "add-user";
     private const string AddMember = "add-member";
     private const string ChangeRole = "change-role";
@@ -26,6 +27,7 @@ internal static class OperatorCommands
     private const string Usage = """
         Usage:
           migrate
+          create-setup-code
           create-owner --email <email> --name <name> --workspace <name> [--slug <slug>]
           add-user --email <email> --name <name> --workspace <slug> --role <Owner|Admin|Member|Viewer>
           add-member --email <email> --workspace <slug> --role <Owner|Admin|Member|Viewer>
@@ -53,6 +55,7 @@ internal static class OperatorCommands
             return args switch
             {
                 [CreateOwner, .. string[] rest] => await CreateOwnerAsync(services, rest, console, cancellationToken),
+                [CreateSetupCode] => await CreateSetupCodeAsync(services, console, cancellationToken),
                 [AddUser, .. string[] rest] => await AddUserAsync(services, rest, console, cancellationToken),
                 [AddMember, .. string[] rest] => await AddMemberAsync(services, rest, console, cancellationToken),
                 [ChangeRole, .. string[] rest] => await ChangeRoleAsync(services, rest, console, cancellationToken),
@@ -118,6 +121,29 @@ internal static class OperatorCommands
             ProvisionedAccount account => await SucceededAsync(
                 console,
                 $"Created the account and the workspace '{account.WorkspaceSlug}' with the account as Owner."
+            ),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> CreateSetupCodeAsync(
+        IServiceProvider services,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        Result<IssuedSetupCode> result = await scope.ServiceProvider.GetRequiredService<ISetupCodeIssuer>()
+            .CreateAsync(cancellationToken);
+
+        return result switch
+        {
+            IssuedSetupCode issued => await SucceededAsync(
+                console,
+                $"""
+                Setup code: {issued.Code}
+                Open OpsPilot in a browser and enter it. It works once, until {issued.ExpiresAt:yyyy-MM-dd HH:mm} UTC.
+                """
             ),
             Error error => await FailedAsync(console, error),
         };
