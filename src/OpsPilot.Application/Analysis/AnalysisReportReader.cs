@@ -109,7 +109,7 @@ internal static partial class AnalysisReportReader
             Hypothesis hypothesis = report.Hypotheses[i];
             if (hypothesis.SupportingEvidenceIds.Intersect(hypothesis.ContradictingEvidenceIds).Any())
             {
-                yield return $"$.hypotheses[{i}]: cites the same item as supporting and contradicting";
+                yield return $"$.hypotheses[{i}]: cites the same item as supporting and contradicting. Keep it in one list, and leave the hypothesis out if nothing supports it";
             }
         }
 

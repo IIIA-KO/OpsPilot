@@ -166,8 +166,8 @@ public sealed class AnalysisReportReaderTests
 
         AssertRejected(
             report,
-            "$.hypotheses[0]: cites the same item as supporting and contradicting",
-            "$.hypotheses[1]: cites the same item as supporting and contradicting",
+            "$.hypotheses[0]: cites the same item as supporting and contradicting. Keep it in one list, and leave the hypothesis out if nothing supports it",
+            "$.hypotheses[1]: cites the same item as supporting and contradicting. Keep it in one list, and leave the hypothesis out if nothing supports it",
             "$.hypotheses: two hypotheses have the same id",
             "$.recommendedActions[0].relatedHypothesisIds: names a hypothesis that does not exist"
         );
