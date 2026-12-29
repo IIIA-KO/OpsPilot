@@ -51,7 +51,8 @@ internal sealed class CreateInvestigation : IEndpoint
                     1 => idempotencyKey ?? string.Empty,
                     _ => string.Empty,
                 },
-                request.Context?.ServiceName
+                request.Context?.ServiceName,
+                request.Impact
             ),
             cancellationToken
         );
@@ -66,6 +67,7 @@ internal sealed class CreateInvestigation : IEndpoint
     internal sealed record Request(
         string? Title,
         string? Description,
+        string? Impact,
         TimeRangeRequest? TimeRange,
         IReadOnlyList<Guid>? IntegrationIds,
         ContextRequest? Context

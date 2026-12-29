@@ -1,3 +1,3 @@
-namespace OpsPilot.Application.Investigations;
+namespace OpsPilot.Application;
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);

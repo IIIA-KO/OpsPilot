@@ -4,6 +4,7 @@ using OpsPilot.Domain.Analysis;
 using OpsPilot.Domain.Evidence;
 using OpsPilot.Domain.Integrations;
 using OpsPilot.Domain.Investigations;
+using OpsPilot.Domain.RcaDocuments;
 using OpsPilot.Infrastructure.Jobs;
 using OpsPilot.Infrastructure.Persistence.Records;
 
@@ -33,6 +34,8 @@ internal sealed class OpsPilotDbContext : DbContext
     public DbSet<AIProviderConnection> AIProviders => this.Set<AIProviderConnection>();
 
     public DbSet<InvestigationResult> InvestigationResults => this.Set<InvestigationResult>();
+
+    public DbSet<RcaDocument> RcaDocuments => this.Set<RcaDocument>();
 
     public DbSet<WorkspaceRecord> Workspaces => this.Set<WorkspaceRecord>();
 

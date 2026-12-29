@@ -47,7 +47,8 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
             [.. this._integrations.Saved.Select(x => x.Id)],
             TimeSpan.FromHours(24),
             Now,
-            serviceName
+            serviceName,
+            "Customers wait, token=hunter2-secret"
         ).Value);
         Assert.IsType<Success>(this._investigation.StartEvidenceCollection(Now).Value);
     }

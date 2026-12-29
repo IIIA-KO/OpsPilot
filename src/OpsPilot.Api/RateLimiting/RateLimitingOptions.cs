@@ -18,6 +18,8 @@ internal sealed class RateLimitingOptions
 
     public FixedWindowLimit AnalysisRun { get; init; } = new();
 
+    public FixedWindowLimit RcaDocument { get; init; } = new() { PermitLimit = 30 };
+
     public FixedWindowLimit IntegrationTest { get; init; } = new();
 
     public FixedWindowLimit Authentication { get; init; } = new();

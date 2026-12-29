@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
 
 namespace OpsPilot.AI.Abstractions;
 
@@ -12,4 +13,7 @@ internal static class PromptFiles
 
         return reader.ReadToEnd();
     }
+
+    // Indentation would take room from the evidence in the smallest input.
+    public static string ReadSchema(string name) => JsonNode.Parse(Read(name))!.ToJsonString();
 }

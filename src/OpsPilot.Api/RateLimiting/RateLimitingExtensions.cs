@@ -16,6 +16,7 @@ internal static class RateLimitingExtensions
     public const string AIProviderManagementPolicy = "ai-provider-management";
     public const string AIProviderTestPolicy = "ai-provider-test";
     public const string AnalysisRunPolicy = "analysis-run";
+    public const string RcaDocumentPolicy = "rca-document";
     public const string IntegrationTestPolicy = "integration-test";
     public const string AnonymousAuthenticationPolicy = "authentication";
     public const string PasswordChangePolicy = "password-change";
@@ -59,6 +60,10 @@ internal static class RateLimitingExtensions
                     $"{RateLimitingOptions.SectionName}:AnalysisRun needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
                 .Validate(
+                    options => IsValid(options.RcaDocument),
+                    $"{RateLimitingOptions.SectionName}:RcaDocument needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
                     options => IsValid(options.IntegrationTest),
                     $"{RateLimitingOptions.SectionName}:IntegrationTest needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
@@ -100,6 +105,8 @@ internal static class RateLimitingExtensions
                     FixedWindow(context, UserPartition(context), options => options.AIProviderTest));
                 rateLimiter.AddPolicy(AnalysisRunPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.AnalysisRun));
+                rateLimiter.AddPolicy(RcaDocumentPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.RcaDocument));
                 rateLimiter.AddPolicy(IntegrationTestPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.IntegrationTest));
                 rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>

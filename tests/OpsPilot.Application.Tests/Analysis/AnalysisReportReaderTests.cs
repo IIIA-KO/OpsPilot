@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpsPilot.Application.Analysis;
 using OpsPilot.Application.Evidence;
+using OpsPilot.Application.Security;
 
 namespace OpsPilot.Application.Tests.Analysis;
 
@@ -18,15 +19,16 @@ public sealed class AnalysisReportReaderTests
         AnalysisReport report = Assert.IsType<AnalysisReport>(read.Report);
         Assert.Empty(read.Problems);
         Assert.Equal(CorrelationKind.TemporalCorrelation, Assert.Single(report.Correlations).Relationship);
-        string stored = AnalysisReportReader.Serialize(report);
-        Assert.Equal(stored, AnalysisReportReader.Serialize(AnalysisReportReader.Restore(stored)));
+        string stored = AnalysisReportReader.Serialize(report, NoPatterns);
+        Assert.Equal(stored, AnalysisReportReader.Serialize(AnalysisReportReader.Restore(stored), NoPatterns));
         Assert.True(JsonElement.DeepEquals(
-            JsonElement.Parse(stored.Replace("+00:00", "Z", StringComparison.Ordinal)),
+            JsonElement.Parse(stored.Replace("\\u002B00:00", "Z", StringComparison.Ordinal)),
             JsonElement.Parse(Stored(Valid()).ToJsonString())
         ));
     }
 
     [Theory]
+    [InlineData("causeChain", "evidenceIds")]
     [InlineData("impact", "evidenceIds")]
     [InlineData("timeline", "evidenceIds")]
     [InlineData("findings", "evidenceIds")]
@@ -259,6 +261,35 @@ public sealed class AnalysisReportReaderTests
         return stored;
     }
 
+    private static readonly SensitiveDataRedactor NoPatterns = new([]);
+
+    [Fact]
+    public void Serialize_ShouldMaskSecretsThatTheAIWrote()
+    {
+        JsonObject answer = Valid();
+        answer["summary"] = "The log says password=hunter2.";
+        answer["causeChain"]![0]!["explanation"] = "It shows token=hunter2.";
+        answer["hypotheses"]![0]!["wouldConfirm"]![0] = "Sign in with password=hunter2";
+
+        string stored = AnalysisReportReader.Serialize(Assert.IsType<AnalysisReport>(Read(answer).Report), NoPatterns);
+
+        Assert.DoesNotContain("hunter2", stored, StringComparison.Ordinal);
+        Assert.Contains("password=[REDACTED]", AnalysisReportReader.Restore(stored).Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Serialize_ShouldKeepIdsAndRatings_WhenAPatternOfTheOperatorMatchesThem()
+    {
+        AnalysisReport report = Assert.IsType<AnalysisReport>(Read(Valid()).Report);
+
+        AnalysisReport stored = AnalysisReportReader.Restore(AnalysisReportReader.Serialize(report, new SensitiveDataRedactor(["[A-Za-z0-9-]+"])));
+
+        Assert.Equal(report.Hypotheses[0].SupportingEvidenceIds, stored.Hypotheses[0].SupportingEvidenceIds);
+        Assert.Equal(report.RecommendedActions[0].RelatedHypothesisIds, stored.RecommendedActions[0].RelatedHypothesisIds);
+        Assert.Equal(report.Timeline[0].Time, stored.Timeline[0].Time);
+        Assert.DoesNotContain("slow", stored.Summary, StringComparison.Ordinal);
+    }
+
     private static JsonObject WithNoChanges(JsonObject report)
     {
         report["confidenceChanges"] = new JsonArray();
@@ -282,7 +313,7 @@ public sealed class AnalysisReportReaderTests
     }
 
     private static JsonObject Valid() => JsonNode.Parse("""
-        {"schemaVersion":"1.0","summary":"The API was slow.","severityAssessment":{"level":"Medium","explanation":"Some requests."},
+        {"schemaVersion":"1.2","summary":"The API was slow.","problemStatement":"Users waited.","plainExplanation":"The database was slow.","causeChain":[{"statement":"Users waited","explanation":"The log shows it.","evidenceIds":["E1"]}],"severityAssessment":{"level":"Medium","explanation":"Some requests."},
         "impact":[{"description":"Slow requests.","evidenceIds":["E1"]}],
         "timeline":[{"time":"2026-12-20T14:05:00Z","description":"Latency rose.","evidenceIds":["E1"]}],
         "findings":[{"title":"Latency rose","description":"It doubled.","importance":"High","evidenceIds":["E1"]}],
@@ -291,7 +322,7 @@ public sealed class AnalysisReportReaderTests
         "wouldConfirm":["Slow query log"],"wouldDisprove":["Fast queries"]}],
         "correlations":[{"title":"Same time","description":"Both rose.","relationship":"TemporalCorrelation","confidence":"Low",
         "evidenceIds":["E1","E2"]}],
-        "recommendedActions":[{"title":"Add an index","description":"Index the lookup.","type":"Mitigation","priority":"High",
+        "recommendedActions":[{"title":"Add an index","description":"Index the lookup.","type":"Mitigation","area":"Data","priority":"High",
         "relatedHypothesisIds":["hypothesis-1"],"evidenceIds":[],"validation":"Latency falls."}],
         "missingInformation":[],"limitations":[],"overallConfidence":{"level":"Medium","explanation":"One source."}}
         """)!.AsObject();

@@ -35,6 +35,16 @@ public enum ActionType
     Prevention = 3,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<ActionArea>))]
+public enum ActionArea
+{
+    Code = 0,
+    Configuration = 1,
+    Data = 2,
+    Guard = 3,
+    Process = 4,
+}
+
 public sealed record AnalysisReport(
     string SchemaVersion,
     string Summary,
@@ -50,6 +60,14 @@ public sealed record AnalysisReport(
     ConfidenceAssessment OverallConfidence
 )
 {
+    // Results from before schema 1.1 have neither text and no areas, and those from before 1.2 have no chain.
+    public string? ProblemStatement { get; init; }
+
+    public string? PlainExplanation { get; init; }
+
+    // From the reported problem back to the cause of the first hypothesis.
+    public IReadOnlyList<CauseStep> CauseChain { get; init; } = [];
+
     // The application writes both properties. The schema rejects an answer that has one of them.
     public IReadOnlyList<ConfidenceChange> ConfidenceChanges { get; init; } = [];
 
@@ -61,6 +79,8 @@ public sealed record AnalysisReport(
 public sealed record ConfidenceChange(string? HypothesisId, Rating From, Rating To, string Reason);
 
 public sealed record SeverityAssessment(SeverityLevel Level, string Explanation);
+
+public sealed record CauseStep(string Statement, string Explanation, IReadOnlyList<Guid> EvidenceIds);
 
 public sealed record ImpactEntry(string Description, IReadOnlyList<Guid> EvidenceIds);
 
@@ -96,7 +116,10 @@ public sealed record RecommendedAction(
     IReadOnlyList<string> RelatedHypothesisIds,
     IReadOnlyList<Guid> EvidenceIds,
     string Validation
-);
+)
+{
+    public ActionArea? Area { get; init; }
+}
 
 public sealed record MissingInformation(string Description, string WhyItMatters, string SuggestedSource);
 

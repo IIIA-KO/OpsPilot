@@ -36,7 +36,7 @@ public sealed class AnalysisEndpointTests : IClassFixture<InvestigationApiFactor
         );
         Assert.Equal("stub-model", body.GetProperty("model").GetProperty("name").GetString());
         Assert.Equal(100, body.GetProperty("usage").GetProperty("inputTokens").GetInt32());
-        Assert.Equal("1.0", body.GetProperty("analysis").GetProperty("schemaVersion").GetString());
+        Assert.Equal("1.2", body.GetProperty("analysis").GetProperty("schemaVersion").GetString());
         Assert.Equal("Medium", body.GetProperty("analysis").GetProperty("overallConfidence").GetProperty("level").GetString());
         Assert.Equal("Slow database", body.GetProperty("rcaDraft").GetProperty("likelyCause").GetProperty("title").GetString());
     }

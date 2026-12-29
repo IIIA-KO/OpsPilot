@@ -4,6 +4,7 @@ public sealed class Investigation
 {
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
+    public const int ImpactMaxLength = 2000;
     public const int ServiceNameMaxLength = 200;
     public const int MaximumIntegrations = 10;
 
@@ -21,6 +22,7 @@ public sealed class Investigation
         TimeRange timeRange,
         IEnumerable<Guid> integrationIds,
         string? serviceName,
+        string? impact,
         DateTimeOffset now
     )
     {
@@ -29,6 +31,7 @@ public sealed class Investigation
         this.CreatedByUserId = createdByUserId;
         this.Title = title;
         this.Description = description;
+        this.Impact = impact;
         this.TimeRange = timeRange;
         this.ServiceName = serviceName;
         this.Status = InvestigationStatus.Queued;
@@ -46,6 +49,8 @@ public sealed class Investigation
     public string Title { get; }
 
     public string? Description { get; }
+
+    public string? Impact { get; }
 
     public TimeRange TimeRange { get; }
 
@@ -80,31 +85,20 @@ public sealed class Investigation
         IReadOnlyCollection<Guid>? integrationIds,
         TimeSpan maximumTimeRange,
         DateTimeOffset now,
-        string? serviceName = null
+        string? serviceName = null,
+        string? impact = null
     )
     {
         List<Error> errors = [];
 
-        string trimmedTitle = title?.Trim() ?? string.Empty;
-        if (trimmedTitle.Length == 0)
+        string? trimmedTitle = Text(title, TitleMaxLength, InvestigationErrors.TitleTooLong, errors);
+        if (trimmedTitle is null)
         {
             errors.Add(InvestigationErrors.TitleRequired);
         }
-        else if (trimmedTitle.Length > TitleMaxLength)
-        {
-            errors.Add(InvestigationErrors.TitleTooLong);
-        }
 
-        string? trimmedDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
-        if (trimmedDescription?.Length > DescriptionMaxLength)
-        {
-            errors.Add(InvestigationErrors.DescriptionTooLong);
-        }
-
-        if (trimmedTitle.Contains('\0') || trimmedDescription?.Contains('\0') == true)
-        {
-            errors.Add(InvestigationErrors.InvalidText);
-        }
+        string? trimmedDescription = Text(description, DescriptionMaxLength, InvestigationErrors.DescriptionTooLong, errors);
+        string? trimmedImpact = Text(impact, ImpactMaxLength, InvestigationErrors.ImpactTooLong, errors);
 
         string? trimmedServiceName = string.IsNullOrWhiteSpace(serviceName) ? null : serviceName.Trim();
         if (trimmedServiceName?.Length > ServiceNameMaxLength)
@@ -138,7 +132,7 @@ public sealed class Investigation
             errors.Add(InvestigationErrors.TooManyIntegrations);
         }
 
-        if (errors.Count > 0 || timeRange is not TimeRange validTimeRange)
+        if (errors.Count > 0 || trimmedTitle is null || timeRange is not TimeRange validTimeRange)
         {
             return new ValidationError([.. errors]);
         }
@@ -151,8 +145,25 @@ public sealed class Investigation
             validTimeRange,
             integrations,
             trimmedServiceName,
+            trimmedImpact,
             now
         );
+    }
+
+    private static string? Text(string? value, int maximumLength, Error tooLong, List<Error> errors)
+    {
+        string? text = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        if (text?.Length > maximumLength)
+        {
+            errors.Add(tooLong);
+        }
+
+        if (text?.Contains('\0') == true && !errors.Contains(InvestigationErrors.InvalidText))
+        {
+            errors.Add(InvestigationErrors.InvalidText);
+        }
+
+        return text;
     }
 
     public Result StartEvidenceCollection(DateTimeOffset now)

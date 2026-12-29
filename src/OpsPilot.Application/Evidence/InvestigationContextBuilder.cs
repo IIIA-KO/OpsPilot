@@ -87,6 +87,7 @@ public sealed class InvestigationContextBuilder
             investigation.Id,
             this.Redact(investigation.Title),
             investigation.Description is { } description ? this.Redact(description) : null,
+            investigation.Impact is { } impact ? this.Redact(impact) : null,
             investigation.ServiceName is { } service ? this.Redact(service) : null,
             new ContentTimeRange(investigation.From.ToUniversalTime(), investigation.To.ToUniversalTime())
         );
@@ -342,17 +343,7 @@ public sealed class InvestigationContextBuilder
         }
     }
 
-    private string Redact(string value)
-    {
-        try
-        {
-            return this._redactor.Redact(value);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            return SensitiveDataRedactor.Mask;
-        }
-    }
+    private string Redact(string value) => this._redactor.RedactOrMask(value);
 
     private sealed record ContextDocument(
         ContextInvestigation Investigation,
@@ -365,6 +356,7 @@ public sealed class InvestigationContextBuilder
         Guid Id,
         string Title,
         string? Description,
+        string? Impact,
         string? ServiceName,
         ContentTimeRange IncidentWindow
     );

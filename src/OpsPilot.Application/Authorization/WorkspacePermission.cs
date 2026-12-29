@@ -9,4 +9,7 @@ public enum WorkspacePermission
     ViewIntegrations = 4,
     ManageIntegrations = 5,
     ManageAISettings = 6,
+    EditRcaDocuments = 7,
+    EditAnyRcaDocument = 8,
+    ApproveRcaDocuments = 9,
 }

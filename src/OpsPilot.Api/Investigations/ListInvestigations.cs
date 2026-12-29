@@ -1,5 +1,6 @@
 using OpsPilot.Api.ApiResults;
 using OpsPilot.Api.Endpoints;
+using OpsPilot.Application;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Investigations.ListInvestigations;
 using OpsPilot.Domain;
@@ -94,12 +95,7 @@ internal sealed class ListInvestigations : IEndpoint
         return result switch
         {
             PagedResult<InvestigationDetails> page => Results.Ok(
-                new PagedResponse<InvestigationSummaryResponse>(
-                    [.. page.Items.Select(InvestigationSummaryResponse.From)],
-                    page.Page,
-                    page.PageSize,
-                    page.TotalCount
-                )
+                PagedResponse<InvestigationSummaryResponse>.From(page, InvestigationSummaryResponse.From)
             ),
             Error error => ApiResult.Problem(error),
         };

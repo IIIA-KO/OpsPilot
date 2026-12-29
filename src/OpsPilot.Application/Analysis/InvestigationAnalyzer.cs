@@ -5,6 +5,7 @@ using OpsPilot.Application.AIProviders;
 using OpsPilot.Application.Evidence;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Application.Jobs;
+using OpsPilot.Application.Security;
 using OpsPilot.Domain;
 using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Analysis;
@@ -30,6 +31,7 @@ public sealed partial class InvestigationAnalyzer
     private readonly AIProviderConnector _connector;
     private readonly AILimits _limits;
     private readonly JobOptions _jobOptions;
+    private readonly SensitiveDataRedactor _redactor;
     private readonly AnalysisSlots _slots;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<InvestigationAnalyzer> _logger;
@@ -42,6 +44,7 @@ public sealed partial class InvestigationAnalyzer
         AIProviderConnector connector,
         AILimits limits,
         JobOptions jobOptions,
+        SensitiveDataRedactor redactor,
         AnalysisSlots slots,
         TimeProvider timeProvider,
         ILogger<InvestigationAnalyzer> logger
@@ -54,6 +57,7 @@ public sealed partial class InvestigationAnalyzer
         this._connector = connector;
         this._limits = limits;
         this._jobOptions = jobOptions;
+        this._redactor = redactor;
         this._slots = slots;
         this._timeProvider = timeProvider;
         this._logger = logger;
@@ -240,7 +244,7 @@ public sealed partial class InvestigationAnalyzer
                     earlier.Select(x => x.Version).DefaultIfEmpty().Max() + 1,
                     target.Origin,
                     report.SchemaVersion,
-                    AnalysisReportReader.Serialize(report),
+                    AnalysisReportReader.Serialize(report, this._redactor),
                     new AnalysisUsage(used.Input, used.Output, this._timeProvider.GetElapsedTime(target.Started)),
                     new EvidenceCoverage(context.EvidenceIds.Count, context.TotalEvidenceCount),
                     this._timeProvider.GetUtcNow()

@@ -34,11 +34,15 @@ public sealed class WorkspaceAccess
         permission switch
         {
             WorkspacePermission.ViewInvestigations or WorkspacePermission.ViewIntegrations => true,
-            WorkspacePermission.CreateInvestigations or WorkspacePermission.CancelInvestigations =>
+            WorkspacePermission.CreateInvestigations
+                or WorkspacePermission.CancelInvestigations
+                or WorkspacePermission.EditRcaDocuments =>
                 role is WorkspaceRole.Owner or WorkspaceRole.Admin or WorkspaceRole.Member,
             WorkspacePermission.CancelAnyInvestigation
                 or WorkspacePermission.ManageIntegrations
-                or WorkspacePermission.ManageAISettings =>
+                or WorkspacePermission.ManageAISettings
+                or WorkspacePermission.EditAnyRcaDocument
+                or WorkspacePermission.ApproveRcaDocuments =>
                 role is WorkspaceRole.Owner or WorkspaceRole.Admin,
             _ => false,
         };

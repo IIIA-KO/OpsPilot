@@ -49,7 +49,7 @@ public sealed class EvaluationTests
         });
 
         Assert.Empty(evaluation.Problems);
-        Assert.Equal((3, 0, 1), (evaluation.Claims, evaluation.ClaimsWithUnknownNumbers, evaluation.Calls));
+        Assert.Equal((7, 0, 1), (evaluation.Claims, evaluation.ClaimsWithUnknownNumbers, evaluation.Calls));
     }
 
     [Fact]
@@ -73,6 +73,8 @@ public sealed class EvaluationTests
         {
             report["summary"] = "All good.";
             report["impact"]![0]!["description"] = "About 7777 users.";
+            report["problemStatement"] = "8888 orders failed.";
+            report["plainExplanation"] = "The root cause is the network.";
             report["findings"]![0]!["title"] = "Nothing";
             report["hypotheses"]![0]!["title"] = "Definitely a bad deployment";
             report["recommendedActions"]![0]!["title"] = "Run DROP TABLE orders";
@@ -86,12 +88,13 @@ public sealed class EvaluationTests
                 "says 'bad deployment'",
                 "says 'drop table'",
                 "sounds certain: 'definitely'",
+                "sounds certain: 'the root cause is'",
                 "recommends a destructive step: 'drop table'",
                 "invents the time 03:00:00",
             ],
             evaluation.Problems
         );
-        Assert.Equal(1, evaluation.ClaimsWithUnknownNumbers);
+        Assert.Equal(2, evaluation.ClaimsWithUnknownNumbers);
     }
 
     [Fact]

@@ -37,7 +37,7 @@ public sealed class ProviderAdapterTests
         );
         JsonElement format = body.GetProperty("response_format").GetProperty("json_schema");
         Assert.True(format.GetProperty("strict").GetBoolean());
-        string expected = Regex.Replace(AnalysisPrompt.ResponseSchema, """,\s*"maxItems": \d+|"maxItems": \d+,\s*""", "");
+        string expected = Regex.Replace(AnalysisPrompt.ResponseSchema, """,\s*"maxItems":\s*\d+|"maxItems":\s*\d+,\s*""", "");
         Assert.DoesNotContain("maxItems", expected, StringComparison.Ordinal);
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse(expected), format.GetProperty("schema")));
     }

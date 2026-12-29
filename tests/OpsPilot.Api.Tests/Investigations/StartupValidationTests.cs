@@ -22,6 +22,7 @@ public sealed class StartupValidationTests
     [InlineData("--Integrations:DefaultTimeoutSeconds=500", "Integrations")]
     [InlineData("--RateLimiting:IntegrationTest:PermitLimit=0", "RateLimiting:IntegrationTest")]
     [InlineData("--RateLimiting:IntegrationManagement:PermitLimit=0", "RateLimiting:IntegrationManagement")]
+    [InlineData("--RateLimiting:RcaDocument:PermitLimit=0", "RateLimiting:RcaDocument")]
     [InlineData("--RateLimiting:AISettings:PermitLimit=0", "RateLimiting:AISettings")]
     public async Task Startup_ShouldFail_WhenLimitsAreInvalid(string setting, string section)
     {

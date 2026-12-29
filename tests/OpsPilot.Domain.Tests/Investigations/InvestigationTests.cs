@@ -265,6 +265,25 @@ public sealed class InvestigationTests
         Assert.Equal(InvestigationFailure.MessageMaxLength, failure.Message.Length);
     }
 
+    [Fact]
+    public void Create_ShouldTrimTheImpact()
+    {
+        Assert.Equal("Customers cannot pay", Assert.IsType<Investigation>(CreateWithImpact("  Customers cannot pay ").Value).Impact);
+        Assert.Null(Assert.IsType<Investigation>(CreateWithImpact("  ").Value).Impact);
+    }
+
+    [Theory]
+    [InlineData(Investigation.ImpactMaxLength + 1, 'x', "Investigations.ImpactTooLong")]
+    [InlineData(1, '\0', "Investigations.InvalidText")]
+    public void Create_ShouldRefuseTheImpact_WhenTooLongOrNotStorable(int length, char character, string code)
+    {
+        Assert.Equal([code], Codes(CreateWithImpact(new string(character, length))));
+    }
+
+    private static Result<Investigation> CreateWithImpact(string impact) =>
+        Investigation.Create(
+            Guid.NewGuid(), Guid.NewGuid(), "Payments fail", null, Now.AddHours(-1), Now, [Guid.NewGuid()], MaximumRange, Now, impact: impact);
+
     private static Result<Investigation> Create(string? title = "High API latency", string? description = null) =>
         Create(title, description, Now.AddHours(-1), Now);
 

@@ -4,6 +4,9 @@
   "required": [
     "schemaVersion",
     "summary",
+    "problemStatement",
+    "plainExplanation",
+    "causeChain",
     "severityAssessment",
     "impact",
     "timeline",
@@ -19,13 +22,57 @@
     "schemaVersion": {
       "type": "string",
       "enum": [
-        "1.0"
+        "1.2"
       ]
     },
     "summary": {
       "type": "string",
       "minLength": 1,
       "maxLength": 5000
+    },
+    "problemStatement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5000
+    },
+    "plainExplanation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5000
+    },
+    "causeChain": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statement",
+          "explanation",
+          "evidenceIds"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^E[0-9]{1,4}$"
+            },
+            "maxItems": 30,
+            "minItems": 1
+          }
+        }
+      },
+      "maxItems": 8
     },
     "severityAssessment": {
       "type": "object",
@@ -300,6 +347,7 @@
           "title",
           "description",
           "type",
+          "area",
           "priority",
           "relatedHypothesisIds",
           "evidenceIds",
@@ -325,6 +373,7 @@
               "Prevention"
             ]
           },
+          "area": { "type": "string", "enum": ["Code", "Configuration", "Data", "Guard", "Process"] },
           "priority": {
             "type": "string",
             "enum": [

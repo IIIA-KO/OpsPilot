@@ -39,21 +39,10 @@ public sealed class ListInvestigationsHandler
             return accessError;
         }
 
-        int page = query.Page ?? 1;
-        int pageSize = query.PageSize ?? this._options.DefaultPageSize;
         string? search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
 
         List<Error> errors = [];
-        if (page < 1 || page > this._options.MaximumPage)
-        {
-            errors.Add(ListErrors.InvalidPage(this._options.MaximumPage));
-        }
-
-        if (pageSize < 1 || pageSize > this._options.MaximumPageSize)
-        {
-            errors.Add(ListErrors.InvalidPageSize(this._options.MaximumPageSize));
-        }
-
+        var page = PageRequest.Read(query.Page, query.PageSize, this._options, errors);
         if (search?.Length > this._options.MaximumSearchLength)
         {
             errors.Add(ListErrors.SearchTooLong(this._options.MaximumSearchLength));
@@ -81,8 +70,8 @@ public sealed class ListInvestigationsHandler
             query.CreatedTo,
             query.SortBy,
             query.Descending,
-            page,
-            pageSize
+            page.Page,
+            page.PageSize
         );
 
         PagedResult<Investigation> investigations = await this._repository.ListAsync(

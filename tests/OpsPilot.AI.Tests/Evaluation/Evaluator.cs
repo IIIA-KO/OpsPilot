@@ -55,7 +55,7 @@ internal sealed class Evaluator(Incident incident, IAIProvider provider, ILogger
             this.ContextBuilder, calls, this, this, collector, connector, this, redactor, new EvidenceRequestOptions(),
             new IntegrationLimits(), TimeProvider.System, NullLogger<EvidenceRequester>.Instance);
         var analyzer = new InvestigationAnalyzer(
-            this.ContextBuilder, this, calls, requester, connector, limits, new JobOptions(), slots, TimeProvider.System, logger);
+            this.ContextBuilder, this, calls, requester, connector, limits, new JobOptions(), redactor, slots, TimeProvider.System, logger);
 
         Result<InvestigationResult> result = await analyzer.AnalyzeAsync(incident.Details, job, cancellationToken);
 

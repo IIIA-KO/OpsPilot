@@ -56,7 +56,8 @@ public sealed class InvestigationEndpointTests : IClassFixture<InvestigationApiF
         Assert.Equal(ApiJson.To, body.GetProperty("timeRange").GetProperty("to").GetDateTimeOffset());
         Assert.Equal(
             [
-                "id", "workspaceId", "title", "description", "status", "timeRange", "context", "integrationIds", "createdAt",
+                "id", "workspaceId", "createdByUserId", "title", "description", "impact", "status", "timeRange", "context",
+                "integrationIds", "createdAt",
                 "startedAt", "completedAt", "failure", "cancellationRequested",
             ],
             body.EnumerateObject().Select(p => p.Name)

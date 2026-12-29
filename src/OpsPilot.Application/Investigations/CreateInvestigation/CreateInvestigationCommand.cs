@@ -8,5 +8,6 @@ public sealed record CreateInvestigationCommand(
     DateTimeOffset? To,
     IReadOnlyCollection<Guid>? IntegrationIds,
     string? IdempotencyKey = null,
-    string? ServiceName = null
+    string? ServiceName = null,
+    string? Impact = null
 );

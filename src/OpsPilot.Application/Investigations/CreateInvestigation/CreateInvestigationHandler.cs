@@ -86,7 +86,8 @@ public sealed class CreateInvestigationHandler
             command.IntegrationIds,
             TimeSpan.FromHours(this._options.MaximumTimeRangeHours),
             now,
-            command.ServiceName
+            command.ServiceName,
+            command.Impact
         );
 
         return created switch
@@ -207,6 +208,7 @@ public sealed class CreateInvestigationHandler
         {
             investigation.Title,
             investigation.Description,
+            investigation.Impact,
             investigation.ServiceName,
             From = investigation.TimeRange.From.UtcTicks,
             To = investigation.TimeRange.To.UtcTicks,

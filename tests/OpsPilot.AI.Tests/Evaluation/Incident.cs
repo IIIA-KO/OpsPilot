@@ -31,11 +31,16 @@ internal sealed class Incident
     private readonly HashSet<EvidenceSignal> _failed = [];
 
     public Incident(string id, string title, params string[][] expectedSymptoms)
+        : this(id, title, null, null, expectedSymptoms)
+    {
+    }
+
+    public Incident(string id, string title, string? description, string? impact, string[][] expectedSymptoms)
     {
         this.Id = id;
         this.ExpectedSymptoms = expectedSymptoms;
         this.Details = new InvestigationDetails(
-            InvestigationId, WorkspaceId, title, null, InvestigationStatus.Analyzing, Start, End, null,
+            InvestigationId, WorkspaceId, Guid.Empty, title, description, impact, InvestigationStatus.Analyzing, Start, End, null,
             [Prometheus, Loki.Id], End, End, null, null, false
         );
     }

@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229141115_AddSetupCodes";
+    public override string LastMigrationId => "20261229160509_ReportedImpactAndRcaFormat";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -819,6 +819,11 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(2000)")
                     .HasColumnName("description");
 
+                b.Property<string>("Impact")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("impact");
+
                 b.Property<int?>("MainResultVersion")
                     .HasColumnType("integer")
                     .HasColumnName("main_result_version");
@@ -934,6 +939,135 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_investigation_integrations_workspace_id_investigation_id");
 
                 b.ToTable("investigation_integrations");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.RcaDocuments.RcaDocument", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("ApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("approved_at");
+
+                b.Property<Guid?>("ApprovedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("approved_by_user_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_user_id");
+
+                b.Property<Guid>("InvestigationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("investigation_id");
+
+                b.Property<int>("ResultVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("result_version");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UpdatedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by_user_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workspace_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Sections", "OpsPilot.Domain.RcaDocuments.RcaDocument.Sections#RcaSections", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Actions")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("actions");
+
+                        b1.Property<string>("CauseChain")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("cause_chain");
+
+                        b1.Property<string>("Impact")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("impact");
+
+                        b1.Property<string>("Investigation")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("investigation");
+
+                        b1.Property<string>("OpenQuestions")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("open_questions");
+
+                        b1.Property<string>("Problem")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("problem");
+
+                        b1.Property<string>("Remediations")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("remediations");
+
+                        b1.Property<string>("Resources")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("resources");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_rca_documents");
+
+                b.HasIndex("ApprovedByUserId")
+                    .HasDatabaseName("ix_rca_documents_approved_by_user_id");
+
+                b.HasIndex("CreatedByUserId")
+                    .HasDatabaseName("ix_rca_documents_created_by_user_id");
+
+                b.HasIndex("UpdatedByUserId")
+                    .HasDatabaseName("ix_rca_documents_updated_by_user_id");
+
+                b.HasIndex("WorkspaceId", "InvestigationId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_rca_documents_workspace_id_investigation_id");
+
+                b.ToTable("rca_documents", t =>
+                    {
+                        t.HasCheckConstraint("ck_rca_document_approval", "(status = 'Approved') = (approved_at IS NOT NULL) AND (approved_at IS NULL) = (approved_by_user_id IS NULL)");
+
+                        t.HasCheckConstraint("ck_rca_document_revision", "revision >= 1");
+
+                        t.HasCheckConstraint("ck_rca_document_status", "status IN ('Draft', 'Approved')");
+                    });
             });
 
         modelBuilder.Entity("OpsPilot.Infrastructure.Jobs.BackgroundJob", b =>
@@ -1706,6 +1840,37 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_investigation_integrations_investigations_workspace_id_inve");
+            });
+
+        modelBuilder.Entity("OpsPilot.Domain.RcaDocuments.RcaDocument", b =>
+            {
+                b.HasOne("OpsPilot.Infrastructure.Persistence.Records.UserRecord", null)
+                    .WithMany()
+                    .HasForeignKey("ApprovedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_rca_documents_users_approved_by_user_id");
+
+                b.HasOne("OpsPilot.Infrastructure.Persistence.Records.UserRecord", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_rca_documents_users_created_by_user_id");
+
+                b.HasOne("OpsPilot.Infrastructure.Persistence.Records.UserRecord", null)
+                    .WithMany()
+                    .HasForeignKey("UpdatedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_rca_documents_users_updated_by_user_id");
+
+                b.HasOne("OpsPilot.Domain.Investigations.Investigation", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "InvestigationId")
+                    .HasPrincipalKey("WorkspaceId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_rca_documents_investigations_workspace_id_investigation_id");
             });
 
         modelBuilder.Entity("OpsPilot.Infrastructure.Jobs.BackgroundJob", b =>

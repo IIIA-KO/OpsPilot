@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OpsPilot.Application;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Application.Investigations;
 using OpsPilot.Domain.Investigations;

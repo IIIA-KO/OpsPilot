@@ -169,6 +169,20 @@ public sealed class DependencyRuleTests
     [InlineData("Workspaces", "Evidence")]
     [InlineData("Workspaces", "Integrations")]
     [InlineData("Workspaces", "Investigations")]
+    [InlineData("RcaDocuments", "Accounts")]
+    [InlineData("Accounts", "RcaDocuments")]
+    [InlineData("RcaDocuments", "AIProviders")]
+    [InlineData("AIProviders", "RcaDocuments")]
+    [InlineData("RcaDocuments", "Analysis")]
+    [InlineData("Analysis", "RcaDocuments")]
+    [InlineData("RcaDocuments", "Evidence")]
+    [InlineData("Evidence", "RcaDocuments")]
+    [InlineData("RcaDocuments", "Integrations")]
+    [InlineData("Integrations", "RcaDocuments")]
+    [InlineData("RcaDocuments", "Investigations")]
+    [InlineData("Investigations", "RcaDocuments")]
+    [InlineData("RcaDocuments", "Workspaces")]
+    [InlineData("Workspaces", "RcaDocuments")]
     public void DomainFeatures_ShouldNotDependOnEachOther(string feature, string other)
     {
         Types().That().ResideInNamespace($"OpsPilot.Domain.{feature}")
@@ -180,6 +194,7 @@ public sealed class DependencyRuleTests
     [InlineData("AIProviders")]
     [InlineData("Analysis")]
     [InlineData("Integrations")]
+    [InlineData("RcaDocuments")]
     public void UseCases_ShouldNotDependOnEachOther(string feature)
     {
         string root = $"OpsPilot.Application.{feature}";

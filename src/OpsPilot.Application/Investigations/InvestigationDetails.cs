@@ -5,8 +5,10 @@ namespace OpsPilot.Application.Investigations;
 public sealed record InvestigationDetails(
     Guid Id,
     Guid WorkspaceId,
+    Guid CreatedByUserId,
     string Title,
     string? Description,
+    string? Impact,
     InvestigationStatus Status,
     DateTimeOffset From,
     DateTimeOffset To,
@@ -26,8 +28,10 @@ public sealed record InvestigationDetails(
         return new InvestigationDetails(
             investigation.Id,
             investigation.WorkspaceId,
+            investigation.CreatedByUserId,
             investigation.Title,
             investigation.Description,
+            investigation.Impact,
             investigation.Status,
             investigation.TimeRange.From,
             investigation.TimeRange.To,

@@ -9,8 +9,10 @@ internal sealed record InvestigationContextResponse(string ServiceName);
 internal sealed record InvestigationResponse(
     Guid Id,
     Guid WorkspaceId,
+    Guid CreatedByUserId,
     string Title,
     string? Description,
+    string? Impact,
     string Status,
     TimeRangeResponse TimeRange,
     InvestigationContextResponse? Context,
@@ -26,8 +28,10 @@ internal sealed record InvestigationResponse(
         new(
             details.Id,
             details.WorkspaceId,
+            details.CreatedByUserId,
             details.Title,
             details.Description,
+            details.Impact,
             InvestigationStatusMapping.ToApi(details.Status),
             new TimeRangeResponse(details.From, details.To),
             details.ServiceName is { } serviceName ? new InvestigationContextResponse(serviceName) : null,
@@ -47,6 +51,8 @@ internal sealed record InvestigationSummaryResponse(
     string Title,
     string? Description,
     string Status,
+    TimeRangeResponse TimeRange,
+    InvestigationContextResponse? Context,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
     DateTimeOffset? CompletedAt
@@ -58,6 +64,8 @@ internal sealed record InvestigationSummaryResponse(
             details.Title,
             details.Description,
             InvestigationStatusMapping.ToApi(details.Status),
+            new TimeRangeResponse(details.From, details.To),
+            details.ServiceName is { } serviceName ? new InvestigationContextResponse(serviceName) : null,
             details.CreatedAt,
             details.StartedAt,
             details.CompletedAt
@@ -90,5 +98,3 @@ internal sealed record AcceptedInvestigationResponse(
 }
 
 internal sealed record CancelledInvestigationResponse(Guid Id, string Status, bool CancellationRequested);
-
-internal sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);

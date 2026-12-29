@@ -57,6 +57,21 @@ public sealed class IdempotencyAndInputTests : IClassFixture<InvestigationApiFac
     }
 
     [Fact]
+    public async Task Create_ShouldReturnConflict_WhenKeyIsReusedWithDifferentImpact()
+    {
+        using HttpClient client = this._factory.ClientFor(Alice);
+        string key = Guid.NewGuid().ToString();
+
+        using HttpResponseMessage first = await CreateAsync(client, ApiJson.CreateRequest(impact: "Customers cannot pay"), key);
+        using HttpResponseMessage second = await CreateAsync(client, ApiJson.CreateRequest(impact: "Pages are slow"), key);
+
+        Guid id = (await ApiJson.ReadAsync(first)).GetProperty("id").GetGuid();
+        JsonElement created = await ApiJson.GetAsync(client, InvestigationApiFactory.WorkspaceOne, id);
+        Assert.Equal("Customers cannot pay", created.GetProperty("impact").GetString());
+        Assert.Equal("Idempotency.KeyReused", (await ApiJson.ReadAsync(second)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Create_ShouldReturnConflict_WhenKeyIsReusedWithDifferentServiceName()
     {
         using HttpClient client = this._factory.ClientFor(Alice);

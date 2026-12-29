@@ -267,6 +267,7 @@ public sealed class EvidenceCollectorTests
             x => Assert.Equal(harness.Items.Single(y => y.Id == x.Second).Summary, x.First.GetProperty("summary").GetString())
         );
         Assert.DoesNotContain("hunter2", first.Json, StringComparison.Ordinal);
+        Assert.Contains("\"impact\":\"Customers wait, ", first.Json, StringComparison.Ordinal);
         Assert.Equal(8, context.GetProperty("collectionMetadata").GetProperty("sources").GetArrayLength());
         Assert.Equal(8, context.GetProperty("collectionMetadata").GetProperty("limitations").GetArrayLength());
         Assert.Contains("before the incident window ended", first.Json, StringComparison.Ordinal);

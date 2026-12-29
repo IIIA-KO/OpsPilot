@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using OpsPilot.AI.Abstractions;
 using OpsPilot.Application.Evidence;
+using OpsPilot.Application.Security;
 
 namespace OpsPilot.Application.Analysis;
 
@@ -12,6 +13,7 @@ internal static partial class AnalysisReportReader
 {
     private static readonly (string List, string Property)[] Citations =
     [
+        ("causeChain", "evidenceIds"),
         ("impact", "evidenceIds"),
         ("timeline", "evidenceIds"),
         ("findings", "evidenceIds"),
@@ -19,6 +21,13 @@ internal static partial class AnalysisReportReader
         ("hypotheses", "contradictingEvidenceIds"),
         ("correlations", "evidenceIds"),
         ("recommendedActions", "evidenceIds"),
+    ];
+
+    // Ids, times and enum values. A mask would make the stored result unreadable.
+    private static readonly HashSet<string> FixedFields =
+    [
+        "schemaVersion", "evidenceNames", "confidenceChanges", "id", "time", "level", "importance", "confidence", "relationship",
+        "type", "area", "priority", "relatedHypothesisIds", .. Citations.Select(x => x.Property),
     ];
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
@@ -63,9 +72,53 @@ internal static partial class AnalysisReportReader
         }
     }
 
-    public static string Serialize(AnalysisReport report) => JsonSerializer.Serialize(report, Options);
+    // The AI repeats text from the telemetry and can write out a secret that an escape hid from the redactor.
+    public static string Serialize(AnalysisReport report, SensitiveDataRedactor redactor)
+    {
+        JsonNode content = JsonSerializer.SerializeToNode(report, Options)!;
+        Redact(content, redactor);
+
+        return content.ToJsonString(Options);
+    }
 
     public static AnalysisReport Restore(string content) => JsonSerializer.Deserialize<AnalysisReport>(content, Options)!;
+
+    private static void Redact(JsonNode node, SensitiveDataRedactor redactor)
+    {
+        if (node is JsonArray items)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] is JsonValue value && value.TryGetValue(out string? text))
+                {
+                    items[i] = redactor.RedactOrMask(text);
+                }
+                else if (items[i] is { } item)
+                {
+                    Redact(item, redactor);
+                }
+            }
+        }
+        else if (node is JsonObject fields)
+        {
+            foreach ((string name, JsonNode? field) in fields.ToArray())
+            {
+                if (FixedFields.Contains(name) || field is null)
+                {
+                    continue;
+                }
+
+                if (field is JsonValue value && value.TryGetValue(out string? text))
+                {
+                    fields[name] = redactor.RedactOrMask(text);
+                }
+                else
+                {
+                    Redact(field, redactor);
+                }
+            }
+        }
+    }
 
     // Puts the ID of the evidence in the place of the name that the model saw.
     private static List<string> ReplaceNames(JsonObject answer, Dictionary<string, Guid> known)

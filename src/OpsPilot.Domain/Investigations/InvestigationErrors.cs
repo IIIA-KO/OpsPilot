@@ -14,8 +14,11 @@ public static class InvestigationErrors
             $"Description must be at most {Investigation.DescriptionMaxLength} characters."
         );
 
+    public static readonly Error ImpactTooLong =
+        Error.Validation("Investigations.ImpactTooLong", $"Impact must be at most {Investigation.ImpactMaxLength} characters.");
+
     public static readonly Error InvalidText =
-        Error.Validation("Investigations.InvalidText", "Title and description must not contain NUL characters.");
+        Error.Validation("Investigations.InvalidText", "Title, description and impact must not contain NUL characters.");
 
     public static readonly Error ServiceNameTooLong =
         Error.Validation(

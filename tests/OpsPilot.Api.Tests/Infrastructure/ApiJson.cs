@@ -12,12 +12,14 @@ internal static class ApiJson
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
         Guid? workspaceId = null,
-        string? serviceName = null
+        string? serviceName = null,
+        string? impact = null
     ) =>
         new
         {
             title,
             description = "Investigate increased response times.",
+            impact,
             timeRange = new { from = from ?? To.AddHours(-1), to = to ?? To },
             integrationIds = new[] { TestIntegrations.IdFor(workspaceId ?? InvestigationApiFactory.WorkspaceOne) },
             context = new { serviceName },

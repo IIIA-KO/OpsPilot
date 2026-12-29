@@ -41,7 +41,7 @@ public sealed class AnalysisTests : DatabaseTest
         Assert.Equal(3, request.EvidenceIds.Distinct().Count());
         Assert.Equal(new AnalysisOrigin("Stub", "stub-model", AnalysisPrompt.Version, this._providerId, "Provider stub-model"), request.Origin);
         InvestigationResult stored = Assert.IsType<InvestigationResult>(await this.ResultAsync(id));
-        Assert.Equal((1, "1.0", 100, 20), (stored.Version, stored.SchemaVersion, stored.InputTokens, stored.OutputTokens));
+        Assert.Equal((1, "1.2", 100, 20), (stored.Version, stored.SchemaVersion, stored.InputTokens, stored.OutputTokens));
         Assert.Equal((3, 3), (stored.IncludedEvidenceCount, stored.TotalEvidenceCount));
         Assert.Equal(request.Origin, stored.Origin);
         LikelyCause cause = Assert.IsType<LikelyCause>(AnalysisDetails.FromResult(stored).RcaDraft.LikelyCause);

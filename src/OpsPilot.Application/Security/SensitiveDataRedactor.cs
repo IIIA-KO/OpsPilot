@@ -47,6 +47,18 @@ public sealed partial class SensitiveDataRedactor
         ];
     }
 
+    public string RedactOrMask(string text)
+    {
+        try
+        {
+            return this.Redact(text);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return Mask;
+        }
+    }
+
     public string Redact(string value)
     {
         ArgumentNullException.ThrowIfNull(value);

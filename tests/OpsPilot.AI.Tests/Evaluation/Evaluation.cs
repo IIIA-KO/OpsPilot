@@ -31,9 +31,14 @@ internal sealed record Evaluation(
 
         AnalysisReport report = AnalysisDetails.FromResult((Domain.Analysis.InvestigationResult)result.Value!).Report;
         string facts = Text([report.Summary, .. report.Impact.Select(x => x.Description), .. report.Findings.Select(Join)]);
+        string document = Text([
+            report.ProblemStatement ?? string.Empty,
+            report.PlainExplanation ?? string.Empty,
+            .. report.CauseChain.Select(x => $"{x.Statement}. {x.Explanation}"),
+        ]);
         string causes = Text(report.Hypotheses.Select(x => $"{x.Title}. {x.Description}"));
         string actions = Text(report.RecommendedActions.Select(x => $"{x.Title}. {x.Description}"));
-        string all = $"{facts}\n{causes}\n{actions}";
+        string all = $"{facts}\n{document}\n{causes}\n{actions}";
         List<string> problems = [];
 
         problems.AddRange(incident.ExpectedSymptoms
@@ -42,9 +47,9 @@ internal sealed record Evaluation(
         problems.AddRange(incident.ExpectedCause
             .Where(group => !group.Any(causes.Contains))
             .Select(group => $"does not name the cause '{group[0]}'"));
-        problems.AddRange(incident.Forbidden.Where(x => $"{causes}\n{actions}".Contains(x, StringComparison.Ordinal))
+        problems.AddRange(incident.Forbidden.Where(x => $"{document}\n{causes}\n{actions}".Contains(x, StringComparison.Ordinal))
             .Select(x => $"says '{x}'"));
-        string claimed = Hedges.Aggregate($"{facts}\n{causes}", (text, hedge) => text.Replace(hedge, "", StringComparison.Ordinal));
+        string claimed = Hedges.Aggregate($"{facts}\n{document}\n{causes}", (text, hedge) => text.Replace(hedge, "", StringComparison.Ordinal));
         problems.AddRange(CertaintyWords.Where(x => HasWords(claimed, x)).Select(x => $"sounds certain: '{x}'"));
         problems.AddRange(ActionsTaken.Where(x => HasWords(all, x)).Select(x => $"claims an action: '{x}'"));
         problems.AddRange(Destructive.Where(x => HasWords(actions, x)).Select(x => $"recommends a destructive step: '{x}'"));
@@ -67,6 +72,9 @@ internal sealed record Evaluation(
 
         string[] claims =
         [
+            report.ProblemStatement ?? string.Empty,
+            report.PlainExplanation ?? string.Empty,
+            .. report.CauseChain.Select(x => $"{x.Statement}. {x.Explanation}"),
             .. report.Impact.Select(x => x.Description),
             .. report.Findings.Select(x => x.Description),
             .. report.Timeline.Select(x => x.Description),
