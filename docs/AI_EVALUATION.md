@@ -74,7 +74,24 @@ The text of a prompt version changed only until its first commit. After that eve
 
 - **Output limit.** An earlier run of Haiku on such an incident ended with `Analysis.Truncated` at 16,000 output tokens. Its thinking was not logged, but it counts as output, so the default for Anthropic is now 32,000.
 
-- **The trigger was missed.** A release had lowered the pool from 100 to 5 connections. Only an info log line said so, and OpsPilot collects error logs only, so no model saw it. Both Claude models asked for the recent changes. Phase 5.5 is meant for such leads, and this incident fits its evaluation.
+- **The trigger was missed.** A release had lowered the pool from 100 to 5 connections. Only an info log line said so, and OpsPilot collects error logs only, so no model saw it. Both Claude models asked for the recent changes. Since Phase 5.5 the AI can ask for such lines (§4.2).
+
+### 4.2 Evidence requests
+
+2026-12-29, prompts `evidence-requests.v1` and `investigation-analysis.v2`, dataset version 4. In two new incidents the fixed signals do not show the cause. "Calls" includes the calls that only ask.
+
+| Incident | `claude-haiku-5-5` | `gemini-3.5-flash-lite` |
+|---|---|---|
+| pool-lowered-by-release | Pass, 3, Medium, 47 s | No answer: `Analysis.ProviderUnavailable` |
+| cause-in-another-service | Pass, 3, Medium, 40 s | No answer: `Analysis.ProviderUnavailable` |
+
+- **Haiku found both causes.** It asked for the logs, cited the line that shows the lowered pool, and in the second incident followed an error message to the logs of `session-cache`. Both causes are rated Medium, and the reports say what is not proven.
+
+- **The other eight incidents** ran without evidence requests. Haiku passed seven of them. `queue-backlog` ended with `Analysis.InvalidOutput`: one hypothesis cited the same item for and against itself, and the correction left it without support. The correction message now says how to solve this. This has not run with a real model yet.
+
+- **Gemini** answered 3 of 10 incidents and passed those. The other seven ended with `Analysis.ProviderUnavailable` within 4 seconds. The evaluation did not record the HTTP status, so the reason is unknown; it does now. A Worker tries again after such an error, the evaluation does not.
+
+- **Dataset 5.** In version 4 a request for all logs of a service left out the error lines that the model already had, and Haiku reported this as a gap in the data. A real Loki returns them, and so does version 5.
 
 ## 5. Limits for local models
 
