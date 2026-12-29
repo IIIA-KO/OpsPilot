@@ -596,79 +596,184 @@ When enabled, the response is `202 Accepted` without a body, whether or not the 
 
 Limits for all endpoints in this section: email 320 characters, display name 150, password 1024.
 
-## 11. Workspace Endpoints
-
-### 11.1 List workspaces
+### 10.7 First setup
 
 ```http
-GET /api/v1/workspaces
+GET  /api/v1/auth/setup
+POST /api/v1/auth/setup
 ```
 
-Authentication: Required.
+Authentication: None. `GET` returns `{ "available": true }` while the installation has no workspace, and `false` from then on.
 
-Response: `200 OK`
+`POST` creates the first account and its workspace. The code comes from the operator command `create-setup-code` (`DEPLOYMENT.md` §7.9, ADR 0041).
 
 ```json
 {
-  "items": [
-    {
-      "id": "workspace-123",
-      "name": "Production",
-      "createdAt": "2026-12-20T14:30:00Z"
-    }
-  ]
+  "code": "SETUP_CODE",
+  "email": "engineer@example.com",
+  "displayName": "Alex Engineer",
+  "password": "...",
+  "workspaceName": "Production",
+  "workspaceSlug": "production"
 }
 ```
 
-Only workspaces accessible to the authenticated user may be returned.
+`workspaceSlug` is optional. Response: `204 No Content` without a session: sign in afterwards (§10.2). The rate limit of signing in applies to `POST`; `GET` has a wider one of its own.
 
-### 11.2 Get workspace
+- `400 Accounts.InvalidSetupCode`: the code is wrong, replaced or expired, or there is a workspace already.
+- Details that are not accepted, such as a short password, return `400` and leave the code valid.
+
+### 10.8 Invitations
+
+```http
+POST /api/v1/auth/invitations/preview
+POST /api/v1/auth/invitations/register
+POST /api/v1/auth/invitations/accept
+```
+
+An invitation is created in a workspace (§11.5). Its code travels in the body, never in an address (ADR 0043).
+
+`preview` needs no session. The request is `{ "code": "..." }`. Response: `200 OK`
+
+```json
+{
+  "workspaceName": "Production",
+  "email": "engineer@example.com",
+  "role": "Member",
+  "invitedBy": "Alex Engineer",
+  "expiresAt": "2027-01-05T14:30:00Z"
+}
+```
+
+`register` needs no session. It creates the account for the invited address and adds it to the workspace. The request has `code`, `displayName` and `password`. Response: `204 No Content` without a session: sign in afterwards (§10.2). It works while registration is off.
+
+`accept` needs a session and the antiforgery token. It adds the signed-in account to the workspace. The request is `{ "code": "..." }`. Response: `200 OK` with `{ "workspaceId": "..." }`.
+
+- `400 Invitations.Invalid`: the code is wrong, used, withdrawn or expired, or the inviter may not invite any more.
+- `409 Accounts.EmailTaken` (`register`): the address has an account. Sign in and use `accept`.
+- `403 Invitations.OtherAccount` (`accept`): the invitation is for another address.
+- `409 Workspaces.AlreadyMember` (`accept`): the account belongs to the workspace already.
+
+## 11. Workspace Endpoints
+
+The workspaces of the signed-in user are part of `GET /api/v1/auth/me` (§10.4). There is no endpoint that lists or creates workspaces: the first setup (§10.7) and operator commands create them.
+
+A user who is not a member gets `404 Workspaces.NotFound`, a member without the permission `403 Workspaces.AccessDenied` (D-35). Permissions: AUTHENTICATION_DESIGN §11.2.
+
+### 11.1 Get workspace
 
 ```http
 GET /api/v1/workspaces/{workspaceId}
 ```
 
-Authentication: Required.
-
-Authorization: Workspace access required.
-
-Response: `200 OK`
+Any member. Response: `200 OK`
 
 ```json
 {
   "id": "workspace-123",
   "name": "Production",
+  "slug": "production",
   "createdAt": "2026-12-20T14:30:00Z"
 }
 ```
 
-### 11.3 Create workspace
+### 11.2 Rename workspace
 
 ```http
-POST /api/v1/workspaces
+PUT /api/v1/workspaces/{workspaceId}
 ```
 
-Authentication: Required.
+Owner or Admin. The request is `{ "name": "Payments" }`, 1 to 150 characters. The response is the workspace. The slug stays, because operator commands use it.
 
-Request:
+### 11.3 List members
+
+```http
+GET /api/v1/workspaces/{workspaceId}/members?page=1&pageSize=20
+```
+
+Owner or Admin. Response: a page (§17) of
 
 ```json
 {
-  "name": "Production"
+  "userId": "user-123",
+  "displayName": "Alex Engineer",
+  "email": "engineer@example.com",
+  "role": "Owner",
+  "isActive": true,
+  "joinedAt": "2026-12-20T14:30:00Z"
 }
 ```
 
-Response: `201 Created`
+`isActive` is `false` while the operator has disabled the account.
+
+### 11.4 Change or remove a member
+
+```http
+PUT    /api/v1/workspaces/{workspaceId}/members/{userId}
+DELETE /api/v1/workspaces/{workspaceId}/members/{userId}
+```
+
+Owner or Admin. `PUT` takes `{ "role": "Viewer" }` and returns the member. `DELETE` returns `204`. Removing takes effect with the person's next request; the account and everything it created stay.
+
+- `403 Workspaces.OwnerRequired`: only an Owner makes, changes or removes an Owner.
+- `409 Accounts.LastOwner`: a workspace needs at least one active Owner.
+- `400 Workspaces.InvalidRole`: the role does not exist.
+
+### 11.5 Invitations of a workspace
+
+```http
+GET    /api/v1/workspaces/{workspaceId}/invitations
+POST   /api/v1/workspaces/{workspaceId}/invitations
+DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}
+```
+
+Owner or Admin. `GET` returns `{ "items": [...] }` with the open invitations, at most 100. `POST` takes `{ "email": "...", "role": "Member" }`. Response: `201 Created`
 
 ```json
 {
-  "id": "workspace-123",
-  "name": "Production",
-  "createdAt": "2026-12-20T14:30:00Z"
+  "invitation": {
+    "id": "invitation-123",
+    "email": "engineer@example.com",
+    "role": "Member",
+    "invitedBy": "Alex Engineer",
+    "createdAt": "2026-12-29T14:30:00Z",
+    "expiresAt": "2027-01-05T14:30:00Z"
+  },
+  "code": "INVITATION_CODE"
 }
 ```
 
-Workspace creation must be subject to deployment-specific limits.
+This is the only response with the code. A new invitation for the same address replaces the old one.
+
+- `400 Invitations.InvalidEmail`, `400 Invitations.OwnerRole`: the address or the role cannot be used.
+- `409 Workspaces.AlreadyMember`, `409 Invitations.TooMany`.
+- `404 Invitations.NotFound` (`DELETE`): it does not exist, or it was used or withdrawn.
+
+### 11.6 List audit events
+
+```http
+GET /api/v1/workspaces/{workspaceId}/audit-events
+```
+
+Owner or Admin. Newest first, as a page (§17). Optional parameters: `category` (`people`, `investigations`, `integrations`, `aiProviders`, `workspace`), `personId` (what the person did, and what was done to them), `from` and `to` (UTC), `page`, `pageSize`.
+
+```json
+{
+  "id": "event-123",
+  "action": "WorkspaceMembership.RoleChanged",
+  "outcome": "Success",
+  "actorType": "User",
+  "actorUserId": "user-123",
+  "actorName": "Alex Engineer",
+  "resourceType": "WorkspaceMembership",
+  "resourceId": "membership-123",
+  "resourceName": "Sam Engineer",
+  "metadata": { "previousRole": "Member", "role": "Viewer" },
+  "createdAt": "2026-12-29T14:30:00Z"
+}
+```
+
+`resourceName` is `null` when the resource no longer exists. The actions are listed in DATA_MODEL §5.11; a client must accept unknown ones. Network addresses and browser names are never returned. Sign-ins belong to an account and not to a workspace, so they are not part of the list.
 
 ## 12. Integration Endpoints
 
@@ -972,8 +1077,16 @@ Response: `200 OK`
     {
       "id": "investigation-123",
       "title": "High API latency",
-      "description": "Investigate increased response times.",
+      "description": "Response times have grown since 13:20.",
+      "impact": "Customers wait at checkout.",
       "status": "completed",
+      "timeRange": {
+        "from": "2026-12-20T13:00:00Z",
+        "to": "2026-12-20T14:00:00Z"
+      },
+      "context": {
+        "serviceName": "payment-api"
+      },
       "createdAt": "2026-12-20T14:30:00Z",
       "startedAt": "2026-12-20T14:30:05Z",
       "completedAt": "2026-12-20T14:31:20Z"
@@ -1000,7 +1113,8 @@ Request:
 ```json
 {
   "title": "High API latency",
-  "description": "Investigate increased response times in the payment API.",
+  "description": "Response times of the payment API have grown since 13:20.",
+  "impact": "Customers wait at checkout.",
   "timeRange": {
     "from": "2026-12-20T13:00:00Z",
     "to": "2026-12-20T14:00:00Z"
@@ -1020,7 +1134,8 @@ Properties:
 | Property | Required | Description |
 |---|---|---|
 | title | Yes | Human-readable investigation title |
-| description | No | Additional context |
+| description | No | What is going wrong, as a person sees it, up to 2,000 characters. The AI explains this problem first |
+| impact | No | The bad effect and who feels it, up to 2,000 characters. `400` with `Investigations.ImpactTooLong` when longer |
 | timeRange | Yes | Investigation time range |
 | integrationIds | Yes | Selected integrations (D-28): at least one, all from this workspace and not disabled |
 | context.serviceName | No | Collect evidence of this service only, up to 200 characters. Without it, all services are queried within the limits (D-60) |
@@ -1070,8 +1185,10 @@ Response: `200 OK`
 {
   "id": "investigation-123",
   "workspaceId": "workspace-123",
+  "createdByUserId": "user-123",
   "title": "High API latency",
-  "description": "Investigate increased response times.",
+  "description": "Response times have grown since 13:20.",
+  "impact": "Customers wait at checkout.",
   "status": "running",
   "timeRange": {
     "from": "2026-12-20T13:00:00Z",
@@ -1182,15 +1299,6 @@ Authentication: Required.
 
 Authorization: Workspace access required.
 
-Query parameters:
-
-| Parameter | Type | Description |
-|---|---|---|
-| type | string | Evidence type |
-| source | string | Provider name |
-| page | integer | Page number |
-| pageSize | integer | Number of results |
-
 Response: `200 OK`
 
 ```json
@@ -1198,23 +1306,25 @@ Response: `200 OK`
   "items": [
     {
       "id": "evidence-123",
-      "investigationId": "investigation-123",
-      "type": "metric",
-      "source": "prometheus",
-      "title": "HTTP request duration",
-      "description": "Observed request duration increased.",
+      "type": "log",
+      "signal": "error-logs",
+      "source": "Loki",
+      "integrationId": "integration-123",
+      "summary": "Error from payment-api: upstream timeout",
       "timestamp": "2026-12-20T13:45:00Z",
       "collectedAt": "2026-12-20T14:30:15Z",
-      "metadata": {
-        "metricName": "http_request_duration_seconds"
-      }
+      "requestId": null,
+      "content": null
     }
-  ],
-  "page": 1,
-  "pageSize": 20,
-  "totalCount": 1
+  ]
 }
 ```
+
+- The list contains all evidence of the investigation, ordered by the time of the event. It has no pages, because the collection limits already bound it.
+- `signal` is `request-rate`, `error-rate`, `latency`, `error-logs` or `logs`.
+- `requestId` names the evidence request of the AI that collected the item (§15.9), or is `null`.
+- `content` is `null` for logs, because one line can be long, and complete for metrics.
+- Items appear while the investigation is still running.
 
 ### 14.2 Get evidence
 
@@ -1226,33 +1336,87 @@ Authentication: Required.
 
 Authorization: Workspace access required.
 
+Response: `200 OK` with one item as in §14.1, including its `content`. The content depends on the type (DATA_MODEL §5.6). A metric holds calculated values such as the highest one and its time, not the samples.
+
+`404` with `Evidence.NotFound` when the item does not exist, was deleted after its storage time or belongs to another investigation.
+
+### 14.3 List evidence collections
+
+```http
+GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/evidence-collections
+```
+
+Authentication: Required.
+
+Authorization: Workspace access required.
+
 Response: `200 OK`
 
 ```json
 {
-  "id": "evidence-123",
-  "investigationId": "investigation-123",
-  "type": "metric",
-  "source": "prometheus",
-  "title": "HTTP request duration",
-  "description": "Observed request duration increased.",
-  "timestamp": "2026-12-20T13:45:00Z",
-  "collectedAt": "2026-12-20T14:30:15Z",
-  "content": {
-    "metricName": "http_request_duration_seconds",
-    "value": 2.45,
-    "labels": {
-      "service": "payment-api"
+  "items": [
+    {
+      "integrationId": "integration-123",
+      "source": "Loki",
+      "signal": "error-logs",
+      "outcome": "collected",
+      "error": null,
+      "itemCount": 52,
+      "withheldCount": 0,
+      "isTruncated": true,
+      "collectedAt": "2026-12-20T14:30:15Z"
     }
-  }
+  ]
 }
 ```
 
-The actual evidence content depends on the evidence type.
+One entry per query. `outcome` is `collected`, `no-data` or `failed`; `error` then contains a safe `code` and `message`. `withheldCount` counts items that were left out because of possible secrets.
 
-All content must be bounded and sanitized according to the security policy.
+### 14.4 RCA document
 
-### 14.3 Evidence access rules
+An editable document per investigation, separate from the AI result (ADR 0042).
+
+| Request | Permission | Result |
+|---|---|---|
+| `GET .../investigations/{investigationId}/rca-document` | View | The document, or `404` with `RcaDocuments.NotFound` |
+| `POST .../rca-document`, body optional: `resultVersion` | Edit | `201`. Starts from that version, or from the main result. `409` with `RcaDocuments.AlreadyExists`, or `Analysis.NotAvailable` without a result; `404` with `Analysis.ResultNotFound` |
+| `POST .../rca-document` with `replacedRevision` | Edit | `200`. Replaces all eight sections with a new draft and removes the approval. `409` with `RcaDocuments.Changed` when the revision is not the current one; `404` with `RcaDocuments.NotFound` without a document |
+| `PUT .../rca-document` with `revision` and the eight sections | Edit | `200`. An edit removes the approval |
+| `POST .../rca-document/approve` with `revision` | Approve | `200` |
+
+```json
+{
+  "investigationId": "investigation-123",
+  "resultVersion": 1,
+  "status": "draft",
+  "revision": 2,
+  "sections": {
+    "problem": "Orders failed for four minutes. Customers could not pay.",
+    "resources": "",
+    "causeChain": "",
+    "impact": "",
+    "actions": "",
+    "remediations": "",
+    "investigation": "",
+    "openQuestions": ""
+  },
+  "createdAt": "2026-12-20T15:00:00Z",
+  "updatedAt": "2026-12-20T15:10:00Z",
+  "updatedBy": "Alice",
+  "approvedAt": null,
+  "approvedBy": null
+}
+```
+
+- In a `PUT` the sections are on the top level next to `revision`.
+- A new draft shows its evidence in lines that start with `> `, with the names in square brackets, for example `[E1]` (AI_DESIGN §7.9).
+- Each section is plain text of at most 10,000 characters. A section that is left out is stored as empty, so send all eight.
+- `400` with `RcaDocuments.RevisionRequired`, `RcaDocuments.SectionTooLong` or `RcaDocuments.InvalidText`.
+- `PUT` accepts a larger body than other requests, enough for eight full sections in any language.
+- `409` with `RcaDocuments.Changed` when `revision` is not the current one.
+- Members edit only the document of an investigation they created.
+
+### 14.5 Evidence access rules
 
 - Evidence cannot be accessed outside its workspace.
 - Evidence must belong to the requested investigation.
@@ -1286,7 +1450,7 @@ Response: `200 OK` with the main result: the one that somebody chose (§15.8), o
   "model": {
     "provider": "Anthropic",
     "name": "configured-model",
-    "promptVersion": "investigation-analysis.v2",
+    "promptVersion": "investigation-analysis.v5",
     "providerId": "0198...",
     "providerName": "Claude"
   },
@@ -1294,7 +1458,7 @@ Response: `200 OK` with the main result: the one that somebody chose (§15.8), o
   "evidence": { "included": 42, "total": 60 },
   "generatedAt": "2026-12-20T14:31:15Z",
   "analysis": {
-    "schemaVersion": "1.0",
+    "schemaVersion": "1.2",
     "summary": "...",
     "severityAssessment": { "level": "High", "explanation": "..." },
     "impact": [],
@@ -1328,7 +1492,7 @@ Response: `200 OK` with the main result: the one that somebody chose (§15.8), o
 }
 ```
 
-`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v2.schema.json`, which owns its fields and enum values. Only the evidence fields differ: the schema has the short names that the model sees, and the API returns evidence IDs. `confidenceChanges` comes from OpsPilot and not from the model: it lists the ratings that were lowered (`AI_DESIGN.md` §7.8). `hypothesisId` is null for the overall confidence. `evidenceNames` maps the short names to evidence IDs, because the model also uses them in its sentences. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them. `evidence` counts the evidence that fitted into the request and all evidence of the investigation. `evidence`, `providerId` and `providerName` are null for results from before Phase 5.4.
+`analysis` follows the versioned schema `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v5.schema.json`, which owns its fields and enum values. Only the evidence fields differ: the schema has the short names that the model sees, and the API returns evidence IDs. `confidenceChanges` comes from OpsPilot and not from the model: it lists the ratings that were lowered (`AI_DESIGN.md` §7.8). `hypothesisId` is null for the overall confidence. `evidenceNames` maps the short names to evidence IDs, because the model also uses them in its sentences. The values of its enums are PascalCase, as in the schema. `rcaDraft` holds the same content arranged as a root cause analysis (`AI_DESIGN.md` §7.9). `inputTokens` and `outputTokens` are null when the provider does not report them. `evidence` counts the evidence that fitted into the request and all evidence of the investigation. `evidence`, `providerId` and `providerName` are null for results from before Phase 5.4.
 
 All texts are AI output. Render them as text, never as HTML.
 
@@ -1623,7 +1787,9 @@ Especially:
 - Integration testing.
 - AI analysis.
 - Telemetry queries.
-- Authentication.
+- RCA document changes.
+- Changes of people, invitations and workspace settings.
+- Authentication and invitation codes.
 
 Example response:
 
@@ -1633,6 +1799,8 @@ Retry-After: 30
 ```
 
 The exact limits are deployment-specific.
+
+A request body can have at most 64 KB. Only saving an RCA document accepts more (§14.4).
 
 The hosted demo should use stricter limits than self-hosted deployments.
 
@@ -1757,13 +1925,21 @@ Not every endpoint described in this document must be implemented immediately.
 ### Priority 1: MVP essentials
 
 - `GET /api/v1/auth/antiforgery`
+- `GET /api/v1/auth/setup`
+- `POST /api/v1/auth/setup`
 - `POST /api/v1/auth/login`
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/auth/me`
 - `POST /api/v1/auth/change-password`
-- `GET /api/v1/workspaces`
-- `POST /api/v1/workspaces`
-- `GET /api/v1/workspaces/{workspaceId}`
+- `POST /api/v1/auth/invitations/preview`
+- `POST /api/v1/auth/invitations/register`
+- `POST /api/v1/auth/invitations/accept`
+- `GET|PUT /api/v1/workspaces/{workspaceId}`
+- `GET /api/v1/workspaces/{workspaceId}/members`
+- `PUT|DELETE /api/v1/workspaces/{workspaceId}/members/{userId}`
+- `GET|POST /api/v1/workspaces/{workspaceId}/invitations`
+- `DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}`
+- `GET /api/v1/workspaces/{workspaceId}/audit-events`
 - `GET /api/v1/workspaces/{workspaceId}/integrations`
 - `POST /api/v1/workspaces/{workspaceId}/integrations`
 - `GET /api/v1/workspaces/{workspaceId}/integrations/{integrationId}`
@@ -1777,6 +1953,9 @@ Not every endpoint described in this document must be implemented immediately.
 - `POST /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/cancel`
 - `GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/evidence`
 - `GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/evidence/{evidenceId}`
+- `GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/evidence-collections`
+- `GET|POST|PUT /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/rca-document`
+- `POST /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/rca-document/approve`
 - `GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/result`
 - `GET /api/v1/workspaces/{workspaceId}/investigations/{investigationId}/status`
 - `GET /health/live`
@@ -1784,12 +1963,11 @@ Not every endpoint described in this document must be implemented immediately.
 
 ### Priority 2: Later improvements
 
-- Advanced workspace membership management.
+- Creating workspaces, and exporting and importing their settings.
 - Fine-grained role management.
 - Integration discovery.
 - Investigation templates.
 - Investigation exports.
-- Audit event retrieval.
 - Additional filtering and sorting.
 - External API access.
 - Webhooks.
@@ -1834,7 +2012,7 @@ Before adding an endpoint, identify:
 The following decisions should be finalized during implementation:
 
 - Exact authentication mechanism for the MVP.
-- Whether workspace membership management is included in the first release.
+- ~~Whether workspace membership management is included in the first release.~~ Yes (ADR 0043).
 - ~~Whether integration connection tests execute synchronously or through background jobs.~~ Synchronously, in the API (ADR 0026).
 - Whether investigation progress includes numeric percentages.
 - Whether investigation deletion is supported in the MVP.

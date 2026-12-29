@@ -128,7 +128,7 @@ The initial deployment contains the following components:
 | Grafana Loki | Log source in the demo environment |
 | AI Provider | External analysis service |
 
-The public demo may run the frontend through a CDN or static hosting service rather than a dedicated frontend container.
+A self-hosted installation gets the frontend from the API container (ADR 0041). Where the public demo keeps it is decided in Phase 8 (D-48).
 
 ### 3.2. Logical Architecture
 
@@ -278,7 +278,7 @@ Responsibilities:
 - Handling cancellation.
 - Recording execution failures.
 - Applying retry policies.
-- Running one-off operator commands from the same image: `migrate`, `create-owner`, `add-user`, `add-member`, `change-role`, `remove-member`, `disable-user`, `enable-user`, `reset-password`.
+- Running one-off operator commands from the same image: `migrate`, `create-setup-code`, `create-owner`, `add-user`, `add-member`, `change-role`, `remove-member`, `disable-user`, `enable-user`, `reset-password`.
 
 The Worker must use the same Application and Infrastructure capabilities as the API.
 

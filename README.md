@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis. OpsPilot never changes the systems it observes.
 
-**Status:** Phase 5.5 (the AI can ask for more evidence). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. You can let several providers analyze the same evidence and compare the results. There is no user interface yet, only the API. See `docs/IMPLEMENTATION_PLAN.md`.
+**Status:** Phase 6 (the site). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. You can let several providers analyze the same evidence and compare the results. Your team turns the result into an RCA document, approves it and downloads it. See `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Repository layout
 
@@ -59,7 +59,7 @@ Job processing is tuned in the `BackgroundJobs` configuration section (for examp
 
 ### Accounts and signing in
 
-Registration is off by default, so the first account comes from a command. It asks for the password; the password is never an argument. Run it with the same `ConnectionStrings__DefaultConnection` as `migrate`:
+Registration is off by default. The first owner comes from the setup page (see [Containers](#containers)) or from a command. It asks for the password; the password is never an argument. Run it with the same `ConnectionStrings__DefaultConnection` as `migrate`:
 
 ```bash
 dotnet run --project src/OpsPilot.Worker -- create-owner --email you@example.com --name "Your Name" --workspace "My team"
@@ -93,7 +93,10 @@ cd frontend/opspilot-web
 pnpm install --frozen-lockfile
 pnpm dev          # proxies /api and /health to http://localhost:8080
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
+./e2e/run.sh      # browser tests with Chrome and Docker, in a separate copy that is removed afterwards
 ```
+
+The API image contains the built site. `pnpm dev` is only for working on it.
 
 ## Containers
 
@@ -104,9 +107,11 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose ps -a                      # migrate "Exited (0)"; postgres, api and worker "healthy"
 curl http://127.0.0.1:8080/health/live    # {"status":"Healthy","entries":{...}}
 curl http://127.0.0.1:8080/health/ready   # 503 while the database is unreachable or not migrated
-docker compose run --rm migrate create-owner --email you@example.com --name "Your Name" --workspace "My team"
+docker compose run --rm migrate create-setup-code
 docker compose down                       # add -v to also delete the database and the cookie keys
 ```
+
+Open <http://localhost:8080>, enter the setup code and create your account. The page then shows what is left to do: connect Prometheus or Loki, and an AI provider if you want one. `create-owner` creates the first account without a browser.
 
 The one-shot `migrate` service applies migrations; the API and Worker start only after it succeeds. The API is published on `127.0.0.1:8080`; PostgreSQL and the Worker's health endpoint are internal to the Compose network (`docker-compose.dev.yml` adds the PostgreSQL port). The application signs in as `opspilot`, which owns the database but is not a superuser. `docker-compose.dev.yml` runs the API as Development, which allows sign-in over plain HTTP. Without that file the API runs as Production and refuses plain HTTP: put an HTTPS reverse proxy in front of it (`docs/DEPLOYMENT.md` §7.7). Never commit a `.env` file or the `secrets` folder. The key in `secrets` encrypts integration credentials and AI keys: back it up, because without it they cannot be read.
 
@@ -116,7 +121,7 @@ The one-shot `migrate` service applies migrations; the API and Worker start only
 docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile demo up -d --build
 ```
 
-The `demo` profile adds Prometheus, Loki and a small generator that produces invented traffic for four services. Create two integrations with the base URLs `http://prometheus:9090` and `http://loki:3100` and no credentials, then call their `test` endpoint. To look at the data yourself, open <http://localhost:9090>; Loki answers on `http://localhost:3100`.
+The `demo` profile adds Prometheus, Loki and a small generator that produces invented traffic for four services. Add two integrations with the base URLs `http://prometheus:9090` and `http://loki:3100` and no credentials. To look at the data yourself, open <http://localhost:9090>; Loki answers on `http://localhost:3100`.
 
 These are the names inside the Compose network. `localhost` never works as a base URL, so an API started with `dotnet run` cannot use them (`docs/adr/0023-integration-endpoint-validation.md`).
 
@@ -124,7 +129,7 @@ For your own Prometheus on a private address, list its host name or network in `
 
 ### AI analysis
 
-Without an AI provider OpsPilot collects evidence and stops there. An Owner or Admin sets one up in the workspace, because the redacted evidence is sent to it. All paths start with `/api/v1/workspaces/{workspaceId}`:
+Without an AI provider OpsPilot collects evidence and stops there. An Owner or Admin sets one up under "AI settings", because the redacted evidence is sent to it. The same through the API, where all paths start with `/api/v1/workspaces/{workspaceId}`:
 
 ```http
 POST /ai-providers

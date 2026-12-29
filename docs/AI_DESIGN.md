@@ -408,7 +408,9 @@ The model must be instructed to:
 
 ### 6.2 System Instructions
 
-The instructions are `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v2.md`, with their JSON Schema in `investigation-analysis.v2.schema.json` beside it. The examples in §7 are illustrative; the schema file is the contract. A change to either is a new version (D-43).
+The instructions are `src/OpsPilot.AI.Abstractions/Prompts/investigation-analysis.v5.md`, with their JSON Schema in `investigation-analysis.v5.schema.json` beside it. The examples in §7 are illustrative; the schema file is the contract. A change to either is a new version (D-43).
+
+The person who starts an investigation describes the problem and its bad effect. Both go to the model as `description` and `impact`, with secrets removed. The model explains this problem first and says so when the evidence does not show it. The report of a person is a claim, never evidence.
 
 This prompt is a starting point.
 
@@ -430,8 +432,22 @@ Recommended response:
 
 ```json
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.2",
   "summary": "The API experienced an increased error rate.",
+  "problemStatement": "Clients received errors from the API for ten minutes. Scope: unconfirmed.",
+  "plainExplanation": "The API could not reach its database in time, so requests failed. This cause is likely, not confirmed.",
+  "causeChain": [
+    {
+      "statement": "clients received errors from the API",
+      "explanation": "The API log shows failed requests. They ended while waiting for the database, which points to its connections.",
+      "evidenceIds": ["E1"]
+    },
+    {
+      "statement": "all database connections were in use",
+      "explanation": "The pool had no free connection. The evidence shows nothing earlier, so the chain ends here.",
+      "evidenceIds": ["E2"]
+    }
+  ],
   "severityAssessment": {
     "level": "High",
     "explanation": "The observed failure rate may affect a significant portion of requests."
@@ -554,6 +570,7 @@ Example:
   "description": "Check active and available connections during the incident window.",
   "priority": "High",
   "type": "Investigation",
+  "area": "Process",
   "relatedHypothesisIds": [
     "hypothesis-1"
   ],
@@ -569,6 +586,8 @@ Initial action types:
 - `Diagnostic`: run a specific check.
 - `Mitigation`: reduce the effect now.
 - `Prevention`: stop it from happening again.
+
+`area` says what an action changes: `Code`, `Configuration`, `Data`, `Guard` (a limit, check or alert) or `Process`. `Prevention` actions are listed in the order in which they should go live.
 
 Every action says how to see that it worked (`validation`).
 
@@ -630,17 +649,28 @@ The other value sets are (D-41):
 
 ### 7.9 RCA Draft
 
-A completed analysis produces a draft of a root cause analysis document. The application builds it from the validated result, without another AI call. It contains:
+A completed analysis produces a draft of a root cause analysis document. The application builds it from the validated result, from what the person reported and from the stored evidence, without another AI call. The document must be complete on its own: a client or a manager reads it without access to OpsPilot. It contains:
 
-- Summary.
-- Impact.
-- Timeline.
-- Likely cause, with its confidence.
-- Evidence for and against it.
-- Proposed fix and next steps.
-- Open questions and missing information.
+- Problem statement: `problemStatement`, in the style of an incident report. Never a cause. A result from before schema 1.1 has none, so the report of the person takes its place.
+- Resources: which logs and metrics were used. People add tickets and dashboards.
+- Root cause analysis: `causeChain` as a list that starts with the reported problem and ends with the root cause, one sentence that names the root cause, what is still to verify, and `plainExplanation` for readers without technical knowledge.
+- Systemic impact.
+- Actions: proposed mitigations, marked as not done.
+- Remediations: proposed permanent fixes, grouped by `area`, then the order in which they go live.
+- Investigation: a dated entry that tells the same chain. Each step is a short paragraph followed by its evidence, and leads to the next step. Then the evidence against the cause, other hypotheses, next checks and any other evidence that the document names.
+- Open questions.
 
-Every entry of the impact and the timeline cites at least one piece of evidence. The cause is called likely, never confirmed. An engineer edits and approves the document (D-70).
+Rules for the text:
+
+- **The chain goes from the effect to the cause.** Every step except the last ends with "because", which is only true in this direction. The word appears only if the most likely cause has at least medium confidence and is the hypothesis that the chain belongs to. Otherwise the steps are listed as what the evidence shows so far. The time of a step is when its cited log line first appeared, not a time from the model and not the time of a later copy.
+- **Evidence is numbered and shown once,** in the Investigation section, as a block with its service, source, time and message, or the period and values of a metric. For a repeated log line it says how many collected lines say the same. Other sections write "Evidence 2". The names in square brackets (`[E1]`) in the title of a block are links on the site; the export removes them.
+- **An older result has no chain.** Its timeline takes the place of the chain, without "because", and its findings become the paragraphs. The site says so before a document is written from it.
+- **A quote is redacted again,** because reading a message out of its JSON changes the text. The sentences of the AI are redacted too, here and before the result is stored, because the AI can write out what an escape hid.
+- **Text of the AI or of a person cannot look like evidence.** Marks at the start of a line are removed, and only the evidence blocks in the Investigation section are targets of links.
+- **A cause with low confidence is called a hypothesis,** and the root cause is then "Not established". Any other cause is called likely, not confirmed.
+- **A long analysis loses detail in this order:** the length of the quotes, the quotes, the length of the sentences, and entries only at the end, with their number.
+
+Every entry of the cause chain, the impact and the timeline cites at least one piece of evidence. The timeline shows an order, which does not prove a cause. An engineer edits and approves the document (D-70).
 
 ---
 
@@ -787,7 +817,7 @@ The model receives a bounded investigation context and returns a structured anal
 
 ### 9.4 Future Tool-Based Analysis
 
-Since Phase 5.5 the model may ask for more evidence from a fixed read-only list, before it writes the report and only when the workspace has switched it on. This is a structured answer with its own prompt (`evidence-requests.v1`), not tool calling. The application checks and runs each request, and the model never learns more than its result (ADR 0039). MCP follows in Phase 11 at the earliest.
+Since Phase 5.5 the model may ask for more evidence from a fixed read-only list, before it writes the report and only when the workspace has switched it on. This is a structured answer with its own prompt (`evidence-requests.v2`), not tool calling. The application checks and runs each request, and the model never learns more than its result (ADR 0039). MCP follows in Phase 11 at the earliest.
 
 If model tool calling is introduced later:
 

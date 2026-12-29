@@ -19,7 +19,7 @@ The Worker collects a fixed set of signals before the AI sees anything. This is 
 
 ## How it is built (Phase 5.5)
 
-- **A step before the report.** The AI gets the usual context plus what it may ask for, and answers with a short list. The prompt `evidence-requests.v1` and its schema are separate, so the report prompt and schema did not change, and hosted providers that refuse large schemas have no more to refuse.
+- **A step before the report.** The AI gets the usual context plus what it may ask for, and answers with a short list. The prompt `evidence-requests` and its schema are separate, so the report prompt and schema did not change, and hosted providers that refuse large schemas have no more to refuse.
 - **What it may ask for.** The four fixed signals and `Logs`: lines of every level, because a release or a changed setting is rarely an error. One service per request, from one hour before the incident to its end (D-80). Any service name is allowed, also one that only a log message names, but only the integrations of the investigation are asked.
 - **Its own switch.** Off at first, changed by an Owner or Admin, audited (D-81). It is read again before every AI call and every query.
 - **Limits.** Two rounds and six requests, three per round (D-82). A round is counted from its stored AI call, so a retry, a crash or a restart gives no further rounds. A round starts only when two report calls and one collection still fit into the time of the job.

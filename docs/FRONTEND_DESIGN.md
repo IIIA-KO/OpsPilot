@@ -82,7 +82,7 @@ Recommended frontend stack:
 | Forms | React Hook Form |
 | Schema validation | Zod |
 | HTTP communication | Fetch API or a small shared HTTP client |
-| Styling | Tailwind CSS or an established component styling approach |
+| Styling | Tailwind CSS with the tokens of `src/styles/index.css`; Base UI for dialogs and switches |
 | Unit testing | Vitest |
 | Component testing | React Testing Library |
 | End-to-end testing | Playwright |
@@ -114,85 +114,26 @@ Shared functionality belongs in dedicated shared modules.
 ### 4.1 Proposed directory structure
 
 ```text
-frontend/
-└── opspilot-web/
-    ├── public/
-    ├── src/
-    │   ├── app/
-    │   │   ├── App.tsx
-    │   │   ├── router.tsx
-    │   │   ├── providers/
-    │   │   │   ├── QueryProvider.tsx
-    │   │   │   └── AuthProvider.tsx
-    │   │   └── layouts/
-    │   │       ├── AppLayout.tsx
-    │   │       ├── AuthLayout.tsx
-    │   │       └── WorkspaceLayout.tsx
-    │   │
-    │   ├── features/
-    │   │   ├── auth/
-    │   │   │   ├── api/
-    │   │   │   ├── components/
-    │   │   │   ├── hooks/
-    │   │   │   ├── pages/
-    │   │   │   └── types/
-    │   │   │
-    │   │   ├── dashboard/
-    │   │   │   ├── components/
-    │   │   │   ├── hooks/
-    │   │   │   └── pages/
-    │   │   │
-    │   │   ├── workspaces/
-    │   │   │   ├── api/
-    │   │   │   ├── components/
-    │   │   │   ├── hooks/
-    │   │   │   └── pages/
-    │   │   │
-    │   │   ├── integrations/
-    │   │   │   ├── api/
-    │   │   │   ├── components/
-    │   │   │   ├── hooks/
-    │   │   │   ├── pages/
-    │   │   │   └── types/
-    │   │   │
-    │   │   ├── investigations/
-    │   │   │   ├── api/
-    │   │   │   ├── components/
-    │   │   │   ├── hooks/
-    │   │   │   ├── pages/
-    │   │   │   └── types/
-    │   │   │
-    │   │   └── settings/
-    │   │       ├── components/
-    │   │       └── pages/
-    │   │
-    │   ├── shared/
-    │   │   ├── api/
-    │   │   │   ├── httpClient.ts
-    │   │   │   ├── apiError.ts
-    │   │   │   └── queryClient.ts
-    │   │   ├── components/
-    │   │   ├── hooks/
-    │   │   ├── lib/
-    │   │   ├── types/
-    │   │   └── utils/
-    │   │
-    │   ├── styles/
-    │   │   ├── globals.css
-    │   │   └── tokens.css
-    │   │
-    │   ├── main.tsx
-    │   └── vite-env.d.ts
-    │
-    ├── tests/
-    ├── index.html
-    ├── package.json
-    ├── tsconfig.json
-    ├── vite.config.ts
-    └── README.md
+frontend/opspilot-web/
+├── e2e/                 browser tests with their own containers (run.sh)
+├── public/
+└── src/
+    ├── app/             App, router, query client, session guard, layouts, general pages
+    ├── features/
+    │   ├── auth/        sign-in, first setup, invitations, your settings
+    │   ├── workspaces/  current workspace, selection, role guard, people, events, settings
+    │   ├── dashboard/   workspace overview
+    │   ├── integrations/
+    │   └── ai/          AI providers and analysis settings
+    ├── shared/
+    │   ├── api/         HTTP client, errors, query keys
+    │   ├── components/
+    │   └── theme/
+    ├── styles/
+    └── test/            helpers of the component tests
 ```
 
-The structure is a starting point, not a requirement to create every directory immediately.
+A feature keeps its pages, API functions, hooks and tests in one flat folder. `shared` imports no feature. Only `dashboard` may combine other features; `workspaces` and `auth` import none that build on them.
 
 Create feature folders as their functionality is implemented.
 
@@ -255,18 +196,29 @@ Routes should reflect the main application areas.
 | Route | Page | Authentication |
 |---|---|---|
 | `/login` | Login | Anonymous |
-| `/register` | Registration | Anonymous, if enabled |
-| `/` | Dashboard | Required |
+| `/setup` | Create the first owner with a setup code | Anonymous, until a workspace exists |
+| `/invite#CODE` | Accept an invitation, with a new or an existing account | Anonymous |
+| `/` | Leads to the only workspace, or to the selection | Required |
 | `/workspaces` | Workspace selection | Required |
 | `/workspaces/:workspaceId` | Workspace overview | Required |
 | `/workspaces/:workspaceId/investigations` | Investigation list | Required |
 | `/workspaces/:workspaceId/investigations/new` | Create investigation | Required |
-| `/workspaces/:workspaceId/investigations/:investigationId` | Investigation details | Required |
+| `/workspaces/:workspaceId/investigations/:investigationId` | Live progress, then the analysis | Required |
+| `…/:investigationId/evidence` | All evidence and the queries behind it | Required |
+| `…/:investigationId/rca` | RCA document | Required |
+| `…/:investigationId/ai` | What was sent to the AI and what it asked for | Required |
 | `/workspaces/:workspaceId/integrations` | Integration list | Required |
-| `/workspaces/:workspaceId/integrations/new` | Add integration | Required |
-| `/workspaces/:workspaceId/integrations/:integrationId` | Integration details | Required |
-| `/workspaces/:workspaceId/settings` | Workspace settings | Required |
+| `/workspaces/:workspaceId/integrations/new` | Add integration | Owner or Admin |
+| `/workspaces/:workspaceId/integrations/:integrationId` | Integration details | Owner or Admin |
+| `/workspaces/:workspaceId/ai-settings/analysis` | What the AI may do | Required |
+| `/workspaces/:workspaceId/ai-settings/providers/new` | Add an AI provider | Owner or Admin |
+| `/workspaces/:workspaceId/ai-settings/providers/:providerId` | AI provider details | Owner or Admin |
+| `/workspaces/:workspaceId/people` | Members, roles and invitations | Owner or Admin |
+| `/workspaces/:workspaceId/events` | What happened in the workspace | Owner or Admin |
+| `/workspaces/:workspaceId/settings` | Name and details of the workspace | Owner or Admin |
 | `/settings` | User settings | Required |
+
+The chosen result version and evidence item are in the address (`?version=`, `?evidence=`), so a link shows someone else the same thing. The filters of the events and of the evidence (`?kind=`, `?service=`, `?source=`, `?used=`) are in the address too. The invitation page removes the code from the address at once and keeps it only in memory. There is no registration page: registration is off by default (AUTHENTICATION_DESIGN §6.2).
 
 Routes may be added or adjusted as the product evolves.
 
@@ -292,13 +244,12 @@ Never treat a workspace ID supplied by the frontend as proof of access.
 
 ### 6.4 Navigation structure
 
-The main application layout may contain:
+The main menu is on the left (ADR 0043):
 
-- Primary navigation.
-- Workspace selector.
-- Main content area.
-- User account menu.
-- Global notification area.
+- From 1360 px on it shows icons with names, on smaller screens icons with tooltips, and on a phone it opens from a button.
+- The workspace is at the top. With access to several workspaces it is a switcher.
+- Overview and Investigations come first, then the configuration: Integrations, AI settings, People, Events and Workspace settings. Members and Viewers do not see the last three.
+- Theme, your settings and sign-out are at the bottom.
 
 Avoid excessive navigation nesting.
 
@@ -500,6 +451,8 @@ Reduce or stop polling when:
 - The user navigates away.
 - The component is no longer active.
 
+Implemented: an active investigation is asked every 2 seconds, together with its collections, evidence requests and AI requests, and a list with an active one every 5 seconds. Both stop when nothing is active or the browser tab is hidden. An analysis started later is followed separately, because the investigation stays completed.
+
 Use an appropriate polling interval and avoid aggressive repeated requests.
 
 SignalR or another push mechanism may be considered later if polling becomes insufficient.
@@ -640,11 +593,14 @@ Purpose: Define a new investigation.
 
 The form may include:
 
-- Investigation title.
-- Description.
+- Title.
+- What is going wrong (required in the form).
+- What bad effect it has, and on whom (optional).
 - Time range.
 - Selected integrations.
-- Optional investigation context.
+- Optional service.
+
+The problem comes before the time range, because the AI looks for the cause of what the person describes.
 
 Only expose configuration options supported by the backend.
 
@@ -683,7 +639,23 @@ Suggested sections:
 - Processing outcome.
 - Validation status.
 
-**Results**
+**Results**, in this order, with a section navigation that stays in view
+
+1. Problem, as reported. Also shown while the investigation runs and after it failed.
+2. Result: the most likely cause with its confidence and the severity, then the answer in a few sentences. On a wide screen it stands next to the problem, and both share one link in the navigation.
+3. Cause chain: the events in order, then the most likely cause.
+4. Impact.
+5. Fixes: fix it now, prevent it next time, check next.
+6. What is missing.
+7. Other possible causes and what the evidence shows.
+
+The RCA document has the same kind of navigation over its own sections. "Write again" replaces its text with a new draft after a question. With several analyses the person chooses one, and the newest is preselected.
+
+While a stored investigation is analyzed again, its header says so on every tab. When the analysis ends, a message with a link to the new version appears on any page of the workspace and stays until the person closes it.
+
+In the RCA document, evidence is a box with its source and time, and "Evidence 2" in other sections leads to it. The Markdown file contains no evidence names (ADR 0042).
+
+These parts include:
 - Findings.
 - Hypotheses.
 - Supporting evidence.
@@ -709,6 +681,8 @@ Display relevant metadata:
 - Collection status.
 - Query or operation reference, where safe.
 - Relevant structured content.
+
+Implemented: every row shows its kind with an icon and a color (never the color alone), its service and the message. On the evidence page a log line that repeats is one row with its count and first and last time, and opens to its single items; metrics are never put together. A line that the AI asked for again is counted once, by the same rule as for the AI (`InvestigationContextBuilder`). Items that the shown analysis cites are marked and can be shown alone. The list next to the analysis stays flat and in time order.
 
 Evidence may be large.
 
@@ -755,13 +729,10 @@ Never expose stored credentials in the form.
 
 ### 11.9 Settings
 
-Potential settings areas:
-
-- User profile.
-- Password management.
-- Workspace settings.
-- Workspace membership.
-- Integration management.
+- **Your settings:** name, email, theme and password.
+- **Workspace settings:** the name can be changed; short name, ID and creation date are shown.
+- **People:** members with their roles, and open invitations. Changing a role and removing a person ask for confirmation.
+- **Events:** the audit events as sentences, with filters for topic, person and dates.
 
 Only implement settings supported by the current backend API.
 
@@ -943,6 +914,7 @@ Recommended practices:
 - Avoid rendering unlimited evidence records.
 - Use virtualization only when actual data volume requires it.
 - Keep bundle size under control.
+- The API compresses the files under `/assets`. It never compresses its answers: a compressed answer over HTTPS can leak private data through its size.
 
 Do not introduce performance optimizations without evidence that they are needed.
 
@@ -956,14 +928,12 @@ Suggested variables:
 |---|---|
 | `VITE_API_BASE_URL` | Backend API base URL |
 | `VITE_APP_NAME` | Application display name |
-| `VITE_APP_ENVIRONMENT` | Frontend environment identifier |
 
 Example:
 
 ```env
 VITE_API_BASE_URL=/api/v1
 VITE_APP_NAME=OpsPilot
-VITE_APP_ENVIRONMENT=development
 ```
 
 Never include:
@@ -1142,16 +1112,16 @@ The frontend is considered ready when:
 
 The following decisions should be finalized during implementation:
 
-1. Which styling approach should be selected: Tailwind CSS or CSS Modules?
-2. Should the application use a prebuilt component library or custom components?
-3. Should dark mode be included in the MVP?
-4. Should the dashboard contain charts or focus primarily on recent activity?
-5. Should investigation progress be displayed as a timeline or a compact status panel?
-6. Should evidence be displayed inline or in a dedicated inspection panel?
-7. Should the application support multiple workspaces from the first release?
-8. Should workspace filters be stored in URL parameters?
+1. **Decided 2026-12-29:** Tailwind CSS.
+2. **Decided 2026-12-29:** own components, with Base UI where keyboard and focus handling is hard (dialogs, switches).
+3. **Decided 2026-12-29:** yes, light and dark. The choice follows the device until the user changes it, with a button on every page or in the user settings, which can also go back to the device.
+4. **Decided 2026-12-29:** recent activity. It shows running and recent investigations, the state of the data sources, the AI provider in use, and the setup steps until they are done. It has no statistics.
+5. **Decided 2026-12-29:** a compact panel with steps and the time passed. The evidence appears next to it while it is collected.
+6. **Decided 2026-12-29:** in a panel next to the list ("Workbench": narrow navigation, list, details). An investigation adds the evidence as a fourth column on wide screens, and a time strip shows when log lines, metric peaks and events of the analysis happened; pointing at a mark says what it stands for. It has no metric curves, because the samples are not stored.
+7. **Decided 2026-12-29:** yes. With one workspace the selection is skipped.
+8. **Decided 2026-12-29:** yes, for the list of investigations.
 9. Should notifications be limited to in-app messages initially?
-10. Which frontend component library, if any, best fits the desired visual direction?
+10. **Decided 2026-12-29:** Base UI, see 2.
 
 Do not block the initial frontend implementation on decisions that do not affect its core functionality.
 

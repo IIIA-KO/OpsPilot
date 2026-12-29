@@ -819,61 +819,98 @@ Build the interface required to configure integrations, create investigations, m
 
 The UI must demonstrate the product without requiring users to understand its internal architecture.
 
+## Parts
+
+The phase has two parts, each tested and committed on its own (decided 2026-12-29).
+
+- **6A:** sign-in, first setup, integrations and AI settings (§6.0, §6.1, §6.6, §6.7). Done.
+- **6B:** dashboard, investigations, evidence, AI results and RCA drafts (§6.2 to §6.5, §6.8). Done.
+- **6C:** menu with names, workspace switcher, people, events and workspace settings (§6.9, ADR 0043). Done.
+
 ## Tasks
+
+### 6.0. Accounts and First Setup
+
+- [x] Serve the site from the API container (D-48).
+- [x] Sign in, sign out and change the password.
+- [x] Create the first owner with a one-time setup code (D-76).
+- [x] Show a checklist of what is still to set up.
 
 ### 6.1. Application Layout
 
-- [ ] Implement navigation.
-- [ ] Implement application shell.
-- [ ] Implement loading states.
-- [ ] Implement error states.
-- [ ] Implement empty states.
-- [ ] Implement responsive layout.
+- [x] Implement navigation.
+- [x] Implement application shell.
+- [x] Implement loading states.
+- [x] Implement error states.
+- [x] Implement empty states.
+- [x] Implement responsive layout.
 
 ### 6.2. Dashboard
 
-- [ ] Display recent investigations.
-- [ ] Display investigation statuses.
-- [ ] Display basic investigation statistics.
-- [ ] Provide shortcuts to create investigations.
+- [x] Display recent investigations.
+- [x] Display investigation statuses.
+- [ ] Display basic investigation statistics. Left out: a small workspace has too few investigations for numbers that say something.
+- [x] Provide shortcuts to create investigations.
 
 ### 6.3. Investigation Workflow
 
-- [ ] Implement investigation creation form.
-- [ ] Implement service selection.
-- [ ] Implement time range selection.
-- [ ] Implement investigation list.
-- [ ] Implement investigation details.
-- [ ] Implement status polling.
-- [ ] Implement cancellation where supported.
+- [x] Implement investigation creation form.
+- [x] Implement service selection.
+- [x] Implement time range selection.
+- [x] Implement investigation list.
+- [x] Implement investigation details.
+- [x] Implement status polling.
+- [x] Implement cancellation where supported.
 
 ### 6.4. Evidence Viewer
 
-- [ ] Display collected metrics.
-- [ ] Display relevant logs.
-- [ ] Display source information.
-- [ ] Display timestamps.
-- [ ] Display collection failures.
-- [ ] Display evidence referenced by AI hypotheses.
+- [x] Display collected metrics.
+- [x] Display relevant logs.
+- [x] Display source information.
+- [x] Display timestamps.
+- [x] Display collection failures.
+- [x] Display evidence referenced by AI hypotheses.
 
 ### 6.5. AI Analysis Viewer
 
-- [ ] Display summary.
-- [ ] Display affected components.
-- [ ] Display hypotheses.
-- [ ] Display supporting evidence.
-- [ ] Display contradictory evidence.
-- [ ] Display recommended next steps.
-- [ ] Display data limitations.
+- [x] Display summary.
+- [x] Display affected components, as part of the impact and the causes.
+- [x] Display hypotheses.
+- [x] Display supporting evidence.
+- [x] Display contradictory evidence.
+- [x] Display recommended next steps.
+- [x] Display data limitations.
 
 ### 6.6. Integration Management
 
-- [ ] Implement integration list.
-- [ ] Implement integration creation.
-- [ ] Implement integration editing.
-- [ ] Implement connection testing.
-- [ ] Implement enable/disable controls.
-- [ ] Never display stored credentials.
+- [x] Implement integration list.
+- [x] Implement integration creation.
+- [x] Implement integration editing.
+- [x] Implement connection testing.
+- [x] Implement enable/disable controls.
+- [x] Never display stored credentials.
+
+### 6.7. AI Settings
+
+- [x] Add, edit, test and delete AI providers.
+- [x] Give and withdraw the consent to send evidence.
+- [x] Choose the provider for the analysis.
+- [x] Switch the analysis and the evidence requests on and off.
+
+### 6.8. RCA Drafts
+
+- [x] Store a draft per investigation, apart from the AI result (D-70).
+- [x] Edit and approve a draft.
+- [x] Export a draft as Markdown.
+
+### 6.9. People, Events and Workspace Settings
+
+- [x] Show names in the menu and switch between workspaces.
+- [x] Invite people with a link, change roles and remove people.
+- [x] Show the audit events of a workspace with filters.
+- [x] Rename the workspace.
+- [ ] Export and import the settings of a workspace. Later.
+- [ ] Create workspaces in the site. Later: it needs a role for the whole server.
 
 ## Expected Deliverables
 
@@ -884,14 +921,14 @@ The UI must demonstrate the product without requiring users to understand its in
 
 ## Acceptance Criteria
 
-- [ ] User can create an investigation.
-- [ ] User can monitor its status.
-- [ ] User can inspect completed results.
-- [ ] User can navigate from hypotheses to evidence.
-- [ ] User can configure Prometheus and Loki.
-- [ ] API failures are presented clearly.
-- [ ] UI handles empty and partial results.
-- [ ] No secrets are exposed in browser storage or responses.
+- [x] User can create an investigation.
+- [x] User can monitor its status.
+- [x] User can inspect completed results.
+- [x] User can navigate from hypotheses to evidence.
+- [x] User can configure Prometheus and Loki.
+- [x] API failures are presented clearly.
+- [x] UI handles empty and partial results.
+- [x] No secrets are exposed in browser storage or responses.
 
 ## Tests
 

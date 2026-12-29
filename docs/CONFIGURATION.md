@@ -949,6 +949,8 @@ Application telemetry must not expose:
 
 ## 17. CORS Configuration
 
+Not implemented, because the API serves the site from the same address (ADR 0041). This section applies only if the hosted demo keeps the site elsewhere (D-48).
+
 ### 17.1 Configuration Section
 
 ```text
@@ -1017,7 +1019,7 @@ The hosted demo should use stricter limits than unrestricted self-hosted install
 
 Rate limiting must not rely exclusively on IP addresses when a more appropriate authenticated user or workspace identity is available.
 
-`RateLimiting:Authentication` (default 10 requests per 60 seconds) limits login and registration per client address, and password change per user.
+`RateLimiting:Authentication` (default 10 requests per 60 seconds) limits login, registration and first setup per client address, and password change per user. `RateLimiting:SetupStatus` (default 60) limits asking per address whether the first setup is open.
 
 Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `WindowSeconds`, `QueueLimit`), a fixed window per authenticated user. Rejections return `429` Problem Details (`General.RateLimitExceeded`) with `Retry-After`. Invalid values fail startup.
 
@@ -1025,7 +1027,9 @@ Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `
 
 `RateLimiting:IntegrationManagement` (default 30 requests per 60 seconds) limits integration changes per user, and `RateLimiting:IntegrationTest` (default 10 per 60 seconds) limits connection tests.
 
-`RateLimiting:AISettings` (default 10 requests per 60 seconds) limits changes of the workspace's AI setting per user. `RateLimiting:AIProviderManagement` (30) limits changes of its AI providers, `RateLimiting:AIProviderTest` (10) their connection tests, and `RateLimiting:AnalysisRun` (10) new analyses of an investigation and the choice of its main result.
+`RateLimiting:WorkspaceManagement` (default 30 requests per 60 seconds) limits changes of people, invitations and the workspace per user. `RateLimiting:Invitation` (default 20) limits looking up and accepting invitation codes per address; creating an account with one counts towards `RateLimiting:Authentication`.
+
+`RateLimiting:AISettings` (default 10 requests per 60 seconds) limits changes of the workspace's AI setting per user. `RateLimiting:AIProviderManagement` (30) limits changes of its AI providers, `RateLimiting:AIProviderTest` (10) their connection tests, and `RateLimiting:AnalysisRun` (10) new analyses of an investigation and the choice of its main result. `RateLimiting:RcaDocument` (30) limits creating, saving and approving RCA documents.
 
 ---
 

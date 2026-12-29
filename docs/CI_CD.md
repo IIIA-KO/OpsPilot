@@ -1536,7 +1536,7 @@ The CI/CD implementation is considered complete when:
 The following decisions should be finalized during implementation:
 
 1. Should staging be permanently deployed or created on demand?
-2. Should the frontend be served by a separate container or through static hosting?
+2. **Decided 2026-12-29 for self-hosting:** neither; the API image contains the site (ADR 0041). Open for the hosted demo (D-48).
 3. Should E2E tests run on every pull request or only on main branch and release workflows?
 4. Which container scanning solution should be used?
 5. Should GitHub Environments require manual approval for every demo deployment?

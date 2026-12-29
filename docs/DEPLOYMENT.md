@@ -691,7 +691,15 @@ A separate migration container or job can be introduced when deployment complexi
 
 ### 7.9 Accounts
 
-Accounts are created on the server. The commands ask for the password, or read one line from standard input; it is never an argument.
+The first owner can be created in the browser. Create a one-time code on the server, open the site and enter it on the setup page:
+
+```bash
+docker compose run --rm migrate create-setup-code
+```
+
+The code works for 24 hours and only while there is no workspace. Running the command again replaces it (ADR 0041).
+
+All other accounts, and the first one if you prefer, are created on the server. The commands ask for the password, or read one line from standard input; it is never an argument.
 
 ```bash
 docker compose run --rm migrate create-owner --email you@example.com --name "Your Name" --workspace "My team"

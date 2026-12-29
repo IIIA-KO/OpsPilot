@@ -159,6 +159,7 @@ The MVP requires the following entities:
 | AnalysisRequest | Records what was sent to an AI provider | Investigation |
 | AiProvider | Stores an AI provider with its encrypted key and the consent to it | Workspace |
 | AnalysisRun | One more analysis of a completed investigation | Investigation |
+| RcaDocument | The editable root cause analysis of a team | Investigation |
 | BackgroundJob | Represents asynchronous application work | System / Workspace |
 | UserSession | Represents a signed-in browser | User |
 | IdempotencyRecord | Prevents duplicate processing of retried API requests | Workspace |
@@ -281,6 +282,15 @@ A workspace can have multiple owners.
 This avoids making workspace availability dependent on one account.
 
 ---
+
+### WorkspaceInvitation
+
+An open invitation (table `workspace_invitations`, ADR 0043): the workspace, the email address and its normalized form, the role, the inviter, the hash of the code, `CreatedAt` and `ExpiresAt`.
+
+- At most one per workspace and address: a new one replaces the old one.
+- The role is never Owner; a database constraint enforces it.
+- Joining, withdrawing, and ending the inviter's right to invite delete the row. The Worker deletes expired ones.
+- The code itself is never stored.
 
 ## 5.4 Integration
 
@@ -414,7 +424,8 @@ An investigation contains evidence, processing state, and one or more analysis r
 | WorkspaceId | UUID | Yes | Owning workspace |
 | CreatedByUserId | UUID | Yes | User who created the investigation |
 | Title | VARCHAR(200) | Yes | Investigation title |
-| Description | VARCHAR(2000) | No | User-provided context |
+| Description | VARCHAR(2000) | No | What is going wrong, as reported by a person |
+| Impact | VARCHAR(2000) | No | The bad effect and who feels it, as reported by a person |
 | ServiceName | VARCHAR(200) | No | Service the incident is about (D-60). Narrows the queries of integrations that have a `serviceLabel` |
 | IncidentStartedAt | TIMESTAMPTZ | Yes | Incident range start |
 | IncidentEndedAt | TIMESTAMPTZ | Yes | Incident range end |
@@ -629,7 +640,7 @@ Previous results should remain available for comparison and debugging.
 
 There is no status: only valid results are stored. A failed first analysis is a failed investigation with a reason; a failed later one is a failed AnalysisRun (§5.7.3).
 
-The content follows `investigation-analysis.v2.schema.json` (AI_DESIGN §7), with evidence IDs in place of the short names (AI_DESIGN §8.3).
+The content follows `investigation-analysis.v5.schema.json` (AI_DESIGN §7), with evidence IDs in place of the short names (AI_DESIGN §8.3).
 
 ### Validation Rules
 
@@ -715,6 +726,26 @@ One more analysis of a completed investigation (D-78). The investigation itself 
 | ResultVersion | INTEGER | No | The result of a completed run |
 | FailureCode, FailureMessage | VARCHAR | No | The reason of a failed run |
 | CreatedAt, FinishedAt | TIMESTAMPTZ | | |
+
+---
+
+## 5.7.4 RcaDocument
+
+The root cause analysis that people edit and approve (ADR 0042). At most one per investigation. The AI result stays unchanged.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| Id | UUID | Yes | Primary key |
+| WorkspaceId, InvestigationId | UUID | Yes | Owning workspace and investigation. Unique together |
+| ResultVersion | INTEGER | Yes | The result its current draft was started from |
+| Status | VARCHAR(30) | Yes | `Draft` or `Approved` |
+| Revision | INTEGER | Yes | Grows with every edit and approval; a request with an older one is refused |
+| Eight sections | TEXT | Yes | Plain text, may be empty. The application allows 10,000 characters each |
+| CreatedByUserId, UpdatedByUserId | UUID | Yes | |
+| ApprovedByUserId, ApprovedAt | UUID, TIMESTAMPTZ | No | Set only while approved. An edit clears them |
+| CreatedAt, UpdatedAt | TIMESTAMPTZ | Yes | |
+
+It has no retention of its own: it stays as long as its investigation. Its text quotes redacted log lines and metric values, which therefore stay after the evidence itself is deleted.
 
 ---
 
@@ -890,6 +921,17 @@ A browser that has signed in to an account before, so that a lock caused by some
 
 Each sign-in replaces the browser's key. Resetting the password and disabling the account delete all of the user's devices, a password change all but the current one. The Worker removes expired ones.
 
+### SetupCode
+
+The one-time code that creates the first owner (table `setup_codes`, ADR 0041). There is at most one: a new code replaces the old one, and the first workspace deletes it.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| Id | UUID | Yes | Primary key |
+| CodeHash | BYTEA | Yes | SHA-256 hash of the code, unique; the code itself is never stored |
+| CreatedAt | TIMESTAMPTZ | Yes | Creation timestamp |
+| ExpiresAt | TIMESTAMPTZ | Yes | 24 hours later |
+
 ---
 
 ## 5.11 AuditEvent
@@ -948,7 +990,7 @@ Initial values:
 - `Authentication.Failed`
 - `Authorization.Denied`
 
-Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Workspace.Created`, `.AIAnalysisEnabled`, `.AIAnalysisDisabled`, `.AIEvidenceRequestsEnabled`, `.AIEvidenceRequestsDisabled`, `.DefaultAIProviderChanged`; `AIProvider.Created`, `.Updated`, `.ApiKeyReplaced`, `.ConsentGranted`, `.ConsentWithdrawn`, `.Deleted`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `Investigation.Created`, `.Cancelled`, `.AnalysisRequested`, `.AnalysisStopped`, `.MainResultChosen`. A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
+Written since Phase 2.5: `Authentication.SignedIn`, `.SignedOut`, `.Failed`, `.PasswordChanged`, `.PasswordChangeFailed`; `Account.Created`, `.Disabled`, `.Enabled`, `.PasswordReset`; `Setup.CodeCreated`, `.CodeRejected`, `.Completed`; `Workspace.Created`, `.Renamed`, `.AIAnalysisEnabled`, `.AIAnalysisDisabled`, `.AIEvidenceRequestsEnabled`, `.AIEvidenceRequestsDisabled`, `.DefaultAIProviderChanged`; `AIProvider.Created`, `.Updated`, `.ApiKeyReplaced`, `.ConsentGranted`, `.ConsentWithdrawn`, `.Deleted`; `WorkspaceMembership.Created`, `.RoleChanged`, `.Removed`; `WorkspaceInvitation.Created` (with `replaced` when it took the place of another), `.Revoked`; `Investigation.Created`, `.Cancelled`, `.AnalysisRequested`, `.AnalysisStopped`, `.MainResultChosen`; `RcaDocument.Created`, `.Updated`, `.StartedAgain`, `.ApprovalRemoved`, `.Approved` (never the text). A failed sign-in never records the submitted email, because people type passwords into that field. `metadata.reason` explains failures and replaced sessions, for example `WrongPassword`, `LockedOut`, `SessionEnded` or `Replaced`. `Investigation.Cancelled` has the actor type `Worker` when the Worker cancels because the user lost access (D-37).
 
 ### Rules
 
@@ -982,6 +1024,7 @@ erDiagram
 
     INVESTIGATION ||--o{ EVIDENCE : contains
     INVESTIGATION ||--o{ INVESTIGATION_RESULT : produces
+    INVESTIGATION ||--o| RCA_DOCUMENT : has
 
     WORKSPACE ||--o{ BACKGROUND_JOB : schedules
     WORKSPACE ||--o{ IDEMPOTENCY_RECORD : scopes
@@ -1041,6 +1084,8 @@ Owns:
 For the MVP, evidence and results can be persisted through dedicated application services while preserving investigation-level consistency.
 
 Avoid loading every evidence record into memory when processing large investigations.
+
+`RcaDocument` is an aggregate of its own: people edit it after the investigation is finished, with its own revision.
 
 ### 7.4 BackgroundJob Aggregate
 
@@ -2272,7 +2317,7 @@ Do not create ADRs for decisions that have not yet become meaningful implementat
 
 The following questions may be resolved during implementation:
 
-1. Should workspace membership support invitations in the MVP?
+1. ~~Should workspace membership support invitations in the MVP?~~ Yes, with a link (ADR 0043).
 2. Which external identity provider should be used for authentication?
 3. Should a single investigation support multiple integrations from the first release?
 4. Should evidence content use a single versioned JSON schema or separate typed payloads per evidence type?

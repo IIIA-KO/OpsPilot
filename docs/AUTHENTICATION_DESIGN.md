@@ -217,6 +217,10 @@ Workspace creation and membership assignment must follow explicit application ru
 
 Registration is off by default and enabled with `Authentication:RegistrationEnabled`. A registered account has no workspace.
 
+The first owner comes from `create-owner` or from the setup page. The setup page needs a one-time code that the operator creates with `create-setup-code` (ADR 0041, `API_SPECIFICATION.md` §10.7).
+
+An Owner or Admin invites people with a link for one email address (ADR 0043). It creates the account or adds an existing one, works once and for 7 days, and also works while registration is off.
+
 An operator creates accounts with Worker commands, which need access to the server (`DEPLOYMENT.md` §7.9): `create-owner` creates an account with a new workspace, `add-user` an account in an existing one, `add-member` adds an existing account to another workspace, `change-role` and `remove-member` change that access, `disable-user` disables an account and deletes its sessions, `enable-user` lets it sign in again, and `reset-password` replaces a forgotten password.
 
 ### 6.3 Duplicate accounts
@@ -641,7 +645,8 @@ Conceptual permissions may include:
 |---|---:|---:|---:|---:|
 | View workspace | Yes | Yes | Yes | Yes |
 | Manage workspace settings | Yes | Yes | No | No |
-| Manage members | Yes | Yes | No | No |
+| Manage members and invitations (Owners: only an Owner) | Yes | Yes | No | No |
+| View the audit events of the workspace | Yes | Yes | No | No |
 | View the integration list (no addresses) | Yes | Yes | Yes | Yes |
 | Manage and test integrations | Yes | Yes | No | No |
 | View the AI provider list (no addresses) | Yes | Yes | Yes | Yes |
@@ -652,6 +657,8 @@ Conceptual permissions may include:
 | View AI results and what was sent | Yes | Yes | Yes | Yes |
 | Create investigations | Yes | Yes | Yes | No |
 | View investigations | Yes | Yes | Yes | Yes |
+| Create and edit the RCA document of own investigations | Yes | Yes | Yes | No |
+| Edit any RCA document, approve one | Yes | Yes | No | No |
 | Cancel own investigation | Yes | Yes | Yes | No |
 | Cancel any investigation | Yes | Yes | No | No |
 | Delete workspace | Yes | No | No | No |
@@ -667,12 +674,12 @@ Role changes must be authorized and validated.
 Prevent:
 
 - Unauthorized role escalation.
-- Assigning owner privileges through ordinary member operations.
+- Giving the role Owner by anyone who is not an Owner, or by an invitation.
 - Removing the final workspace owner.
 - Unauthorized ownership transfer.
 - Modifying another workspace's membership.
 
-A workspace can have several Owners. Until there are endpoints for it, only operator commands change membership (§6.2). Changes that could remove an Owner take turns on the workspace row, so two at once cannot remove the last one.
+A workspace can have several Owners. Membership changes in the site (API_SPECIFICATION §11.4) or with operator commands (§6.2). Losing the right to invite also deletes the invitations that the person sent. Changes that could remove an Owner take turns on the workspace row, so two at once cannot remove the last one.
 
 ## 12. ASP.NET Core Implementation Guidance
 
@@ -872,17 +879,13 @@ For self-hosted deployments, document how operators persist and protect these ke
 
 ### 15.6 Security headers
 
-Use appropriate security headers for the frontend deployment.
+The API sends these headers with every answer, the site included (ADR 0041):
 
-Consider:
-
-- Content Security Policy.
-- X-Content-Type-Options.
-- Referrer-Policy.
-- Strict-Transport-Security when HTTPS is enforced.
-- Frame restrictions.
-
-The exact policy should be compatible with the frontend's actual asset and hosting architecture.
+- `Content-Security-Policy`: only files and requests of the same address, no inline scripts or styles, no frames. `/scalar`, which exists in Development only, is excluded.
+- `X-Content-Type-Options: nosniff`.
+- `Referrer-Policy: no-referrer`.
+- `Cache-Control: no-store` for everything below `/api`, so that no workspace data stays on the disk of a shared computer.
+- `Strict-Transport-Security` when HTTPS is enforced.
 
 ## 16. Testing Strategy
 

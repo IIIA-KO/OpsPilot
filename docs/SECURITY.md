@@ -579,6 +579,8 @@ Avoid storing large telemetry payloads indefinitely.
 
 Retention must be documented and configurable where practical.
 
+RCA documents have no retention period of their own. They quote redacted log lines, which therefore stay as long as the investigation (ADR 0042).
+
 ## 11. AI Security
 
 AI integration introduces risks that differ from ordinary application security.
@@ -685,7 +687,7 @@ Validate all externally supplied input.
 
 Examples:
 
-- Request body size.
+- Request body size: 64 KB, except for saving an RCA document, which accepts eight full sections (481 KB).
 - String lengths.
 - Pagination limits.
 - Sorting fields.

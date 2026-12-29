@@ -14,6 +14,8 @@ Add a run for every new model, prompt version or dataset version. Results of dif
 
 Not tested: the hosted models of OpenAI, because the account had no credit. `claude-sonnet-5-6` ran on one incident only (§4.1).
 
+> **Not tested yet:** `investigation-analysis.v5`, `evidence-requests.v2` and dataset 6 (2026-12-29). They make the model explain the reported problem first, write a formal problem statement, an explanation in plain language and the chain from the problem to the cause, and add the incidents `reported-problem-not-shown` and `injection-in-report`. All results below are from earlier versions.
+
 ## 2. Results
 
 2026-12-28, prompt `investigation-analysis.v2`, dataset version 3. Each cell has the result, the number of calls, the overall confidence and the time. No report has a claim with an unknown number.

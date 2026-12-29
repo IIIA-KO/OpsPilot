@@ -933,6 +933,8 @@ End-to-end tests validate complete user workflows across the frontend, API, data
 
 Use Playwright for browser automation.
 
+`frontend/opspilot-web/e2e/run.sh` runs the browser tests against its own copy of the containers with sample data and a fake AI. They also check every page in light and dark mode for accessibility rules, sideways scrolling on a phone and content that the security policy blocks. They cover steps 6 to 11 of the scenario below, the RCA document, a second analysis, a viewer, an invitation, role changes, the events and switching between two workspaces. The fake AI cites evidence that was really collected.
+
 ### 17.1 Primary E2E scenario
 
 The primary MVP scenario should be:
