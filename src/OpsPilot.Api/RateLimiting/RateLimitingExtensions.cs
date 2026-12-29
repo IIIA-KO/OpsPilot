@@ -20,6 +20,8 @@ internal static class RateLimitingExtensions
     public const string IntegrationTestPolicy = "integration-test";
     public const string AnonymousAuthenticationPolicy = "authentication";
     public const string PasswordChangePolicy = "password-change";
+    public const string WorkspaceManagementPolicy = "workspace-management";
+    public const string InvitationPolicy = "invitation";
     public const string SetupStatusPolicy = "setup-status";
 
     private const int Ipv6PrefixBytes = 8;
@@ -72,6 +74,14 @@ internal static class RateLimitingExtensions
                     $"{RateLimitingOptions.SectionName}:Authentication needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
                 .Validate(
+                    options => IsValid(options.WorkspaceManagement),
+                    $"{RateLimitingOptions.SectionName}:WorkspaceManagement needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.Invitation),
+                    $"{RateLimitingOptions.SectionName}:Invitation needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
                     options => IsValid(options.SetupStatus),
                     $"{RateLimitingOptions.SectionName}:SetupStatus needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
                 )
@@ -111,6 +121,10 @@ internal static class RateLimitingExtensions
                     FixedWindow(context, UserPartition(context), options => options.IntegrationTest));
                 rateLimiter.AddPolicy(AnonymousAuthenticationPolicy, context =>
                     FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Authentication));
+                rateLimiter.AddPolicy(WorkspaceManagementPolicy, context =>
+                    FixedWindow(context, UserPartition(context), options => options.WorkspaceManagement));
+                rateLimiter.AddPolicy(InvitationPolicy, context =>
+                    FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Invitation));
                 rateLimiter.AddPolicy(SetupStatusPolicy, context =>
                     FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.SetupStatus));
                 rateLimiter.AddPolicy(PasswordChangePolicy, context =>

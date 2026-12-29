@@ -16,6 +16,12 @@ public static class WorkspaceErrors
         "The slug must be at most 100 characters of a-z, 0-9 and single hyphens between them. Give one explicitly if the name has no such characters."
     );
 
+    public static readonly Error OwnerRequired =
+        Error.Forbidden("Workspaces.OwnerRequired", "Only an Owner can change an Owner or make somebody one.");
+
+    public static readonly Error InvalidRole =
+        Error.Validation("Workspaces.InvalidRole", "The role must be Owner, Admin, Member or Viewer.");
+
     public static readonly Error AlreadyMember =
         Error.Conflict("Workspaces.AlreadyMember", "The account is already a member of the workspace.");
 

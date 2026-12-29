@@ -18,7 +18,7 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229160509_ReportedImpactAndRcaFormat";
+    public override string LastMigrationId => "20261229191940_AddWorkspaceInvitations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1329,6 +1329,74 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.InvitationRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("CodeHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("code_hash");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("email");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("InvitedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("invited_by_user_id");
+
+                b.Property<string>("NormalizedEmail")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("normalized_email");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("role");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workspace_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_workspace_invitations");
+
+                b.HasIndex("CodeHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_workspace_invitations_code_hash");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_workspace_invitations_expires_at");
+
+                b.HasIndex("InvitedByUserId")
+                    .HasDatabaseName("ix_workspace_invitations_invited_by_user_id");
+
+                b.HasIndex("WorkspaceId", "NormalizedEmail")
+                    .IsUnique()
+                    .HasDatabaseName("ix_workspace_invitations_workspace_id_normalized_email");
+
+                b.ToTable("workspace_invitations", t =>
+                    {
+                        t.HasCheckConstraint("ck_workspace_invitation_role", "role IN ('Admin', 'Member', 'Viewer')");
+                    });
+            });
+
         modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.KnownDeviceRecord", b =>
             {
                 b.Property<Guid>("Id")
@@ -1913,6 +1981,23 @@ partial class OpsPilotDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_idempotency_records_workspaces_workspace_id");
+            });
+
+        modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.InvitationRecord", b =>
+            {
+                b.HasOne("OpsPilot.Infrastructure.Persistence.Records.UserRecord", null)
+                    .WithMany()
+                    .HasForeignKey("InvitedByUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_workspace_invitations_users_invited_by_user_id");
+
+                b.HasOne("OpsPilot.Infrastructure.Persistence.Records.WorkspaceRecord", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_workspace_invitations_workspaces_workspace_id");
             });
 
         modelBuilder.Entity("OpsPilot.Infrastructure.Persistence.Records.KnownDeviceRecord", b =>

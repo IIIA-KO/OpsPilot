@@ -53,6 +53,8 @@ internal sealed class OpsPilotDbContext : DbContext
 
     public DbSet<SetupCodeRecord> SetupCodes => this.Set<SetupCodeRecord>();
 
+    public DbSet<InvitationRecord> Invitations => this.Set<InvitationRecord>();
+
     public DbSet<AuditEventRecord> AuditEvents => this.Set<AuditEventRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

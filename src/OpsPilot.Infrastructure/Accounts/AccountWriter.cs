@@ -128,12 +128,17 @@ internal sealed class AccountWriter
 
         await this._sessions.DeleteAllAsync(userId, cancellationToken);
         await KnownDevices.DeleteAllAsync(this._context, userId, cancellationToken);
+        await this.DeleteInvitationsAsync(userId, cancellationToken);
         this.AddAudit("Account.Disabled", userId);
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new Success();
     }
+
+    // Whoever used the account until now may still have a link that it created.
+    private Task<int> DeleteInvitationsAsync(Guid userId, CancellationToken cancellationToken) =>
+        this._context.Invitations.Where(x => x.InvitedByUserId == userId).ExecuteDeleteAsync(cancellationToken);
 
     public async Task<Result> EnableAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -205,6 +210,7 @@ internal sealed class AccountWriter
 
         await this._sessions.DeleteAllAsync(userId, cancellationToken);
         await KnownDevices.DeleteAllAsync(this._context, userId, cancellationToken);
+        await this.DeleteInvitationsAsync(userId, cancellationToken);
         this.AddAudit("Account.PasswordReset", userId);
         await this._context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

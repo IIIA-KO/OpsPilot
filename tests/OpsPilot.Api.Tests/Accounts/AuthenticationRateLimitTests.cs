@@ -130,6 +130,51 @@ public sealed class AuthenticationRateLimitTests : IClassFixture<InvestigationAp
         Assert.Equal(HttpStatusCode.OK, otherAddress.StatusCode);
     }
 
+    [Fact]
+    public async Task Invitations_ShouldBeLimitedPerAddress()
+    {
+        using WebApplicationFactory<Program> factory = this.Limited(("RateLimiting:Invitation:PermitLimit", "2"));
+        using Browser browser = await ClientAsync(factory, "203.0.113.7");
+        using Browser elsewhere = await ClientAsync(factory, "203.0.113.8");
+        await browser.SignInAsync(await this._factory.AddUserAsync());
+        var wrong = new { code = "AAAAA", displayName = "Nina", password = TestAccounts.Password };
+
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(browser, "preview", wrong));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(browser, "accept", wrong));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await StatusAsync(browser, "preview", wrong));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await StatusAsync(browser, "accept", wrong));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(elsewhere, "preview", wrong));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(elsewhere, "register", wrong));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(elsewhere, "register", wrong));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await StatusAsync(elsewhere, "register", wrong));
+    }
+
+    [Theory]
+    [InlineData("PUT", "")]
+    [InlineData("POST", "/invitations")]
+    [InlineData("DELETE", "/invitations/0193f0a0-0000-7000-8000-000000000999")]
+    [InlineData("PUT", "/members/0193f0a0-0000-7000-8000-000000000999")]
+    [InlineData("DELETE", "/members/0193f0a0-0000-7000-8000-000000000999")]
+    public async Task WorkspaceManagement_ShouldBeLimitedPerUser(string method, string path)
+    {
+        using WebApplicationFactory<Program> factory =
+            this.Limited(("RateLimiting:WorkspaceManagement:PermitLimit", "1"));
+        using Browser browser = await ClientAsync(factory, "203.0.113.9");
+        using Browser other = await ClientAsync(factory, "203.0.113.9");
+        await browser.SignInAsync(await this._factory.AddUserAsync());
+        await other.SignInAsync(await this._factory.AddUserAsync());
+        string address = $"/api/v1/workspaces/{InvestigationApiFactory.WorkspaceOne}{path}";
+        object? body = method == "DELETE" ? null : new { name = "New", email = "a@example.test", role = "Member" };
+
+        using HttpResponseMessage allowed = await browser.SendAsync(new HttpMethod(method), address, body, browser.Token);
+        using HttpResponseMessage limited = await browser.SendAsync(new HttpMethod(method), address, body, browser.Token);
+        using HttpResponseMessage otherUser = await other.SendAsync(new HttpMethod(method), address, body, other.Token);
+
+        Assert.Equal(HttpStatusCode.NotFound, allowed.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherUser.StatusCode);
+    }
+
     [Theory]
     [InlineData("2001:db8:1:2::1", "2001:db8:1:2:ffff:ffff:ffff:ffff", true)]
     [InlineData("2001:db8:1:2::1", "2001:db8:1:3::1", false)]
@@ -159,6 +204,13 @@ public sealed class AuthenticationRateLimitTests : IClassFixture<InvestigationAp
             "/api/v1/auth/login",
             new { email = TestAccounts.Email(userId), password = "not the current password" }
         );
+
+    private static async Task<HttpStatusCode> StatusAsync(Browser browser, string action, object body)
+    {
+        using HttpResponseMessage response = await browser.PostAsync($"/api/v1/auth/invitations/{action}", body);
+
+        return response.StatusCode;
+    }
 
     private WebApplicationFactory<Program> Limited(params (string Key, string Value)[] settings) =>
         this._factory.WithWebHostBuilder(builder =>

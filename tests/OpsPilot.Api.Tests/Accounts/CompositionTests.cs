@@ -21,6 +21,8 @@ public sealed class CompositionTests : IClassFixture<InvestigationApiFactory>
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IAccountService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ISessionStore>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IWorkspaceSetup>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IWorkspaceMembers>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IWorkspaceInvitations>());
         Assert.Null(scope.ServiceProvider.GetService<IAccountProvisioning>());
         Assert.Null(scope.ServiceProvider.GetService<ISetupCodeIssuer>());
     }

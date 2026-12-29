@@ -33,7 +33,9 @@ public sealed class WorkspaceAccess
     private static bool Grants(WorkspaceRole role, WorkspacePermission permission) =>
         permission switch
         {
-            WorkspacePermission.ViewInvestigations or WorkspacePermission.ViewIntegrations => true,
+            WorkspacePermission.ViewWorkspace
+                or WorkspacePermission.ViewInvestigations
+                or WorkspacePermission.ViewIntegrations => true,
             WorkspacePermission.CreateInvestigations
                 or WorkspacePermission.CancelInvestigations
                 or WorkspacePermission.EditRcaDocuments =>
@@ -42,8 +44,11 @@ public sealed class WorkspaceAccess
                 or WorkspacePermission.ManageIntegrations
                 or WorkspacePermission.ManageAISettings
                 or WorkspacePermission.EditAnyRcaDocument
-                or WorkspacePermission.ApproveRcaDocuments =>
+                or WorkspacePermission.ApproveRcaDocuments
+                or WorkspacePermission.ManageWorkspace
+                or WorkspacePermission.ViewAuditEvents =>
                 role is WorkspaceRole.Owner or WorkspaceRole.Admin,
+            WorkspacePermission.ManageMembers => WorkspaceRoles.ManagesMembers(role),
             _ => false,
         };
 }

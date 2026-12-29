@@ -45,6 +45,11 @@ internal sealed partial class MaintenanceService : BackgroundService
                 (store, _) => store.RemoveExpiredAsync(stoppingToken),
                 stoppingToken
             );
+            await this.RunAsync<IWorkspaceInvitations>(
+                "invitation cleanup",
+                (invitations, _) => invitations.RemoveExpiredAsync(stoppingToken),
+                stoppingToken
+            );
             await this.RunAsync<IJobQueue>(
                 "finished job cleanup",
                 (queue, now) => queue.RemoveFinishedAsync(now.AddDays(-this._retention.FinishedJobsDays), stoppingToken),

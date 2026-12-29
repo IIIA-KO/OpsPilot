@@ -30,6 +30,15 @@ using OpsPilot.Application.RcaDocuments.ApproveRcaDocument;
 using OpsPilot.Application.RcaDocuments.CreateRcaDocument;
 using OpsPilot.Application.RcaDocuments.GetRcaDocument;
 using OpsPilot.Application.RcaDocuments.UpdateRcaDocument;
+using OpsPilot.Application.Workspaces.ChangeMemberRole;
+using OpsPilot.Application.Workspaces.CreateInvitation;
+using OpsPilot.Application.Workspaces.GetWorkspace;
+using OpsPilot.Application.Workspaces.ListAuditEvents;
+using OpsPilot.Application.Workspaces.ListInvitations;
+using OpsPilot.Application.Workspaces.ListMembers;
+using OpsPilot.Application.Workspaces.RemoveMember;
+using OpsPilot.Application.Workspaces.RenameWorkspace;
+using OpsPilot.Application.Workspaces.RevokeInvitation;
 using OpsPilot.Infrastructure;
 using OpsPilot.Integrations.Abstractions;
 using Scalar.AspNetCore;
@@ -127,6 +136,15 @@ internal static class ApplicationExtensions
             builder.Services.AddScoped<ListAnalysisRunsHandler>();
             builder.Services.AddScoped<ListAnalysisResultsHandler>();
             builder.Services.AddScoped<ChooseMainResultHandler>();
+            builder.Services.AddScoped<ChangeMemberRoleHandler>();
+            builder.Services.AddScoped<CreateInvitationHandler>();
+            builder.Services.AddScoped<GetWorkspaceHandler>();
+            builder.Services.AddScoped<ListAuditEventsHandler>();
+            builder.Services.AddScoped<ListInvitationsHandler>();
+            builder.Services.AddScoped<ListMembersHandler>();
+            builder.Services.AddScoped<RemoveMemberHandler>();
+            builder.Services.AddScoped<RenameWorkspaceHandler>();
+            builder.Services.AddScoped<RevokeInvitationHandler>();
 
             builder.Services.AddEndpoints(typeof(ApplicationExtensions).Assembly);
 

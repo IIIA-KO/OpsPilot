@@ -9,4 +9,5 @@ internal static class Tags
     public const string Integrations = "Integrations";
     public const string Investigations = "Investigations";
     public const string RcaDocuments = "RCA documents";
+    public const string Workspaces = "Workspaces";
 }

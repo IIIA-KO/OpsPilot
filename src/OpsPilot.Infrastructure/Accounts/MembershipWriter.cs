@@ -94,6 +94,10 @@ internal sealed class MembershipWriter
             new() { ["previousRole"] = membership.Role.ToString(), ["role"] = role.ToString() }
         );
         membership.Role = role;
+        if (!WorkspaceRoles.ManagesMembers(role))
+        {
+            await this.DeleteInvitationsAsync(membership, cancellationToken);
+        }
 
         return new Success();
     }
@@ -111,9 +115,20 @@ internal sealed class MembershipWriter
 
         this.Audit("WorkspaceMembership.Removed", membership, actor, new() { ["role"] = membership.Role.ToString() });
         this._context.Memberships.Remove(membership);
+        await this.DeleteInvitationsAsync(membership, cancellationToken);
+        await this._context.Invitations
+            .Where(x => x.WorkspaceId == membership.WorkspaceId
+                && this._context.Users.Any(y => y.Id == membership.UserId && y.NormalizedEmail == x.NormalizedEmail))
+            .ExecuteDeleteAsync(cancellationToken);
 
         return new Success();
     }
+
+    // Hiding them would not be enough: they would work again as soon as the person may invite again.
+    private Task<int> DeleteInvitationsAsync(MembershipRecord inviter, CancellationToken cancellationToken) =>
+        this._context.Invitations
+            .Where(x => x.WorkspaceId == inviter.WorkspaceId && x.InvitedByUserId == inviter.UserId)
+            .ExecuteDeleteAsync(cancellationToken);
 
     private async Task<bool> IsLastOwnerAsync(MembershipRecord membership, CancellationToken cancellationToken)
     {

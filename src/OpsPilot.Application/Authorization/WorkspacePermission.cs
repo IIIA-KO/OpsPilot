@@ -12,4 +12,8 @@ public enum WorkspacePermission
     EditRcaDocuments = 7,
     EditAnyRcaDocument = 8,
     ApproveRcaDocuments = 9,
+    ViewWorkspace = 10,
+    ManageWorkspace = 11,
+    ManageMembers = 12,
+    ViewAuditEvents = 13,
 }

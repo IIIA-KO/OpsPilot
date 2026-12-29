@@ -48,6 +48,19 @@ public sealed class WorkspaceAuthorizationTests
     [InlineData(WorkspaceRole.Admin, WorkspacePermission.ViewInvestigations, true)]
     [InlineData(WorkspaceRole.Member, WorkspacePermission.ViewInvestigations, true)]
     [InlineData(WorkspaceRole.Viewer, WorkspacePermission.ViewInvestigations, true)]
+    [InlineData(WorkspaceRole.Owner, WorkspacePermission.ManageWorkspace, true)]
+    [InlineData(WorkspaceRole.Admin, WorkspacePermission.ManageWorkspace, true)]
+    [InlineData(WorkspaceRole.Member, WorkspacePermission.ManageWorkspace, false)]
+    [InlineData(WorkspaceRole.Viewer, WorkspacePermission.ManageWorkspace, false)]
+    [InlineData(WorkspaceRole.Owner, WorkspacePermission.ManageMembers, true)]
+    [InlineData(WorkspaceRole.Admin, WorkspacePermission.ManageMembers, true)]
+    [InlineData(WorkspaceRole.Member, WorkspacePermission.ManageMembers, false)]
+    [InlineData(WorkspaceRole.Viewer, WorkspacePermission.ManageMembers, false)]
+    [InlineData(WorkspaceRole.Owner, WorkspacePermission.ViewAuditEvents, true)]
+    [InlineData(WorkspaceRole.Admin, WorkspacePermission.ViewAuditEvents, true)]
+    [InlineData(WorkspaceRole.Member, WorkspacePermission.ViewAuditEvents, false)]
+    [InlineData(WorkspaceRole.Viewer, WorkspacePermission.ViewAuditEvents, false)]
+    [InlineData(WorkspaceRole.Viewer, WorkspacePermission.ViewWorkspace, true)]
     public async Task Authorize_ShouldFollowRoleMatrix_WhenUserIsMember(
         WorkspaceRole role,
         WorkspacePermission permission,

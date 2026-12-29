@@ -195,6 +195,7 @@ public sealed class DependencyRuleTests
     [InlineData("Analysis")]
     [InlineData("Integrations")]
     [InlineData("RcaDocuments")]
+    [InlineData("Workspaces")]
     public void UseCases_ShouldNotDependOnEachOther(string feature)
     {
         string root = $"OpsPilot.Application.{feature}";

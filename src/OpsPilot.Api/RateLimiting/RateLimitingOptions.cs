@@ -24,6 +24,10 @@ internal sealed class RateLimitingOptions
 
     public FixedWindowLimit Authentication { get; init; } = new();
 
+    public FixedWindowLimit WorkspaceManagement { get; init; } = new() { PermitLimit = 30 };
+
+    public FixedWindowLimit Invitation { get; init; } = new() { PermitLimit = 20 };
+
     public FixedWindowLimit SetupStatus { get; init; } = new() { PermitLimit = 60 };
 }
 

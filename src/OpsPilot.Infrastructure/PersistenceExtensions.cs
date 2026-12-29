@@ -54,6 +54,8 @@ public static class PersistenceExtensions
             services.TryAddScoped<IInvestigationJobScheduler, InvestigationJobScheduler>();
             services.TryAddScoped<IIdempotencyStore, IdempotencyStore>();
             services.TryAddScoped<IWorkspaceMembershipReader, WorkspaceMembershipReader>();
+            services.TryAddScoped<IWorkspaceRepository, WorkspaceRepository>();
+            services.TryAddScoped<IAuditEventReader, AuditEventReader>();
             services.TryAddScoped<IJobQueue, JobQueue>();
             services.AddAccounts();
 
@@ -90,6 +92,7 @@ public static class PersistenceExtensions
             services.TryAddScoped<IAuditCleanup, AuditCleanup>();
             services.TryAddScoped<AccountWriter>();
             services.TryAddScoped<MembershipWriter>();
+            services.TryAddScoped<IWorkspaceInvitations, WorkspaceInvitations>();
         }
     }
 
@@ -107,6 +110,7 @@ public static class PersistenceExtensions
                 .ValidateOnStart();
 
             services.TryAddSingleton<DummyPasswordHash>();
+            services.TryAddScoped<IWorkspaceMembers, WorkspaceMembers>();
             services.TryAddScoped<IAccountService, AccountService>();
             services.TryAddScoped<AccountProvisioning>();
             services.TryAddScoped<IWorkspaceSetup, WorkspaceSetup>();
