@@ -1,3 +1,4 @@
+using OpsPilot.Application.Evidence;
 using OpsPilot.Domain.Evidence;
 
 namespace OpsPilot.Application.Abstractions;
@@ -13,6 +14,20 @@ public interface IEvidenceRepository
     Task<IReadOnlyList<EvidenceItem>> ListItemsAsync(
         Guid workspaceId,
         Guid investigationId,
+        CancellationToken cancellationToken
+    );
+
+    // In the order of the events.
+    Task<IReadOnlyList<EvidenceSummary>> ListSummariesAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    );
+
+    Task<EvidenceItem?> GetItemAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        Guid evidenceId,
         CancellationToken cancellationToken
     );
 

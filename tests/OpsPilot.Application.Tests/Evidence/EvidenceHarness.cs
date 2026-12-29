@@ -171,6 +171,12 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
 
     public void Add(EvidenceRequest request, IEnumerable<EvidenceItem> items) => throw new NotSupportedException();
 
+    public Task<IReadOnlyList<EvidenceSummary>> ListSummariesAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<EvidenceItem?> GetItemAsync(Guid workspaceId, Guid investigationId, Guid evidenceId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<bool> HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.Count > 0);
 

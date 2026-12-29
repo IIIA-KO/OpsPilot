@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Evidence;
 using OpsPilot.Domain.Evidence;
 
 namespace OpsPilot.Infrastructure.Persistence;
@@ -38,6 +39,47 @@ internal sealed class EvidenceRepository : IEvidenceRepository
             .AsNoTracking()
             .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EvidenceSummary>> ListSummariesAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await this._context.Evidence
+            .AsNoTracking()
+            .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId)
+            .OrderBy(x => x.EventTimestamp ?? x.CollectedAt)
+            .ThenBy(x => x.Id)
+            .Select(x => new EvidenceSummary(
+                x.Id,
+                x.Type,
+                x.Signal,
+                x.Source,
+                x.SourceIntegrationId,
+                x.Summary,
+                x.Type == EvidenceType.Metric ? x.Content : null,
+                x.EventTimestamp,
+                x.CollectedAt,
+                x.RequestId
+            ))
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<EvidenceItem?> GetItemAsync(
+        Guid workspaceId,
+        Guid investigationId,
+        Guid evidenceId,
+        CancellationToken cancellationToken
+    )
+    {
+        return this._context.Evidence
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId && x.Id == evidenceId,
+                cancellationToken
+            );
     }
 
     public async Task<IReadOnlyList<EvidenceRequest>> ListRequestsAsync(

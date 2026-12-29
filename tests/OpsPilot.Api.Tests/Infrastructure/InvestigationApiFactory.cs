@@ -53,6 +53,9 @@ public class InvestigationApiFactory : DatabaseApiFactory
         return userId;
     }
 
+    public Task SeedIntegrationAsync(Guid workspaceId) =>
+        TestIntegrations.SeedAsync(this.ConnectionString, [workspaceId], TestContext.Current.CancellationToken);
+
     public HttpClient ClientFor(Guid userId) =>
         this.CreateDefaultClient(
             this.ClientOptions.BaseAddress,

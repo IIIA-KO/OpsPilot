@@ -155,6 +155,12 @@ internal sealed class Evaluator(Incident incident, IAIProvider provider, ILogger
     Task IWorkspaceAISettings.ClearDefaultProviderAsync(Guid workspaceId, Guid providerId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    Task<IReadOnlyList<EvidenceSummary>> IEvidenceRepository.ListSummariesAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<EvidenceItem?> IEvidenceRepository.GetItemAsync(Guid workspaceId, Guid investigationId, Guid evidenceId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     Task<bool> IEvidenceRepository.HasItemsAsync(Guid workspaceId, Guid investigationId, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
