@@ -937,6 +937,10 @@ Use Playwright for browser automation.
 
 `run.sh demo` does the same for the recorded demo: sign-in with one button, a recorded investigation with its evidence, analysis and RCA document, and a refused change. `run.sh demo-live` does it for the live demo with short incident times: the operator's command, sign-in with one button, starting an incident, investigating it, the RCA document, and a refused change.
 
+`pnpm e2e` in `frontend/opspilot-site` checks the built website: every internal link and anchor, accessibility in light and dark mode on a phone and a desktop, sideways scrolling, requests to other hosts, the search and the menu with the keyboard, the same header on the landing page, the documentation and the demo, the pictures of the landing page, and the way from the landing page into the demo.
+
+`pnpm e2e:static-demo` in `frontend/opspilot-web` runs the visitor tests of the recorded demo against the demo of the website (first `pnpm build:demo`). `e2e/run.sh demo` compares its files in `demo/answers` with the real API. After an intended change, write them again with `UPDATE_DEMO_ANSWERS=true e2e/run.sh demo`.
+
 `tests/OpsPilot.Demo.Tests` plays every incident of the sample shop without a clock or Docker and checks its metrics, error lines and recovery.
 
 ### 17.1 Primary E2E scenario

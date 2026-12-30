@@ -170,7 +170,8 @@ OpsPilot/
 │   └── OpsPilot.AI.Anthropic/
 │
 ├── frontend/
-│   └── opspilot-web/
+│   ├── opspilot-web/
+│   └── opspilot-site/
 │
 ├── tests/
 │   ├── OpsPilot.Domain.Tests/

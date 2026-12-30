@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis. OpsPilot never changes the systems it observes.
 
-**Status:** Phase 6 (the site). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. You can let several providers analyze the same evidence and compare the results. Your team turns the result into an RCA document, approves it and downloads it. See `docs/IMPLEMENTATION_PLAN.md`.
+**Status:** Phase 7.2 (the website and the user documentation). Users sign in, connect a Prometheus and a Loki, and open an investigation. The Worker collects redacted, read-only evidence. If the workspace has switched it on, an AI provider of your choice then drafts a root cause analysis that cites this evidence. You can let several providers analyze the same evidence and compare the results. Your team turns the result into an RCA document, approves it and downloads it. See `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Repository layout
 
@@ -12,7 +12,7 @@ src/        OpsPilot.Domain, .Application, .Infrastructure, .Api, .Worker,
             .AI.Abstractions, .AI.OpenAICompatible, .AI.Anthropic
 tests/      OpsPilot.Domain.Tests, .Application.Tests, .Infrastructure.Tests, .Api.Tests,
             .Worker.Tests, .Integrations.Tests, .AI.Tests, .Architecture.Tests, .Testing (shared helpers)
-frontend/   opspilot-web (React, TypeScript, Vite)
+frontend/   opspilot-web (React, TypeScript, Vite), opspilot-site (website and user documentation, Astro)
 deploy/     docker/api.Dockerfile, docker/worker.Dockerfile, demo/ (synthetic telemetry)
 docs/       specifications, OPEN_DECISIONS.md, adr/
 ```
@@ -20,7 +20,7 @@ docs/       specifications, OPEN_DECISIONS.md, adr/
 ## Prerequisites
 
 - .NET SDK 11.0.101 (pinned in `global.json`)
-- Node 26 and pnpm (pinned in `frontend/opspilot-web/.nvmrc` and `package.json`)
+- Node 26 and pnpm (pinned in the `.nvmrc` and `package.json` of each folder in `frontend/`)
 - Docker with Compose v2
 
 ## Backend
@@ -99,6 +99,21 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 The API image contains the built site. `pnpm dev` is only for working on it.
+
+### Website and user documentation
+
+The landing page and the guide for people who install OpsPilot are a static site of their own (`docs/adr/0045-website-and-user-documentation.md`). Change the guide whenever a command, a setting or a label in the application changes.
+
+```bash
+cd frontend/opspilot-site
+pnpm install --frozen-lockfile
+pnpm --dir ../opspilot-web install --frozen-lockfile  # the demo is the application itself
+pnpm dev                                           # http://localhost:4321
+pnpm typecheck && pnpm format:check && pnpm build  # writes dist/
+pnpm e2e                                           # checks the built pages in Chrome
+```
+
+`/demo/` is OpsPilot itself, answering from recorded investigations without a server. The build reads two optional settings: `SITE_URL` (the address of the website) and `SOURCE_URL` (the public repository). While one is empty, the pages show no link to it.
 
 ## Containers
 

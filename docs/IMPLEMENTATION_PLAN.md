@@ -1090,17 +1090,19 @@ The documents in `docs/` are specifications for building OpsPilot. They are not 
 
 ## Tasks
 
-- [ ] Landing page: the problem, how OpsPilot works, real screenshots, what it never does to the observed systems, and links to the demo, the documentation and the source code.
-- [ ] User documentation: installation, first setup, connecting Prometheus and Loki, choosing an AI provider, the first investigation, RCA documents, roles, security, configuration, API and troubleshooting.
-- [ ] Build both as one static site with Astro and Starlight, separate from the application, with search.
-- [ ] Check every command of the installation guide on a clean copy of the repository.
+- [x] Landing page: the problem, how OpsPilot works, real screenshots, what it never does to the observed systems, and links to the demo, the documentation and the source code.
+- [x] User documentation: installation, first setup, connecting Prometheus and Loki, choosing an AI provider, the first investigation, RCA documents, roles, security, configuration, API and troubleshooting.
+- [x] Build both as one static site with Astro and Starlight, separate from the application, with search.
+- [x] Check every command of the installation guide on a clean copy of the repository.
+- [x] Demo in the browser at `/demo/`: the real application with the recorded investigations, without a server (ADR 0045).
 
 ## Acceptance Criteria
 
-- [ ] A person who does not know the project can install OpsPilot and finish an investigation with the documentation alone.
-- [ ] The site makes no claim that the product does not meet.
-- [ ] Every internal link works (automated check).
-- [ ] The pages work on a phone, in light and dark mode, and with a keyboard.
+- [ ] A person who does not know the project can install OpsPilot and finish an investigation with the documentation alone. Every command and step was run on a clean copy; a trial by such a person is still missing.
+- [x] The site makes no claim that the product does not meet.
+- [x] Every internal link works (automated check).
+- [x] A visitor opens the demo from the landing page without an account, and no request leaves for an API.
+- [x] The pages work on a phone, in light and dark mode, and with a keyboard.
 
 ## Open Points
 
