@@ -20,8 +20,9 @@ function report(evidence: Item[]) {
       .slice(0, count)
       .map((item) => item.id);
   const logs = names("log", 9);
-  const logsOf = (service: string) =>
-    evidence
+  // In the public demo only the service with the cause writes error lines.
+  const logsOf = (service: string) => {
+    const own = evidence
       .filter(
         (item) =>
           item.type.toLowerCase() === "log" &&
@@ -29,6 +30,9 @@ function report(evidence: Item[]) {
       )
       .slice(0, 5)
       .map((item) => item.id);
+
+    return own.length > 0 ? own : logs.slice(0, 5);
+  };
   const metrics = names("metric", 3);
   const all = [...logs, ...metrics];
   const first = all[0] ?? "";

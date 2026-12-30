@@ -6,6 +6,7 @@ if (process.env.E2E_COMPOSE === undefined) {
 
 export default defineConfig({
   testDir: "e2e",
+  testMatch: `${process.env.E2E_NAME ?? "opspilot"}.spec.ts`,
   outputDir: "test-results",
   workers: 1,
   timeout: 60_000,
