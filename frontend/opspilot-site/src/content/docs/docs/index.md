@@ -22,6 +22,16 @@ Every cause in the explanation names the metrics or log lines it rests on, so yo
 
 You run OpsPilot yourself. There is no OpsPilot account and no OpsPilot cloud.
 
+## OpsPilot is in beta
+
+OpsPilot is at an early stage. You can use it, but expect rough edges:
+
+- Settings, the API and the look of the pages can still change with an update.
+- It has been tested with sample data, but not yet with the systems of real teams.
+- There are no numbered releases yet.
+
+Try it next to the tools that you use today, not instead of them. [Make a backup](/docs/backup/) before every update.
+
 ## What it does not do
 
 - **It does not change your systems.** It only reads from Prometheus and Loki. The AI cannot run commands.

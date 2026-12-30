@@ -46,6 +46,26 @@
   height: 1.75rem;
 }
 
+.site-beta {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin-left: -1.5rem;
+}
+
+.site-beta span {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid #6b7496;
+  border-radius: 3px;
+  color: #c3c9de;
+  font-size: 0.8125rem;
+}
+
+.site-beta:hover span {
+  border-color: #c3c9de;
+  color: #fff;
+}
+
 .site-header nav {
   display: flex;
   align-self: stretch;
@@ -143,8 +163,22 @@
     display: none;
   }
 
+  .site-beta {
+    margin-left: 0.2rem;
+  }
+
   .site-header nav a {
-    padding-inline: 0.8rem;
+    padding-inline: 0.7rem;
+  }
+}
+
+@media (max-width: 23rem) {
+  .site-header {
+    gap: 0.2rem;
+  }
+
+  .site-header nav a {
+    padding-inline: 0.4rem;
   }
 }
 

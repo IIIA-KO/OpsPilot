@@ -270,7 +270,7 @@ for (const [device, [width, height]] of Object.entries(devices)) {
           [
             header,
             ...header.querySelectorAll(
-              ".site-brand, nav a, .site-install, .site-theme",
+              ".site-brand, .site-beta, nav a, .site-install, .site-theme",
             ),
           ].map((element) => {
             const { x, y, width, height } = element.getBoundingClientRect();
@@ -284,6 +284,22 @@ for (const [device, [width, height]] of Object.entries(devices)) {
     expect(seen[2]).toEqual(seen[0]);
   });
 }
+
+test("the header fits on a very narrow phone and says that OpsPilot is in beta", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/", "/docs/", "/demo/"]) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const theme = await page.getByRole("button", { name: "Dark theme" }).boundingBox();
+    expect((theme?.x ?? 320) + (theme?.width ?? 0)).toBeLessThanOrEqual(320);
+    await page.getByRole("link", { name: "Beta", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "OpsPilot is in beta" }),
+    ).toBeInViewport();
+  }
+});
 
 test("the search field of the other pages opens the search of the documentation", async ({
   page,
