@@ -201,6 +201,7 @@ Routes should reflect the main application areas.
 | `/` | Leads to the only workspace, or to the selection | Required |
 | `/workspaces` | Workspace selection | Required |
 | `/workspaces/:workspaceId` | Workspace overview | Required |
+| `/workspaces/:workspaceId/demo` | Incidents of the public demo (§11.10) | Required, only in demo mode |
 | `/workspaces/:workspaceId/investigations` | Investigation list | Required |
 | `/workspaces/:workspaceId/investigations/new` | Create investigation | Required |
 | `/workspaces/:workspaceId/investigations/:investigationId` | Live progress, then the analysis | Required |
@@ -739,6 +740,10 @@ Never expose stored credentials in the form.
 - **Events:** the audit events as sentences, grouped by the day of the reader, with filters for topic, person and dates.
 
 Only implement settings supported by the current backend API.
+
+### 11.10 Demo
+
+Only in a public demo (`demo` in the workspace of the signed-in user, API_SPECIFICATION §10.7). The sign-in page then has one button and no form. The page `/workspaces/:workspaceId/demo` is the start page: it lists the six incidents, starts one, shows the live numbers of the sample shop, and opens the investigation (`DEMO_ENVIRONMENT.md` §12). Controls for changes that the server refuses in demo mode are hidden on all pages. While an incident runs, the live numbers stand above the list.
 
 ## 12. UI Components
 

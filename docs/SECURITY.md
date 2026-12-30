@@ -229,7 +229,8 @@ Demo access must:
 - Have no customer integration credentials.
 - Have limited functionality.
 - Have resource and request limits.
-- Prevent access to other demo users' data.
+- Let visitors enter no data of their own. They share one account and see the same investigations (D-49), so there is nothing private to separate.
+- Refuse every change that is not explicitly allowed in demo mode, whatever the role (ADR 0044).
 - Avoid exposing administrative operations.
 
 Demo authentication must not be reused as a production self-hosted authentication strategy.

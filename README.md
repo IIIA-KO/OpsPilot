@@ -94,6 +94,7 @@ pnpm install --frozen-lockfile
 pnpm dev          # proxies /api and /health to http://localhost:8080
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ./e2e/run.sh      # browser tests with Chrome and Docker, in a separate copy that is removed afterwards
+./e2e/run.sh demo # the same for the public demo
 ```
 
 The API image contains the built site. `pnpm dev` is only for working on it.
@@ -121,11 +122,30 @@ The one-shot `migrate` service applies migrations; the API and Worker start only
 docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile demo up -d --build
 ```
 
-The `demo` profile adds Prometheus, Loki and a small generator that produces invented traffic for four services. Add two integrations with the base URLs `http://prometheus:9090` and `http://loki:3100` and no credentials. To look at the data yourself, open <http://localhost:9090>; Loki answers on `http://localhost:3100`.
+The `demo` profile adds Prometheus, Loki and a sample shop that produces invented traffic for six services. Add two integrations with the base URLs `http://prometheus:9090` and `http://loki:3100` and no credentials. To look at the data yourself, open <http://localhost:9090>; Loki answers on `http://localhost:3100`.
+
+The shop works normally until you start one of its six incidents. Wait about three minutes, then investigate that time range:
+
+```bash
+curl -s http://localhost:8090/incidents            # the incidents and what is happening now
+curl -X POST http://localhost:8090/incidents/database-timeout/start
+curl -X POST http://localhost:8090/incidents/stop
+```
 
 These are the names inside the Compose network. `localhost` never works as a base URL, so an API started with `dotnet run` cannot use them (`docs/adr/0023-integration-endpoint-validation.md`).
 
 For your own Prometheus on a private address, list its host name or network in `Security__IntegrationEndpoints__AllowedHosts__0` or `Security__IntegrationEndpoints__AllowedNetworks__0`. These settings, and `Security__CredentialEncryption__Key`, must be the same for the API and the Worker: the API tests the connection, the Worker collects the evidence. Set them yourself when you start the two with `dotnet run`.
+
+### The public demo on your computer
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm prepare-demo set-demo-ai --type Anthropic --model MODEL_NAME
+```
+
+Open <http://localhost:8081> and choose "Try the demo". This is a separate installation with its own database, so it does not touch yours. Visitors can start one of six incidents and have it investigated, and change nothing else (`docs/DEMO_ENVIRONMENT.md`). The second command asks for an AI key; without it there is evidence but no analysis.
+
+Browsers share cookies between ports of `localhost`, so signing in to the demo signs you out of your own installation on port 8080. Use a private window for one of them.
 
 ### AI analysis
 

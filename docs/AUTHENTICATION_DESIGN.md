@@ -235,12 +235,7 @@ Apply appropriate rate limiting.
 
 The public demo may use a different registration policy from self-hosted installations.
 
-Possible options include:
-
-- Restricted demo account registration.
-- Pre-created demo accounts.
-- Invitation-only access.
-- Temporary demo accounts.
+Decided (D-49, ADR 0044): a visitor signs in with one button as one shared account with the role Member. `prepare-demo` creates it with a random password that nobody knows. Signing in with a password, registration, invitations and changing the password are refused in demo mode. `POST /api/v1/auth/demo` exists only when `Demo:Enabled` is on, and checks each time that the account is an active Member of the demo workspace and of no other. Its sessions are valid only while demo mode is on, and signing in remembers no device.
 
 Demo authentication must not provide access to production infrastructure or real customer data.
 
@@ -759,7 +754,7 @@ The settings and defaults are listed in `CONFIGURATION.md` §7.
 
 **Hosted demo**
 - Registration may be restricted.
-- Demo accounts must have isolated workspace data.
+- The shared demo account belongs to the demo workspace only.
 - Demo access must not expose internal infrastructure.
 
 Never run a reachable deployment as the Development environment: it allows sign-in over plain HTTP.
@@ -1032,7 +1027,7 @@ Still open:
 
 1. Should email confirmation be mandatory? There is no email delivery yet.
 2. Should self-service password reset be postponed until email delivery is implemented? Until then an operator resets it (§7.4).
-3. Should the hosted demo use pre-created accounts or restricted registration?
+3. Decided (D-49): the demo uses one shared account created in advance.
 4. Should the API and frontend always be hosted under the same origin?
 
 Do not introduce unnecessary complexity while these questions remain open.

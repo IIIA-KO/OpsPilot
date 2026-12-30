@@ -278,7 +278,7 @@ Responsibilities:
 - Handling cancellation.
 - Recording execution failures.
 - Applying retry policies.
-- Running one-off operator commands from the same image: `migrate`, `create-setup-code`, `create-owner`, `add-user`, `add-member`, `change-role`, `remove-member`, `disable-user`, `enable-user`, `reset-password`.
+- Running one-off operator commands from the same image: `migrate`, `create-setup-code`, `create-owner`, `add-user`, `add-member`, `change-role`, `remove-member`, `disable-user`, `enable-user`, `reset-password`, and for the public demo `prepare-demo` and `set-demo-ai`.
 
 The Worker must use the same Application and Infrastructure capabilities as the API.
 
@@ -318,7 +318,8 @@ OpsPilot/
 │   ├── OpsPilot.Worker.Tests/
 │   ├── OpsPilot.Testing/            (shared test helpers)
 │   ├── OpsPilot.Architecture.Tests/
-│   └── OpsPilot.AI.Tests/
+│   ├── OpsPilot.AI.Tests/
+│   └── OpsPilot.Demo.Tests/         (sample shop of the demo)
 │
 ├── deploy/
 │   ├── docker/
@@ -338,6 +339,7 @@ OpsPilot/
 │
 ├── docker-compose.yml
 ├── docker-compose.dev.yml
+├── docker-compose.demo.yml
 ├── Directory.Build.props
 ├── Directory.Packages.props
 ├── global.json
@@ -366,7 +368,7 @@ Do not create a separate project for every domain feature.
 
 For example, Investigation, Evidence, and Analysis should initially live inside the Domain project.
 
-**What "modular" means here (decided 2026-12-20, `OPEN_DECISIONS.md` D-59; recorded in ADR 0001):** the modules are feature folders (`Accounts/`, `Investigations/`, `Evidence/`, `Analysis/`, `AIProviders/`, `Integrations/`, `Workspaces/`) repeated inside each layered project, with matching namespaces. A feature folder may use another feature's public types but not its internals; architecture tests check namespace dependencies between feature folders as well as between projects.
+**What "modular" means here (decided 2026-12-20, `OPEN_DECISIONS.md` D-59; recorded in ADR 0001):** the modules are feature folders (`Accounts/`, `Investigations/`, `Evidence/`, `Analysis/`, `AIProviders/`, `Integrations/`, `Workspaces/`, `Demo/`) repeated inside each layered project, with matching namespaces. A feature folder may use another feature's public types but not its internals; architecture tests check namespace dependencies between feature folders as well as between projects.
 
 ### 5.2. Future Projects
 

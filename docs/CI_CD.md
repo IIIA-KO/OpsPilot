@@ -413,6 +413,7 @@ Tests are grouped by project, not by traits (decided 2026-12-20, `OPEN_DECISIONS
 dotnet test tests/OpsPilot.Domain.Tests --configuration Release --no-build
 dotnet test tests/OpsPilot.Application.Tests --configuration Release --no-build
 dotnet test tests/OpsPilot.Architecture.Tests --configuration Release --no-build
+dotnet test tests/OpsPilot.Demo.Tests --configuration Release --no-build
 ```
 
 Run only the projects that exist. A project that needs Docker or Testcontainers belongs to the integration group below, never to this one.

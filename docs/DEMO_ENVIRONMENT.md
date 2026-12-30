@@ -94,7 +94,6 @@ The initial architecture uses:
 - Synthetic application services.
 - Prometheus for metrics.
 - Grafana Loki for logs.
-- Grafana for optional visualization.
 - OpsPilot API.
 - OpsPilot Worker.
 - PostgreSQL for application persistence.
@@ -103,57 +102,16 @@ The initial architecture uses:
 ### 3.1 Logical architecture
 
 ```mermaid
-flowchart TD
-    Controller[Scenario Controller]
-
-    subgraph Synthetic["Synthetic Application Environment"]
-        Gateway[API Gateway]
-        Orders[Orders Service]
-        Auth[Authentication Service]
-        Inventory[Inventory Service]
-        Database[(Synthetic Database)]
-    end
-
-    Prometheus[Prometheus]
-    Loki[Loki]
-    Grafana[Grafana]
-
-    subgraph OpsPilot["OpsPilot"]
-        API[OpsPilot API]
-        Worker[OpsPilot Worker]
-        AI[AI Provider]
-        DB[(PostgreSQL)]
-    end
-
-    Controller --> Gateway
-    Controller --> Orders
-    Controller --> Auth
-    Controller --> Inventory
-
-    Gateway --> Orders
-    Orders --> Auth
-    Orders --> Inventory
-    Orders --> Database
-
-    Gateway --> Prometheus
-    Orders --> Prometheus
-    Auth --> Prometheus
-    Inventory --> Prometheus
-
-    Gateway --> Loki
-    Orders --> Loki
-    Auth --> Loki
-    Inventory --> Loki
-
-    Prometheus --> Grafana
-    Loki --> Grafana
-
-    API --> Worker
+flowchart LR
+    Visitor[Visitor] --> API[OpsPilot API]
+    API -- "state, start an incident" --> Shop["Sample shop: six services and the scenario controller"]
+    Shop -- "scraped by" --> Prometheus[Prometheus]
+    Shop -- "sends logs to" --> Loki[Loki]
+    API --> DB[(PostgreSQL)]
+    Worker[OpsPilot Worker] --> DB
     Worker --> Prometheus
     Worker --> Loki
-    Worker --> AI
-    API --> DB
-    Worker --> DB
+    Worker --> AI[AI provider]
 ```
 
 This diagram represents logical relationships rather than mandatory network topology.
@@ -191,56 +149,38 @@ The fictional application handles:
 
 This domain provides useful examples of latency, dependency failures, authorization errors, and service availability incidents.
 
-### 4.2 Initial services
+### 4.2 Services
 
-| Service | Responsibility | Main telemetry |
-|---|---|---|
-| API Gateway | Receives and routes HTTP requests | Request rate, latency, HTTP status |
-| Orders Service | Creates and processes orders | Order rate, processing duration, failures |
-| Authentication Service | Validates simulated user sessions | Authentication rate, failures, latency |
-| Inventory Service | Checks product availability | Dependency latency, errors |
-| Synthetic Database | Provides simulated persistence | Query duration, connection errors |
-| Payment Simulator | Simulates external payment processing | Payment failures, response duration |
+One program, `deploy/demo/telemetry`, plays the whole shop (D-50). Each service has its own metrics, log lines and durations, as if it ran alone.
 
-The Payment Simulator may initially be implemented as part of the Orders Service rather than as an independent container.
+| Service | What it does |
+|---|---|
+| `api-gateway` | Receives every request of a customer |
+| `orders-service` | Creates and shows orders |
+| `authentication-service` | Checks the session of a customer |
+| `inventory-service` | Shows products and reserves stock |
+| `payment-service` | Charges the card through an outside card provider |
+| `order-processor` | Sends order confirmations from a queue through an outside mail provider |
 
-Do not create a separate deployment unit unless it provides meaningful value.
+The database, the card provider and the mail provider are dependencies. They appear in the `dependency` label, not as services.
 
-### 4.3 Service implementation
-
-The synthetic services may be implemented using lightweight ASP.NET Core applications.
-
-Each service should:
-
-- Expose a health endpoint.
-- Expose Prometheus-compatible metrics.
-- Produce structured logs.
-- Include a service identifier.
-- Support controlled failure injection.
-- Expose only the endpoints needed for the demo.
-
-The implementation should reuse shared telemetry conventions.
-
-### 4.4 Service dependencies
-
-Suggested dependency relationships:
+### 4.3 How a request runs
 
 ```text
-API Gateway
-    |
-    v
-Orders Service
-    |
-    +----> Authentication Service
-    |
-    +----> Inventory Service
-    |
-    +----> Payment Simulator
-    |
-    +----> Synthetic Database
+api-gateway
+  +-- orders-service
+  |     +-- authentication-service
+  |     +-- inventory-service --- database
+  |     +-- payment-service ----- card provider
+  |     +-- database
+  |     +-- queue --- order-processor --- mail provider
+  +-- inventory-service
+  +-- order-processor (status of a confirmation)
 ```
 
-Dependency relationships should be visible in telemetry through service names, operation names, request identifiers, and trace identifiers where supported.
+A request has one trace ID in all services, also in the confirmation that is sent later. The duration of a caller includes the services it calls, and a caller fails after the service it called.
+
+The traffic comes from a seeded calculation without a clock (`TrafficEngine`), so a test can play minutes of traffic at once and always gets the same result.
 
 ## 5. Telemetry Architecture
 
@@ -260,7 +200,7 @@ Metrics should cover:
 - Resource utilization.
 - Service availability.
 
-Suggested metric names:
+The metrics of the sample shop:
 
 | Metric | Type | Description |
 |---|---|---|
@@ -269,28 +209,21 @@ Suggested metric names:
 | `http_requests_in_progress` | Gauge | Active HTTP requests |
 | `orders_created_total` | Counter | Created orders |
 | `orders_failed_total` | Counter | Failed orders |
-| `dependency_requests_total` | Counter | Dependency requests |
 | `dependency_duration_seconds` | Histogram | Dependency request duration |
 | `dependency_errors_total` | Counter | Dependency failures |
-| `authentication_attempts_total` | Counter | Authentication attempts |
-| `authentication_failures_total` | Counter | Failed authentication attempts |
 | `background_jobs_total` | Counter | Processed background jobs |
 | `background_job_duration_seconds` | Histogram | Background job duration |
+| `background_jobs_pending` | Gauge | Confirmations waiting in the queue |
+| `process_cpu_seconds_total` | Counter | CPU time |
+| `process_working_set_bytes` | Gauge | Memory in use |
+
+OpsPilot itself asks for the request rate, the share of `5xx` answers and the 95th percentile of the duration. The other metrics are for a person who looks into Prometheus.
 
 Metric names and labels must follow Prometheus naming conventions.
 
 ### 5.2 Metric labels
 
-Suggested labels:
-
-- `service`
-- `environment`
-- `http_method`
-- `http_route`
-- `http_status_code`
-- `dependency`
-- `operation`
-- `result`
+The labels are `service`, `method`, `route`, `status` and `dependency`. The error rate of OpsPilot needs the name `status` (`INTEGRATIONS_DESIGN.md`), so it must not be renamed.
 
 Avoid labels with unbounded cardinality.
 
@@ -308,25 +241,23 @@ Loki stores structured logs from synthetic services.
 
 Use JSON structured logging.
 
-Suggested fields:
+The labels in Loki are `service`, `level` and `environment`. The line itself is JSON:
 
 ```json
 {
-  "timestamp": "2026-01-15T10:15:30.000Z",
-  "level": "Error",
-  "service": "orders-service",
-  "environment": "demo",
-  "message": "Inventory dependency request failed",
-  "traceId": "synthetic-trace-001",
-  "spanId": "synthetic-span-002",
-  "requestId": "synthetic-request-001",
-  "operation": "CreateOrder",
-  "dependency": "inventory-service",
-  "errorCode": "DEPENDENCY_TIMEOUT"
+  "message": "Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use",
+  "operation": "ReserveStock",
+  "route": "POST /reservations",
+  "status": 503,
+  "durationMs": 5021,
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "spanId": "00f067aa0ba902b7",
+  "errorCode": "DB_POOL_TIMEOUT",
+  "exception": "Npgsql.NpgsqlException: The connection pool has been exhausted"
 }
 ```
 
-The example is illustrative.
+Only the service that sees the cause writes at the level `error`; its callers write `warn`. A repeated failure is an `error` at most once in 10 seconds and says how many were left out (`similarSinceLast`). So an investigated time range has fewer than 90 error lines and a collection does not cut them off.
 
 Logs must not contain actual secrets, credentials, or personal information.
 
@@ -337,7 +268,7 @@ Generate synthetic identifiers for related operations.
 At minimum:
 
 - Trace ID.
-- Request ID.
+- Span ID.
 - Service name.
 - Operation name.
 
@@ -363,38 +294,7 @@ Do not introduce a complete tracing backend solely to satisfy the initial demo.
 
 ## 6. Prometheus Configuration
 
-Prometheus should scrape the synthetic services.
-
-Example configuration:
-
-```yaml
-global:
-  scrape_interval: 5s
-  evaluation_interval: 5s
-
-scrape_configs:
-  - job_name: api-gateway
-    static_configs:
-      - targets:
-          - api-gateway:8080
-
-  - job_name: orders-service
-    static_configs:
-      - targets:
-          - orders-service:8080
-
-  - job_name: authentication-service
-    static_configs:
-      - targets:
-          - authentication-service:8080
-
-  - job_name: inventory-service
-    static_configs:
-      - targets:
-          - inventory-service:8080
-```
-
-The actual metrics endpoint path and container ports must match the service implementations.
+Prometheus scrapes the sample shop as one target every 5 seconds (`deploy/demo/prometheus.yaml`). The label `service` tells the six services apart, not the target.
 
 Prometheus should use a bounded retention period.
 
@@ -410,19 +310,9 @@ Hosted demo retention should be selected according to resource and cost constrai
 
 Loki stores synthetic application logs.
 
-The initial setup may use Grafana Alloy or another lightweight log collection mechanism to collect container logs and forward them to Loki.
-
-Do not rely on deprecated logging agents or unmaintained deployment patterns.
-
 ### 7.1 Log collection
 
-The log collection pipeline should:
-
-1. Read synthetic application logs.
-2. Parse structured JSON.
-3. Attach service and environment metadata.
-4. Forward records to Loki.
-5. Avoid collecting unrelated container or host secrets.
+The sample shop sends its log lines directly to Loki, in one request per half second (D-51). There is no collector and no access to the Docker socket. When Loki does not answer, the lines are lost and the shop writes a warning to its own console.
 
 ### 7.2 Loki labels
 
@@ -458,312 +348,59 @@ Its responsibilities:
 - Trigger deterministic failure behavior.
 - Ensure scenarios do not interfere unexpectedly.
 
-### 8.1 Implementation options
+### 8.1 Where it lives
 
-The controller may be implemented as:
+The controller is part of the sample shop program and keeps its state in memory. A restart ends the incident; stored investigations stay.
 
-- A lightweight ASP.NET Core service.
-- A background process.
-- A small administrative component in the synthetic services.
+In the public demo it answers only inside the demo network, and only the OpsPilot API calls it. `docker-compose.dev.yml` publishes it on `127.0.0.1:8090` for a developer:
 
-For the MVP, prefer the simplest implementation that provides reliable control.
+| Request | Answer |
+|---|---|
+| `GET /incidents` | The catalogue, the current or last run, the numbers of the last minute and the newest error lines |
+| `POST /incidents/{id}/start` | Starts an incident; `404` for an unknown ID, `409` while another one runs or the quiet time has not passed |
+| `POST /incidents/stop` | Ends the incident, for the operator and tests |
 
-Avoid introducing a separate orchestration platform.
+A request has no parameters besides the ID, so nobody can shape a failure.
 
-### 8.2 Scenario configuration
+### 8.2 Catalogue
 
-A scenario definition should contain:
+The six incidents are in `Catalogue.cs`, under version control. Each has an ID, a name, the service with the cause, a summary, the symptoms, what really happens, and a duration. OpsPilot sends only the symptoms to the AI. They must not name the cause.
 
-- Scenario ID.
-- Name.
-- Description.
-- Duration.
-- Affected service.
-- Failure mode.
-- Severity.
-- Expected telemetry.
-- Expected investigation findings.
-- Reset behavior.
+### 8.3 Course of an incident
 
-Example:
+One incident runs at a time.
 
-```json
-{
-  "id": "inventory-latency",
-  "name": "Inventory Dependency Latency",
-  "description": "Simulates increasing latency in inventory requests.",
-  "durationSeconds": 300,
-  "affectedService": "inventory-service",
-  "failureMode": "latency-increase",
-  "parameters": {
-    "baselineLatencyMs": 40,
-    "incidentLatencyMs": 1800,
-    "errorRate": 0.05
-  }
-}
-```
+| Time | Default | Setting |
+|---|---|---|
+| Normal time before the start that belongs to the investigated range | 180 s | `Incidents:LeadSeconds` |
+| From the start until it can be investigated (plus 10 s until all data is stored) | 180 s | `Incidents:ReadySeconds` |
+| Length of the incident | 300 s | `Incidents:DurationSeconds` |
+| Quiet time before the next start | 480 s | `Incidents:QuietSeconds` |
 
-Scenario definitions should be version-controlled.
-
-### 8.3 Scenario lifecycle
-
-Suggested states:
-
-- Idle.
-- Starting.
-- Running.
-- Stopping.
-- Completed.
-- Failed.
-
-The controller should prevent conflicting scenarios from modifying the same service simultaneously unless the combination is explicitly supported.
+The quiet time keeps one incident out of the investigated range of the next one.
 
 ### 8.4 Determinism
 
-A scenario should support:
-
-- Fixed parameters.
-- Configurable duration.
-- Predictable failure behavior.
-- Stable scenario identifiers.
-- Repeatable reset behavior.
-
-Randomized traffic may be used for background activity, but incident behavior must remain deterministic enough for evaluation.
+The same seed and the same times give the same traffic. The tests in `tests/OpsPilot.Demo.Tests` play every incident with the default times and check the normal state, the incident and the recovery.
 
 ## 9. Incident Scenario Catalog
 
-The initial demo should contain a small set of high-value incident scenarios.
-
-Each scenario must demonstrate a distinct investigation capability.
-
-### 9.1 Scenario A: Increased Dependency Latency
-
-**Description**
-
-The Inventory Service begins responding significantly slower than normal.
-
-**Expected behavior**
-
-- Orders Service requests take longer.
-- API Gateway latency increases.
-- Request throughput may decrease.
-- Timeout errors may appear.
-
-**Expected metrics**
-
-- Increased `dependency_duration_seconds`.
-- Increased `http_request_duration_seconds`.
-- Potential increase in `dependency_errors_total`.
-
-**Expected logs**
-
-```text
-Inventory dependency request exceeded expected duration.
-Inventory request timed out.
-Order processing completed with elevated latency.
-```
-
-**Expected investigation result**
-
-OpsPilot should identify:
-
-- Elevated latency in the Inventory Service dependency.
-- Correlated latency increases in Orders Service.
-- The relationship between dependency latency and gateway response time.
-- The need to inspect Inventory Service health and dependency behavior.
-
-The AI must not claim that the inventory database is responsible unless telemetry supports that conclusion.
-
-### 9.2 Scenario B: Authentication Failure Spike
-
-**Description**
-
-The Authentication Service begins rejecting otherwise valid synthetic authentication requests.
-
-**Expected behavior**
-
-- Authentication failure rate increases.
-- Orders Service receives authorization failures.
-- Gateway returns an increased number of HTTP 401 or 403 responses.
-
-**Expected metrics**
-
-- Increased `authentication_failures_total`.
-- Increased HTTP error rate.
-- Stable or elevated authentication request volume.
-
-**Expected logs**
-
-```text
-Authentication validation failed.
-Session validation returned an unexpected result.
-Order request rejected because authentication failed.
-```
-
-**Expected investigation result**
-
-OpsPilot should identify:
-
-- Authentication failures concentrated in the Authentication Service.
-- Related failures in dependent services.
-- The change in failure rate relative to baseline.
-- Relevant timestamps and supporting logs.
-
-The AI must distinguish authentication failures from infrastructure unavailability.
-
-### 9.3 Scenario C: Orders Service Error Spike
-
-**Description**
-
-The Orders Service begins returning internal server errors during order creation.
-
-**Expected behavior**
-
-- Order creation failure rate increases.
-- HTTP 500 responses become more frequent.
-- Error logs contain a consistent synthetic error code.
-
-**Expected metrics**
-
-- Increased `orders_failed_total`.
-- Increased HTTP 5xx count.
-- Potential increase in request duration.
-
-**Expected logs**
-
-```text
-Order creation failed.
-Unexpected processing exception.
-Order transaction could not be completed.
-```
-
-**Expected investigation result**
-
-OpsPilot should:
-
-- Identify the Orders Service as the primary location of observed failures.
-- Correlate failed requests with error logs.
-- Identify the affected operation.
-- Avoid inventing an underlying root cause.
-
-### 9.4 Scenario D: Background Job Backlog
-
-**Description**
-
-The synthetic background processing component slows down or stops processing jobs.
-
-**Expected behavior**
-
-- Pending jobs accumulate.
-- Processing latency increases.
-- Completion rate decreases.
-
-**Expected metrics**
-
-Suggested additional metrics:
-
-- `background_jobs_pending`.
-- `background_jobs_completed_total`.
-- `background_job_duration_seconds`.
-
-**Expected logs**
-
-```text
-Background job processing exceeded expected duration.
-Job processing capacity is below incoming workload.
-Pending job count increased.
-```
-
-**Expected investigation result**
-
-OpsPilot should identify:
-
-- Growing backlog.
-- Reduced processing throughput.
-- Increased processing duration.
-- Potential capacity or dependency issues.
-
-It must not claim that a specific worker instance crashed unless evidence confirms it.
-
-### 9.5 Scenario E: Partial Observability Failure
-
-**Description**
-
-One observability provider becomes unavailable while another remains operational.
-
-Example:
-
-- Prometheus is available.
-- Loki is unavailable.
-
-**Expected behavior**
-
-- Metrics collection succeeds.
-- Log collection fails.
-- Investigation continues with partial evidence.
-
-**Expected investigation result**
-
-OpsPilot should:
-
-- Preserve successfully collected metrics.
-- Report the Loki collection failure.
-- Indicate that log-based conclusions cannot be verified.
-- Lower confidence where relevant.
-- Avoid interpreting missing logs as proof that no errors occurred.
-
-This scenario is particularly important for testing graceful degradation.
-
-### 9.6 Scenario F: Resource Saturation
-
-**Description**
-
-A synthetic service experiences increasing CPU or memory pressure.
-
-**Expected behavior**
-
-- CPU utilization increases.
-- Memory utilization approaches a configured threshold.
-- Request latency may increase.
-- Throughput may decrease.
-
-**Expected metrics**
-
-- `process_cpu_seconds_total`.
-- `process_working_set_bytes`.
-- `http_request_duration_seconds`.
-
-**Expected investigation result**
-
-OpsPilot should:
-
-- Identify resource utilization changes.
-- Correlate them with service latency.
-- Explain the observed relationship.
-- Avoid claiming resource exhaustion unless telemetry supports it.
-
-### 9.7 Scenario G: Recovery After Incident
-
-**Description**
-
-A previously active incident is resolved.
-
-**Expected behavior**
-
-- Latency returns toward baseline.
-- Error rates decrease.
-- Throughput recovers.
-- Recovery logs appear.
-
-**Expected investigation result**
-
-OpsPilot should distinguish:
-
-- Incident period.
-- Recovery period.
-- Current observed state.
-
-The AI should not imply that the incident is still active when current evidence shows recovery.
+The demo has the six incidents of `IMPLEMENTATION_PLAN.md` §7.3 (D-50).
+
+- **State before:** normal traffic with short answers and no `5xx` (§10).
+- **Trigger:** a visitor starts the incident (§8.1).
+- **Recovery:** it ends by itself. Errors and durations return to normal at once, the queue within 90 seconds.
+
+| ID and name | Service with the cause | Metrics | Error lines | A good analysis finds |
+|---|---|---|---|---|
+| `latency-spike`, Slow checkout | `payment-service` | p95 of several seconds in payment, orders and gateway; few errors | `CARD_PROVIDER_SLOW`, `CARD_PROVIDER_TIMEOUT` | The slow card provider behind payment, not a fault in orders or gateway |
+| `http-5xx-spike`, Failing orders | `orders-service` | `5xx` in orders and gateway; durations normal | `ORDER_MAPPING_FAILED` | The exception for an order without a currency |
+| `database-timeout`, Orders time out | `inventory-service` | p95 above 5 s and `5xx` in inventory, orders and gateway | `DB_POOL_TIMEOUT` | The connection pool of inventory is used up |
+| `dependency-failure`, Orders unavailable | `authentication-service` | `5xx` in orders and gateway; no requests in authentication | `AUTH_CONNECTION_REFUSED` | Authentication is unreachable; why it stopped is unknown |
+| `queue-backlog`, Late confirmations | `order-processor` | p95 of several seconds in the processor and gateway; pending jobs grow | `MAIL_PROVIDER_SLOW`, `QUEUE_BACKLOG` | The slow mail provider behind the growing queue |
+| `resource-saturation`, Creeping slowness | `inventory-service` | p95 grows step by step in inventory, orders and gateway; some `5xx` | `RESOURCE_PRESSURE`, `WORKER_WAIT_TIMEOUT` | CPU and memory near the limit in inventory, not the database |
+
+Ideas for later: one source without data (partial observability), an investigation after the recovery, and a rise of failed sign-ins.
 
 ## 10. Baseline Traffic Generation
 
@@ -781,7 +418,7 @@ Generate realistic synthetic traffic for:
 - Order status retrieval.
 - Background processing.
 
-Traffic should have configurable rates.
+The rate is fixed (§10.3).
 
 ### 10.2 Normal behavior
 
@@ -795,21 +432,7 @@ The normal operating state should include:
 
 ### 10.3 Traffic generation
 
-Traffic generation may use:
-
-- A lightweight custom .NET service.
-- A scheduled background process.
-- A controlled load generation tool.
-
-The initial implementation should favor a lightweight custom generator.
-
-### 10.4 Load limits
-
-The generator must enforce configurable limits.
-
-Do not allow uncontrolled traffic generation.
-
-The hosted demo must use conservative defaults.
+The program sends 4 customer requests per second. The rate is fixed in the code, so no request and no setting can raise it. About once a minute a customer closes the connection too early, which writes one error line that points to no cause.
 
 ## 11. Synthetic Data Quality
 
@@ -870,134 +493,46 @@ The demo should remain useful without generating large amounts of unnecessary da
 
 The public demo should make it easy to understand the product.
 
-### 12.1 Demo dashboard
+### 12.1 Entrance
 
-The dashboard may show:
+The sign-in page has one button, "Try the demo". It signs the visitor in as the shared demo user (D-49). A label on every page says that the data is made up.
 
-- Synthetic environment status.
-- Available incident scenarios.
-- Active scenario.
-- Recent investigations.
-- Configured integrations.
+### 12.2 Demo page
 
-Clearly identify the environment as synthetic.
-
-### 12.2 Scenario selection
-
-Provide a small scenario catalog.
-
-Each scenario should include:
-
-- Name.
-- Short description.
-- Affected service.
-- Expected symptoms.
-- Approximate duration.
-
-Do not expose internal administrative controls to ordinary demo users.
+The page shows the six incidents with summary, symptoms and duration, the current incident with the time until it can be investigated, the numbers of each service with the newest error lines, and how the parts work together. The service with the cause is not named in the list. "What really happened" is closed until the visitor opens it.
 
 ### 12.3 Investigation workflow
 
-A typical demonstration:
+1. Start an incident.
+2. Watch the telemetry change.
+3. After about three minutes, choose "Investigate". The server chooses the symptoms, time range and sources; the visitor enters nothing.
+4. Read the evidence and the analysis, and create the RCA document from it.
+5. Open "What really happened" and compare.
 
-1. Select an incident scenario.
-2. Start the scenario.
-3. Allow telemetry to accumulate.
-4. Open OpsPilot.
-5. Create an investigation for the affected time range.
-6. Observe evidence collection.
-7. Review AI-generated findings.
-8. Inspect supporting evidence.
-9. Review limitations and recommended next steps.
+All visitors of an incident share one investigation, so its cost does not depend on their number.
 
-The application should make the distinction between observed facts and AI-generated hypotheses visible.
+### 12.4 Reset
 
-### 12.4 Reset behavior
-
-The environment should support returning to a normal state.
-
-Reset operations must:
-
-- Stop active failure injection.
-- Restore normal service behavior.
-- Clear scenario-specific runtime state.
-- Preserve application investigation history unless explicitly configured otherwise.
-- Avoid deleting unrelated persistent data.
+The shop returns to normal by itself after each incident. The Worker deletes investigations of the demo workspace after `Demo:KeepInvestigationsHours`, with everything that belongs to them. Nothing else is deleted.
 
 ## 13. Docker Compose Integration
 
-The local demo should integrate with the main Docker Compose deployment.
+There are two ways to run the sample shop:
 
-Suggested additional services:
+| Start | Result |
+|---|---|
+| `docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile demo up -d` | Your own installation, with the sample shop, Prometheus and Loki beside it (D-05). You connect them yourself and may change everything. |
+| `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d` | The public demo on this computer (ADR 0044): a separate Compose project `opspilot-demo` with its own database on port 8081. |
 
-```yaml
-services:
-  api-gateway:
-    build:
-      context: .
-      dockerfile: deploy/demo/api-gateway/Dockerfile
-
-  orders-service:
-    build:
-      context: .
-      dockerfile: deploy/demo/orders-service/Dockerfile
-
-  authentication-service:
-    build:
-      context: .
-      dockerfile: deploy/demo/authentication-service/Dockerfile
-
-  inventory-service:
-    build:
-      context: .
-      dockerfile: deploy/demo/inventory-service/Dockerfile
-
-  prometheus:
-    image: prom/prometheus:<pinned-version>
-
-  loki:
-    image: grafana/loki:<pinned-version>
-
-  alloy:
-    image: grafana/alloy:<pinned-version>
-
-  grafana:
-    image: grafana/grafana:<pinned-version>
-```
-
-This is an illustrative fragment.
-
-The actual Compose configuration must define:
-
-- Network boundaries.
-- Service dependencies.
-- Health checks.
-- Persistent volumes where required.
-- Resource limits where supported.
-- Environment variables.
-- Internal-only service ports.
-
-Prometheus, Loki, and Grafana should not be publicly exposed by default.
-
-### 13.1 Profiles
-
-Use Docker Compose profiles to separate normal development from the full demo environment.
-
-For example:
+In the public demo the one-shot service `prepare-demo` creates the workspace, the two accounts and the two integrations. It does nothing when they exist and stops when the database has any other workspace. The operator then chooses the AI model once:
 
 ```bash
-docker compose up -d
+docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm prepare-demo set-demo-ai --type Anthropic --model MODEL_NAME
 ```
 
-Starts the core application.
+The command asks for the key and stores it encrypted. Without it, the demo collects evidence but has no analysis.
 
-```bash
-docker compose --profile demo up -d
-```
-
-Starts the application with synthetic services and observability infrastructure.
-
-The final profile names should follow the repository's actual Compose conventions.
+Prometheus, Loki, the sample shop and PostgreSQL have no published ports in the public demo.
 
 ## 14. Hosted AWS Demo
 
@@ -1048,7 +583,7 @@ The hosted demo must not:
 - Execute arbitrary user-provided commands.
 - Expose internal observability APIs publicly.
 
-Use preconfigured synthetic integrations.
+Use preconfigured synthetic integrations. Built in Phase 7 as demo mode (ADR 0044, `CONFIGURATION.md` §18.3).
 
 ### 14.4 Resource limits
 
@@ -1142,15 +677,14 @@ Failure injection must be restricted to the synthetic environment.
 
 ### 16.1 Supported failure types
 
-Initial failure modes may include:
+The failures are those of the six incidents (§9):
 
 - Increased latency.
 - Increased error rate.
-- Dependency timeout.
-- Authentication rejection.
+- Connection pool timeout.
+- Unreachable dependency.
 - Background processing slowdown.
 - Resource pressure.
-- Observability provider unavailability.
 
 ### 16.2 Safety controls
 
@@ -1266,51 +800,7 @@ Test:
 
 Implement the demo environment incrementally.
 
-### Phase 1: Minimal synthetic telemetry
-
-- Create one synthetic ASP.NET Core service.
-- Expose a health endpoint.
-- Expose Prometheus metrics.
-- Generate structured logs.
-- Configure Prometheus scraping.
-- Configure Loki ingestion.
-- Verify PromQL and LogQL queries.
-
-### Phase 2: Service dependencies
-
-- Add API Gateway.
-- Add Orders Service.
-- Add Authentication Service.
-- Add Inventory Service.
-- Implement synthetic request correlation.
-- Add baseline traffic generation.
-
-### Phase 3: Scenario controller
-
-- Implement scenario definitions.
-- Implement scenario lifecycle.
-- Implement deterministic failure injection.
-- Implement reset behavior.
-- Add scenario tests.
-
-### Phase 4: Initial incident scenarios
-
-Implement:
-
-1. Increased dependency latency.
-2. Authentication failure spike.
-3. Orders Service error spike.
-4. Partial observability failure.
-
-Add other scenarios only when they demonstrate meaningful additional value.
-
-### Phase 5: OpsPilot integration
-
-- Configure synthetic Prometheus integration.
-- Configure synthetic Loki integration.
-- Implement end-to-end investigations.
-- Verify evidence provenance.
-- Validate AI result quality.
+The sample shop, the scenario controller, the six incidents and the connection to OpsPilot were built in Phase 7 of `IMPLEMENTATION_PLAN.md`. These parts remain:
 
 ### Phase 6: Hosted demo
 
@@ -1333,25 +823,25 @@ Add other scenarios only when they demonstrate meaningful additional value.
 
 The demo environment is considered complete when:
 
-- [ ] Synthetic services run locally.
-- [ ] Synthetic services expose health endpoints.
-- [ ] Prometheus collects service metrics.
-- [ ] Loki receives structured service logs.
-- [ ] Baseline traffic is generated.
-- [ ] Correlation identifiers connect related events.
-- [ ] At least four deterministic incident scenarios exist.
-- [ ] Scenario lifecycle is controlled and testable.
-- [ ] Scenario reset restores normal behavior.
-- [ ] OpsPilot can query synthetic Prometheus data.
-- [ ] OpsPilot can query synthetic Loki data.
-- [ ] Evidence from both providers can be correlated.
+- [x] Synthetic services run locally.
+- [x] Synthetic services expose health endpoints.
+- [x] Prometheus collects service metrics.
+- [x] Loki receives structured service logs.
+- [x] Baseline traffic is generated.
+- [x] Correlation identifiers connect related events.
+- [x] At least four deterministic incident scenarios exist.
+- [x] Scenario lifecycle is controlled and testable.
+- [x] Scenario reset restores normal behavior.
+- [x] OpsPilot can query synthetic Prometheus data.
+- [x] OpsPilot can query synthetic Loki data.
+- [x] Evidence from both providers can be correlated.
 - [ ] Partial observability failure is handled correctly.
-- [ ] AI results use valid evidence references.
+- [x] AI results use valid evidence references.
 - [ ] AI evaluation fixtures exist.
 - [ ] Hosted demo uses synthetic telemetry exclusively.
 - [ ] Internal observability services are not publicly exposed.
 - [ ] Resource and cost limits are configured.
-- [ ] Automated tests cover the main scenarios.
+- [x] Automated tests cover the main scenarios.
 
 ## 21. Out of Scope
 

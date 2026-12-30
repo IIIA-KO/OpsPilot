@@ -222,11 +222,13 @@ Never trust a workspace identifier supplied by the client without validation.
 
 ### 5.4 Demo authentication
 
-The public demo may expose a restricted authentication flow.
+Demo mode (`Demo:Enabled`, ADR 0044) is a setting of a whole installation. While it is off, every endpoint of this section and of §10.9 and §11.7 answers `404`.
 
-Demo users must only access synthetic demo data.
+While it is on:
 
-Demo authentication must not provide administrative access to the hosted infrastructure.
+- `POST /api/v1/auth/demo` signs a visitor in as the shared demo account.
+- Every changing request gets `403` with the code `Demo.NotAllowed`, whatever the role. Only five are allowed: demo sign-in, sign-out, starting an incident, investigating it, and creating the RCA document of an investigation. The last one works only without `resultVersion` and `replacedRevision`.
+- `GET .../members` is refused as well, because it lists email addresses.
 
 ## 6. Resource Overview
 
@@ -551,6 +553,7 @@ Response: `200 OK`
   "id": "0193f0a0-0000-7000-8000-000000000001",
   "email": "engineer@example.com",
   "displayName": "Alex Engineer",
+  "demo": false,
   "workspaces": [
     {
       "id": "0193f0a0-0000-7000-8000-0000000000a1",
@@ -562,7 +565,7 @@ Response: `200 OK`
 }
 ```
 
-`role` is for display. The server checks permissions on every request.
+`role` is for display. The server checks permissions on every request. `demo` is `true` in demo mode (§5.4).
 
 ### 10.5 Change password
 
@@ -603,7 +606,7 @@ GET  /api/v1/auth/setup
 POST /api/v1/auth/setup
 ```
 
-Authentication: None. `GET` returns `{ "available": true }` while the installation has no workspace, and `false` from then on.
+Authentication: None. `GET` returns `{ "available": true, "demo": false }` while the installation has no workspace, and `available` is `false` from then on. `demo` is `true` in demo mode (§5.4).
 
 `POST` creates the first account and its workspace. The code comes from the operator command `create-setup-code` (`DEPLOYMENT.md` §7.9, ADR 0041).
 
@@ -653,6 +656,16 @@ An invitation is created in a workspace (§11.5). Its code travels in the body, 
 - `409 Accounts.EmailTaken` (`register`): the address has an account. Sign in and use `accept`.
 - `403 Invitations.OtherAccount` (`accept`): the invitation is for another address.
 - `409 Workspaces.AlreadyMember` (`accept`): the account belongs to the workspace already.
+
+### 10.9 Demo sign-in
+
+```http
+POST /api/v1/auth/demo
+```
+
+Exists only in demo mode (§5.4). No body, no account needed. It needs the antiforgery token like every changing request.
+
+Answers `200` with the same body as §10.2, where `demo` is `true`, `409` with `Demo.NotPrepared` when `prepare-demo` has not run or the visitor account was changed or disabled, and `429` when the limit per address is reached. `GET /api/v1/auth/setup` answers `demo`, so that the site can offer the button.
 
 ## 11. Workspace Endpoints
 
@@ -774,6 +787,53 @@ Owner or Admin. Newest first, as a page (§17). Optional parameters: `category` 
 ```
 
 `resourceName` is `null` when the resource no longer exists. The actions are listed in DATA_MODEL §5.11; a client must accept unknown ones. Network addresses and browser names are never returned. Sign-ins belong to an account and not to a workspace, so they are not part of the list.
+
+### 11.7 Demo incidents
+
+```http
+GET  /api/v1/workspaces/{workspaceId}/demo
+POST /api/v1/workspaces/{workspaceId}/demo/incidents/{incidentId}/start
+POST /api/v1/workspaces/{workspaceId}/demo/runs/{runId}/investigate
+```
+
+They exist only in demo mode (§5.4) and only for the demo workspace. The two `POST` requests have no body.
+
+```json
+{
+  "incidents": [
+    {
+      "id": "database-timeout",
+      "name": "Database timeout",
+      "service": "inventory-service",
+      "summary": "One neutral sentence for the catalogue.",
+      "symptoms": "What a customer or an on-call person reports.",
+      "whatHappens": "The true cause, to compare with the analysis.",
+      "durationSeconds": 300
+    }
+  ],
+  "run": {
+    "id": "RUN_ID",
+    "incidentId": "database-timeout",
+    "startedAt": "2026-12-30T12:00:00Z",
+    "endsAt": "2026-12-30T12:05:00Z",
+    "readyAt": "2026-12-30T12:03:10Z",
+    "investigationId": null
+  },
+  "nextStartAt": "2026-12-30T12:13:00Z",
+  "services": [
+    { "name": "api-gateway", "requestsPerMinute": 120, "errorPercent": 0.0, "p95Milliseconds": 180 }
+  ],
+  "errorLogs": [
+    { "time": "2026-12-30T12:01:00Z", "service": "inventory-service", "message": "A log line of the sample shop." }
+  ],
+  "investigationsLeftToday": 40
+}
+```
+
+- `run` is the running or the last incident, or `null`. A run is gone after `Demo:KeepInvestigationsHours`, like its investigation. `nextStartAt` is `null` when an incident can start now.
+- Starting answers `200` with the new state, `404` `Demo.IncidentNotFound`, or `409` `Demo.IncidentRunning` while another incident runs or the quiet time after it has not passed.
+- Investigating answers `202` with the same body as §13.2. The server chooses the title, description, time range and sources. Every visitor of a run gets the same investigation. Other answers: `404` `Demo.RunNotFound`, `409` `Demo.NotReady` before `readyAt`, `409` `Demo.NotPrepared` when an integration of the demo is missing, `429` `Demo.DailyLimitReached`.
+- `503` `Demo.Unavailable` means that the sample shop does not answer.
 
 ## 12. Integration Endpoints
 

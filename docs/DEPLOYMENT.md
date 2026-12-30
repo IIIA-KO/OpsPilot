@@ -246,10 +246,12 @@ The local development environment should provide:
 | PostgreSQL | Application persistence (added in Phase 2) | base |
 | Prometheus | Metrics source | `demo` |
 | Loki | Log source | `demo` |
-| Synthetic telemetry generator | Generates test telemetry | `demo` |
+| Sample shop | Synthetic telemetry with six incidents | `demo` |
 | Grafana | Optional visualization of local telemetry | `demo` |
 
 `docker compose up` starts the base services only; `docker compose --profile demo up` adds the telemetry stack (`DEMO_ENVIRONMENT.md` §13; decided 2026-12-20, `OPEN_DECISIONS.md` D-05). A self-hosted deployment runs the base services and points OpsPilot at the customer's own Prometheus and Loki.
+
+`docker-compose.demo.yml` starts the public demo on one computer, as a separate Compose project with its own database (`DEMO_ENVIRONMENT.md` §13, ADR 0044). Only the API publishes a port.
 
 Grafana is useful for inspecting generated metrics and logs but is not a mandatory application dependency.
 
@@ -978,9 +980,7 @@ The public demo must enforce:
 
 The demo must not expose internal AWS infrastructure or integration credentials.
 
-Demo workspaces should be isolated from one another.
-
-Synthetic data should be resettable.
+The demo is an installation of its own with one workspace that all visitors share (ADR 0044). Investigations are deleted after a day.
 
 ---
 
@@ -1362,7 +1362,7 @@ Database persistence and backup requirements must be considered before schedulin
 - [ ] AI usage limits are enabled.
 - [ ] Investigation execution limits are enabled.
 - [ ] Sensitive information is not exposed.
-- [ ] Demo reset procedure exists.
+- [ ] Old investigations are deleted (`Demo:KeepInvestigationsHours`).
 
 ---
 

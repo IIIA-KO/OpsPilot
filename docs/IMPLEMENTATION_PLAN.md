@@ -968,13 +968,13 @@ Its purpose is to generate realistic operational behavior.
 
 ### 7.2. Telemetry Generation
 
-- [ ] Generate application metrics.
-- [ ] Generate structured logs.
-- [ ] Include service identifiers.
-- [ ] Include correlation identifiers where applicable.
-- [ ] Include timestamps.
-- [ ] Generate normal baseline traffic.
-- [ ] Generate incident-related telemetry.
+- [x] Generate application metrics.
+- [x] Generate structured logs.
+- [x] Include service identifiers.
+- [x] Include correlation identifiers where applicable.
+- [x] Include timestamps.
+- [x] Generate normal baseline traffic.
+- [x] Generate incident-related telemetry.
 
 ### 7.3. Incident Scenarios
 
@@ -999,23 +999,23 @@ Each scenario must define:
 
 ### 7.4. Demo Isolation
 
-- [ ] Use a dedicated demo configuration.
-- [ ] Use synthetic telemetry only.
-- [ ] Disable the integration create and update endpoints in the demo configuration; visitors use pre-seeded integrations only (D-24).
-- [ ] Allowlist only the demo's own internal Prometheus and Loki hostnames in the deployment allowlist (`SECURITY.md` §9.0, D-24). No code-level SSRF bypass.
-- [ ] Apply execution limits.
-- [ ] Apply AI request limits.
-- [ ] Prevent access to private integrations.
-- [ ] Reset demo data periodically or through a controlled mechanism.
+- [x] Use a dedicated demo configuration.
+- [x] Use synthetic telemetry only.
+- [x] Disable the integration create and update endpoints in the demo configuration; visitors use pre-seeded integrations only (D-24).
+- [x] Allowlist only the demo's own internal Prometheus and Loki hostnames in the deployment allowlist (`SECURITY.md` §9.0, D-24). No code-level SSRF bypass.
+- [x] Apply execution limits.
+- [x] Apply AI request limits.
+- [x] Prevent access to private integrations.
+- [x] Reset demo data periodically or through a controlled mechanism.
 
 ### 7.5. Demo UX
 
-- [ ] Add scenario selection.
-- [ ] Explain the selected scenario.
-- [ ] Allow the visitor to launch an investigation.
-- [ ] Show the generated telemetry.
-- [ ] Show AI investigation results.
-- [ ] Provide a short explanation of the architecture.
+- [x] Add scenario selection.
+- [x] Explain the selected scenario.
+- [x] Allow the visitor to launch an investigation.
+- [x] Show the generated telemetry.
+- [x] Show AI investigation results.
+- [x] Provide a short explanation of the architecture.
 
 ## Expected Deliverables
 
@@ -1026,13 +1026,13 @@ Each scenario must define:
 
 ## Acceptance Criteria
 
-- [ ] Every scenario produces expected telemetry.
-- [ ] Scenarios are reproducible.
-- [ ] The same scenario can be used in automated tests.
-- [ ] Demo users cannot access arbitrary network endpoints.
-- [ ] No customer credentials are accepted.
-- [ ] Demo resources are bounded.
-- [ ] An external visitor can complete the main investigation workflow.
+- [x] Every scenario produces expected telemetry.
+- [x] Scenarios are reproducible.
+- [x] The same scenario can be used in automated tests.
+- [x] Demo users cannot access arbitrary network endpoints.
+- [x] No customer credentials are accepted.
+- [x] Demo resources are bounded.
+- [x] An external visitor can complete the main investigation workflow.
 
 ## Tests
 
@@ -1054,7 +1054,7 @@ The deployment must be repeatable and reasonably inexpensive.
 
 ## Entry Gate
 
-Phase 8 must not deploy anything publicly until authentication is final, the development authentication mechanism is disabled, workspace isolation is tested on every endpoint, and the SSRF and credential controls from Phase 3 are in place (D-18).
+Phase 8 must not deploy anything publicly until authentication is final, the development authentication mechanism is disabled, workspace isolation is tested on every endpoint, and the SSRF and credential controls from Phase 3 are in place (D-18). The load balancer must be a trusted proxy (`ReverseProxy:TrustedProxies` or `ReverseProxy:TrustedNetworks`), shown by a test with two client addresses: otherwise all visitors of the demo share one limit (CONFIGURATION §18.3).
 
 ## Tasks
 
