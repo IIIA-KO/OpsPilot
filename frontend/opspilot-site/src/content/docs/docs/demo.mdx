@@ -19,23 +19,10 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) and the code.
 
 <GetCode />
 
-Create a file with a database password. Skip this if you already have a `.env` file:
+Create the database password and the encryption key. Files that exist already stay as they are:
 
 ```bash
-cp .env.example .env && chmod 600 .env
-```
-
-Open `.env` in an editor and write a password after `POSTGRES_PASSWORD=`. Use letters and digits only. This command makes a good one:
-
-```bash
-openssl rand -hex 24
-```
-
-Create the encryption key. Skip this too if the file exists already:
-
-```bash
-mkdir -p secrets && chmod 700 secrets \
-  && openssl rand -base64 32 > secrets/credential_encryption_key
+./setup.sh prepare
 ```
 
 Start the demo. The first start builds the images and takes a few minutes:

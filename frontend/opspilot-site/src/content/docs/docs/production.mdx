@@ -18,18 +18,12 @@ This page sets up OpsPilot on a server that your team reaches over HTTPS. If you
 <GetCode />
 
 ```bash
-cp .env.example .env && chmod 600 .env
-openssl rand -hex 24
-mkdir -p secrets && chmod 700 secrets \
-  && openssl rand -base64 32 > secrets/credential_encryption_key
-chmod 644 secrets/credential_encryption_key
+./setup.sh prepare
 ```
 
-Write the printed password after `POSTGRES_PASSWORD=` in `.env`.
+This creates two files and starts nothing: `.env` with a password for the database, and `secrets/credential_encryption_key`, which encrypts the passwords and AI keys that people enter. Use `setup.sh` for nothing else on a server, because its other commands start the version for a single computer.
 
-The last command lets the program in the container read the key. Other users of the server still cannot reach it, because the folder is closed to them.
-
-Copy both values to a safe place that is not on this server. See [Back up and update](/docs/backup/).
+Copy both to a safe place that is not on this server. See [Back up and update](/docs/backup/).
 
 ## 2. Add HTTPS
 

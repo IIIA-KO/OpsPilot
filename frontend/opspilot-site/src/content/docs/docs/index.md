@@ -31,6 +31,4 @@ You run OpsPilot yourself. There is no OpsPilot account and no OpsPilot cloud.
 
 ## Where to go next
 
-- [See the demo](/docs/demo/) if you want to look at finished investigations first.
-- [Install OpsPilot](/docs/install/) to try it with sample data on your computer.
-- [Run it for your team](/docs/production/) when you are ready for a server.
+**[Choose how to run it](/docs/choose/)** compares the demo in your browser, an installation on your computer and one on a server.

@@ -30,6 +30,7 @@ export default defineConfig({
           label: "Start",
           items: [
             "docs",
+            "docs/choose",
             { label: "Open the demo", link: "/demo/" },
             "docs/demo",
             "docs/install",

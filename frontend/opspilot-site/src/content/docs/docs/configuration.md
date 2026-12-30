@@ -24,7 +24,7 @@ There are two places, and it matters which one you use:
 
 The service `migrate` runs the account commands. It can have settings of its own in the same way.
 
-Then run the command that you start OpsPilot with again. If that command uses `-f`, add `-f docker-compose.override.yml` to it.
+Then run the command that you start OpsPilot with again. `./setup.sh` reads both files too.
 
 Two underscores separate the parts of a name. OpsPilot checks the settings when it starts and stops with an explanation if a value is not allowed. You find it with `docker compose logs api worker`.
 

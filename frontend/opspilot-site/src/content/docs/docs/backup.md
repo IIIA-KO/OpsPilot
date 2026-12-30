@@ -4,7 +4,7 @@ description: Save the database and the key, restore them, and install a new vers
 ---
 
 :::note
-If you start OpsPilot with `-f` options, as in [the installation](/docs/install/), put the same options after `docker compose` in every command on this page, for example `docker compose -f docker-compose.yml -f docker-compose.dev.yml ps`. Without them, Docker applies other settings and restarts containers with them.
+If you started OpsPilot with `./setup.sh`, write `./setup.sh compose` instead of `docker compose` in every command on this page.
 :::
 
 ## What to save

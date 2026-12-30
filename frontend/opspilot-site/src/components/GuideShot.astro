@@ -1,0 +1,36 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  name: "setup" | "overview" | "connected";
+  alt: string;
+}
+
+const { name, alt } = Astro.props;
+const files = import.meta.glob<{ default: ImageMetadata }>("../assets/guide-*.png", {
+  eager: true,
+});
+const pictures = [
+  { theme: "light", hide: "dark:sl-hidden" },
+  { theme: "dark", hide: "light:sl-hidden" },
+].map(({ theme, hide }) => {
+  const file = files[`../assets/guide-${name}-${theme}.png`];
+  if (file === undefined) {
+    throw new Error(`There is no picture guide-${name}-${theme}.png.`);
+  }
+
+  return { src: file.default, hide };
+});
+---
+
+{pictures.map(({ src, hide }) => (
+  <Image src={src} alt={alt} width={1100} class:list={["guide-shot", hide]} />
+))}
+
+<style>
+  .guide-shot {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 6px;
+  }
+</style>

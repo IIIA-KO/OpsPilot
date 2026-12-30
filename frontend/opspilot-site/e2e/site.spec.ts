@@ -12,7 +12,7 @@ const devices = { phone: [360, 740], desktop: [1280, 800] } as const;
 
 test("the site has the landing page and all documentation pages", () => {
   expect(pages).toContain("/");
-  expect(pages.filter((path) => path.startsWith("/docs/"))).toHaveLength(15);
+  expect(pages.filter((path) => path.startsWith("/docs/"))).toHaveLength(16);
 });
 
 test("every internal link and anchor leads somewhere", async ({ page, request }) => {
@@ -269,7 +269,9 @@ for (const [device, [width, height]] of Object.entries(devices)) {
         await page.locator(".site-header").evaluate((header) =>
           [
             header,
-            ...header.querySelectorAll(".site-brand, nav a, .site-install, .site-theme"),
+            ...header.querySelectorAll(
+              ".site-brand, nav a, .site-install, .site-theme",
+            ),
           ].map((element) => {
             const { x, y, width, height } = element.getBoundingClientRect();
             const { backgroundColor } = getComputedStyle(element);

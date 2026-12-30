@@ -1,100 +1,132 @@
 ---
 title: Install OpsPilot
-description: Start OpsPilot on your computer with sample data and create the first account.
+description: Start OpsPilot on your computer with sample data and create your account.
 ---
 
 import GetCode from "../../../components/GetCode.astro";
+import GuideShot from "../../../components/GuideShot.astro";
 
-This page starts OpsPilot on your own computer, together with a sample shop that produces metrics and logs. When you want to run it on a server for your team, read [Run it for your team](/docs/production/) afterwards.
+At the end of this page, OpsPilot runs on your own computer, connected to a sample shop that produces metrics and logs. You run one command, fill in a form and connect the sample data.
+
+For a server that your team uses, read [Run it for your team](/docs/production/). To look around without installing anything, [open the demo](/demo/).
 
 ## Before you start
 
-- [Docker](https://docs.docker.com/get-started/get-docker/) with Compose 2.24.4 or newer. `docker compose version` shows yours.
-- `openssl`, which macOS and most Linux systems have.
-- A terminal with Bash or Zsh. On Windows, use WSL.
-- These ports must be free: 8080, 5432, 9090, 3100 and 8090.
+You need:
+
+- **[Docker](https://docs.docker.com/get-started/get-docker/)**, installed and running. It must have Compose 2.24.4 or newer. The current Docker Desktop does.
+- **A terminal** on macOS or Linux. On Windows, install [WSL](https://learn.microsoft.com/windows/wsl/install) and use its terminal.
+- **Free ports:** 8080, 5432, 9090, 3100 and 8090.
+
+You do not need an AI key to install OpsPilot. You need one later, for the analysis.
 
 ## 1. Get the code
 
 <GetCode />
 
-## 2. Set a database password
+## 2. Start it
 
 ```bash
-cp .env.example .env && chmod 600 .env
-openssl rand -hex 24
+./setup.sh
 ```
 
-The second command prints a password. Open `.env` in an editor and paste it after `POSTGRES_PASSWORD=`.
+This creates a database password and an encryption key, builds OpsPilot and starts it. The first time takes a few minutes. At the end you see:
 
-The database keeps the password from its first start. Do not change it later in `.env`.
-
-## 3. Create the encryption key
-
-OpsPilot encrypts the passwords and AI keys that you enter. The key for that is a file:
-
-```bash
-mkdir -p secrets && chmod 700 secrets \
-  && openssl rand -base64 32 > secrets/credential_encryption_key
+```text
+Setup code: XXXXX-XXXXX-XXXXX-XXXXX
+Open http://localhost:8080 and enter this code. It works once, within 24 hours.
 ```
 
-Create it only once. If you lose it, OpsPilot cannot read the stored passwords and AI keys any more, and you have to enter them again.
+If you see something else, the last lines say what is wrong. [Solve problems](/docs/troubleshooting/#starting) explains the common cases.
 
-Git ignores both `.env` and `secrets`. Never commit them.
+## 3. Create your account
 
-## 4. Start it
+Open [http://localhost:8080](http://localhost:8080). Enter the setup code and choose a password of at least 12 characters. The code proves that you control this server, so nobody else can become its owner.
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml \
-  --profile demo up -d --build
-```
+<GuideShot
+  name="setup"
+  alt="The page Set up OpsPilot with fields for the setup code, name, email, password and workspace"
+/>
 
-The first start builds the images and takes a few minutes. Then check the result:
+If you lost the code, `./setup.sh code` creates a new one.
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml \
-  --profile demo ps -a
-```
+You now see the **Overview** page. It lists what is left to do.
 
-`postgres`, `api` and `worker` must be `healthy`. `migrate` prepares the database and stops, so `Exited (0)` is correct for it.
+<GuideShot
+  name="overview"
+  alt="The Overview page with the steps Connect a data source and Add an AI provider"
+/>
 
-## 5. Create your account
+## 4. Connect the sample data
 
-The first account needs a code, which proves that you control the server:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml \
-  run --rm migrate create-setup-code
-```
-
-Open [http://localhost:8080](http://localhost:8080) and enter the code, your name, your email, a password of at least 12 characters and a name for your workspace. The code works for 24 hours. If it has expired, run the command again.
-
-You are now the owner of the workspace. The **Overview** page shows what is left to do.
-
-## 6. Connect the sample data
-
-Open **Integrations** and add two data sources. Leave **Access** at **No credentials**.
+Choose **Connect a data source** and enter the first row of this table. Leave **Access** at **No credentials** and choose **Save and test**. Then choose **Add** and do the same with the second row.
 
 | Type                 | Name    | Base URL                 |
 | -------------------- | ------- | ------------------------ |
 | Prometheus (metrics) | Metrics | `http://prometheus:9090` |
 | Loki (logs)          | Logs    | `http://loki:3100`       |
 
-Choose **Save and test** for each. The page must say "Connection works".
+It worked when both are **Working**:
 
-These are names inside Docker. `localhost` does not work here, because OpsPilot runs in a container of its own.
+<GuideShot
+  name="connected"
+  alt="The Integrations page, where Metrics and Logs are marked as Working"
+/>
 
-Next: [your first investigation](/docs/first-investigation/).
+`prometheus` and `loki` are names inside Docker. `localhost` does not work here, because OpsPilot runs in a container of its own.
 
-## Stop or remove it
+**OpsPilot is ready.** Next, break the sample shop and let OpsPilot find out why: [your first investigation](/docs/first-investigation/).
+
+## Stop, start and remove
+
+| Command             | What it does                                     |
+| ------------------- | ------------------------------------------------ |
+| `./setup.sh stop`   | Stops OpsPilot. Accounts and investigations stay |
+| `./setup.sh`        | Starts it again, also after a change in `.env`   |
+| `./setup.sh status` | Shows what is running                            |
+| `./setup.sh help`   | Lists all commands                               |
+
+To remove OpsPilot with **all accounts and investigations**, run this. It cannot be undone:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml \
-  --profile demo down
+./setup.sh compose down --volumes
 ```
 
-Your data stays, and the command from step 4 starts OpsPilot again. If you add `-v` to this command, it also deletes the database with all accounts and investigations. That cannot be undone.
+## What the script created
+
+- **`.env`** holds the password of the database. The database keeps the password from its first start, so do not change it later.
+- **`secrets/credential_encryption_key`** encrypts the passwords and AI keys that you enter in OpsPilot. If you lose it, OpsPilot cannot read them any more.
+
+Git ignores both. Never commit or share them.
+
+If the key is lost for good, create a new one, start OpsPilot again and enter the passwords and AI keys again:
+
+```bash
+openssl rand -base64 32 > secrets/credential_encryption_key
+```
+
+## Without the script
+
+These are the same steps by hand:
+
+```bash
+cp .env.example .env && chmod 600 .env
+openssl rand -hex 24
+```
+
+Write the printed password after `POSTGRES_PASSWORD=` in `.env`. Then create the key, start OpsPilot and create the setup code:
+
+```bash
+mkdir -p secrets && chmod 700 secrets
+openssl rand -base64 32 > secrets/credential_encryption_key
+chmod 644 secrets/credential_encryption_key
+
+docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+  --profile demo up -d --build --wait
+docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+  run --rm migrate create-setup-code
+```
 
 :::caution
-`docker-compose.dev.yml` is for your own computer only. It allows signing in without HTTPS.
+This installation is for your own computer only. It allows signing in without HTTPS.
 :::

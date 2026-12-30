@@ -42,7 +42,7 @@ Change a role or remove a person on the same page. It takes effect at once. The 
 
 The person who runs the server can manage accounts with commands. They help if somebody is locked out. The short name of the workspace is under **Workspace settings**.
 
-If you start OpsPilot with `-f` options, as in [the installation](/docs/install/), put the same options after `docker compose` in every command below, for example `docker compose -f docker-compose.yml -f docker-compose.dev.yml ps`. Without them, Docker applies other settings and restarts containers with them.
+If you started OpsPilot with `./setup.sh`, write `./setup.sh compose` instead of `docker compose` in every command on this page.
 
 ```bash
 docker compose run --rm migrate reset-password --email you@example.com

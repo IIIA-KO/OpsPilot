@@ -10,12 +10,21 @@ docker compose ps -a
 docker compose logs --tail 100 migrate api worker
 ```
 
-If you start OpsPilot with `-f` options, as in [the installation](/docs/install/), put the same options after `docker compose` in every command on this page, for example `docker compose -f docker-compose.yml -f docker-compose.dev.yml ps`. Without them, Docker applies other settings and restarts containers with them.
+If you started OpsPilot with `./setup.sh`, write `./setup.sh compose` instead of `docker compose` in every command of this guide, for example `./setup.sh compose ps -a`. Otherwise Docker applies the settings for a server and restarts containers with them.
 
 ## Starting
 
+**"Docker does not answer"**
+Docker is installed but not running. Start Docker Desktop, or on Linux run `sudo systemctl start docker`. If it is running, your Linux user may not be allowed to use it. [Docker explains how to change that](https://docs.docker.com/engine/install/linux-postinstall/).
+
+**"./setup.sh: No such file or directory"**
+The terminal is in another folder. Go to the folder that contains `docker-compose.yml`.
+
 **"Set POSTGRES_PASSWORD"**
-The file `.env` is missing or has no password. See [step 2 of the installation](/docs/install/#2-set-a-database-password).
+The file `.env` is missing or has no password. `./setup.sh prepare` creates one.
+
+**"There is already a database, but .env has no password for it"**
+OpsPilot ran here before. Put the old `.env` back. If you do not need the old accounts and investigations, [remove them](/docs/install/#stop-start-and-remove) and start again. That needs any value as the password, for example `POSTGRES_PASSWORD=x ./setup.sh compose down --volumes`.
 
 **"port is already allocated"**
 Another program uses the port. Stop it. For the additional ports you can also choose others in `.env`: `POSTGRES_PORT`, `PROMETHEUS_PORT`, `LOKI_PORT` and `SHOP_PORT`.
@@ -35,7 +44,7 @@ Run `chmod 644 secrets/credential_encryption_key`. The folder around it stays cl
 Outside a development setup, OpsPilot needs a proxy with HTTPS. See [Run it for your team](/docs/production/). If the proxy is there, `ReverseProxy__TrustedProxies__0` has the wrong address.
 
 **The setup code is not accepted**
-It works for 24 hours, and only the newest one counts. Create a new one with `create-setup-code`. If the page says that there is already an owner, sign in or ask that person for an invitation.
+It works for 24 hours, and only the newest one counts. Create a new one with `./setup.sh code`, or on a server with `docker compose run --rm migrate create-setup-code`. If the page says that there is already an owner, sign in or ask that person for an invitation.
 
 **"The email or password is not correct", but it is**
 The account may be locked after five wrong attempts. Wait 15 minutes, or run `reset-password`. See [On the server](/docs/people/#on-the-server).

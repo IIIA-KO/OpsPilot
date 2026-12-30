@@ -45,7 +45,7 @@ docker compose up -d
 - `localhost`, `127.0.0.1` and `169.254.x.x` are always refused.
 
 :::note
-Docker reads the override file by itself only if you use no `-f` option. With the commands from [the installation](/docs/install/), add `-f docker-compose.override.yml` after the other files, and count from `AllowedHosts__2`, because `docker-compose.dev.yml` uses 0 and 1.
+If you started OpsPilot with `./setup.sh`, run `./setup.sh` again instead of the command above. Count from `AllowedHosts__2`, because the sample data uses 0 and 1.
 :::
 
 :::caution
