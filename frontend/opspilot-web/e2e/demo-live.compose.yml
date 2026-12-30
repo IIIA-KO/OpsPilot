@@ -1,0 +1,35 @@
+# An isolated copy of the live demo for the browser tests, with short incidents and data in memory.
+services:
+  postgres:
+    volumes: !override ["./deploy/docker/postgres:/docker-entrypoint-initdb.d:ro"]
+    tmpfs:
+      [
+        "/tmp",
+        "/var/run/postgresql",
+        "/var/lib/postgresql/data:uid=999,gid=999,mode=0700",
+      ]
+  migrate: { image: opspilot-e2e-worker }
+  prepare-demo: { image: opspilot-e2e-worker }
+  api:
+    image: opspilot-e2e-api
+    ports: !override ["127.0.0.1:18082:8080"]
+    # Every test signs in from the same address.
+    environment: { RateLimiting__Authentication__PermitLimit: 60 }
+  worker: { image: opspilot-e2e-worker }
+  prometheus:
+    volumes:
+      !override ["./deploy/demo/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro"]
+    tmpfs: ["/tmp", "/prometheus:mode=1777"]
+  loki:
+    volumes: !override ["./deploy/demo/loki.yaml:/etc/loki/loki.yaml:ro"]
+    tmpfs: ["/tmp", "/loki:mode=1777"]
+  demo-telemetry:
+    image: opspilot-e2e-telemetry
+    environment:
+      Incidents__DurationSeconds: 60
+      Incidents__ReadySeconds: 20
+      Incidents__LeadSeconds: 30
+      Incidents__QuietSeconds: 600
+
+secrets:
+  credential_encryption_key: { file: "${E2E_KEY_FILE:?Start the tests with e2e/run.sh}" }

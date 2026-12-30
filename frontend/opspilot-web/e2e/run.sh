@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts an isolated copy of OpsPilot, runs the browser tests against it and removes the copy.
-# e2e/run.sh tests a normal installation, e2e/run.sh demo the public demo. More arguments go to Playwright.
+# e2e/run.sh tests a normal installation, e2e/run.sh demo the public demo with recordings and e2e/run.sh demo-live
+# the demo with real incidents. More arguments go to Playwright.
 # It never reads .env and never touches the containers or volumes of a normal installation.
 set -euo pipefail
 
@@ -10,14 +11,15 @@ overlay=docker-compose.dev.yml
 isolated=compose.yml
 profile="--profile demo"
 export E2E_NAME=opspilot
-if [ "${1:-}" = demo ]; then
+project=opspilot-e2e
+if [ "${1:-}" = demo ] || [ "${1:-}" = demo-live ]; then
+  E2E_NAME="$1"
   shift
-  E2E_NAME=demo
-  overlay=docker-compose.demo.yml
-  isolated=demo.compose.yml
+  overlay="docker-compose.$E2E_NAME.yml"
+  isolated="$E2E_NAME.compose.yml"
   profile=""
+  project="opspilot-e2e-$E2E_NAME"
 fi
-project="opspilot-e2e$([ "$E2E_NAME" = demo ] && echo -demo || true)"
 
 work="$(mktemp -d)"
 export E2E_KEY_FILE="$work/key"
