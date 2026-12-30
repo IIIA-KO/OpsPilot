@@ -7,6 +7,19 @@ export function Time({ value }: { value: string }) {
   return <time dateTime={value}>{format.format(new Date(value))}</time>;
 }
 
+const day = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+const timeOfDay = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+
+export const dayOf = (value: string) => day.format(new Date(value));
+
+export function TimeOfDay({ value }: { value: string }) {
+  return (
+    <time dateTime={value} title={format.format(new Date(value))}>
+      {timeOfDay.format(new Date(value))}
+    </time>
+  );
+}
+
 const utcDay = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeZone: "UTC",

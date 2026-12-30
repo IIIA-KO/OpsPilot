@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Pencil, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { useBlocker } from "react-router";
 import { ApiError, messageOf } from "../../shared/api/errors";
@@ -10,7 +10,7 @@ import { ConfirmDialog } from "../../shared/components/ConfirmDialog";
 import { SelectField, TextAreaField } from "../../shared/components/Field";
 import { Notice } from "../../shared/components/Notice";
 import { QueryView } from "../../shared/components/QueryView";
-import { SectionNav } from "../../shared/components/SectionNav";
+import { WithOutline } from "../../shared/components/WithOutline";
 import { Status } from "../../shared/components/Status";
 import { Time } from "../../shared/components/Time";
 import { useWorkspace } from "../workspaces/workspace";
@@ -25,9 +25,11 @@ import {
   type SectionName,
   type Sections,
 } from "./api";
+import { ChainStep, ChainSteps } from "./ChainSteps";
 import { LinkedText } from "./EvidenceLinks";
 import { fileName, toMarkdown } from "./rcaMarkdown";
 import { blocksOf, evidenceOf, splitQuotes, titleNames } from "./rcaText";
+import { sectionId } from "./uses";
 import { useInvestigationPage, type InvestigationData } from "./useInvestigationData";
 
 const maximumLength = 10_000;
@@ -45,20 +47,30 @@ const hints: Record<SectionName, string> = {
   openQuestions: "What is still unknown, and where the answer could be found.",
 };
 
-const sectionId = (name: SectionName) => `rca-${name}`;
-
-function DocumentNav({ sections }: { sections: Sections }) {
+function WithSections({
+  sections,
+  children,
+}: {
+  sections: Sections;
+  children: ReactNode;
+}) {
   return (
-    <SectionNav
+    <WithOutline
       label="Sections of the document"
       items={sectionOrder.map((name) => ({
         id: sectionId(name),
         name: sectionNames[name],
         note: sections[name] === "" ? "(empty)" : undefined,
       }))}
-    />
+    >
+      {children}
+    </WithOutline>
   );
 }
+
+// Only the look changes. The page shows the same words as the text and the exported file.
+const isChain = (lines: string[]) =>
+  lines.length > 1 && lines.slice(0, -1).every((line) => line.endsWith(" because"));
 
 const evidenceId = (name: string) => `rca-${name.toLowerCase().replace(" ", "-")}`;
 
@@ -138,6 +150,20 @@ function PlainText({
   return blocksOf(text).map(({ kind, lines }, index) => {
     if (kind === "evidence") {
       return <EvidenceBox key={index} lines={lines} isSource={isSource} />;
+    }
+
+    if (kind === "bullets" && isChain(lines)) {
+      return (
+        <ChainSteps key={index}>
+          {lines.map((line, position) => (
+            <ChainStep key={position}>
+              <p className={position === lines.length - 1 ? "font-medium" : ""}>
+                <Text shown={shown}>{line}</Text>
+              </p>
+            </ChainStep>
+          ))}
+        </ChainSteps>
+      );
     }
 
     if (kind === "bullets" || kind === "numbers") {
@@ -275,84 +301,91 @@ function Editor({ document, onSaved, onClose }: EditorProps) {
   return (
     <form
       noValidate
-      className="grid gap-5"
       onSubmit={(event) => {
         void form.handleSubmit((sections) => {
           save.mutate(sections);
         })(event);
       }}
     >
-      <DocumentNav sections={document.sections} />
-      {document.status === "approved" && (
-        <Notice tone="warn">Saving a change removes the approval.</Notice>
-      )}
-      {sectionOrder.map((name) => (
-        <div key={name} id={sectionId(name)} className="max-w-3xl scroll-mt-28">
-          <TextAreaField
-            label={sectionNames[name]}
-            hint={hints[name]}
-            error={errors[name]?.message}
-            {...form.register(name, {
-              maxLength: {
-                value: maximumLength,
-                message: "Use at most 10,000 characters.",
-              },
-            })}
-          />
-        </div>
-      ))}
-      <div className="sticky bottom-0 -mx-5 grid gap-3 border-t border-line bg-canvas px-5 py-3">
-        {errors.root?.server?.message !== undefined && (
-          <Notice tone="bad">{errors.root.server.message}</Notice>
-        )}
-        {conflict && (
-          <Notice tone="bad">
-            <p className="mb-2">
-              Someone else saved this document while you were writing. Your text is still
-              here.
-            </p>
+      <WithSections sections={document.sections}>
+        <div className="grid gap-5">
+          {document.status === "approved" && (
+            <Notice tone="warn">Saving a change removes the approval.</Notice>
+          )}
+          {sectionOrder.map((name) => (
+            <div key={name} id={sectionId(name)} className="max-w-3xl scroll-mt-28">
+              <TextAreaField
+                label={sectionNames[name]}
+                hint={hints[name]}
+                error={errors[name]?.message}
+                {...form.register(name, {
+                  maxLength: {
+                    value: maximumLength,
+                    message: "Use at most 10,000 characters.",
+                  },
+                })}
+              />
+            </div>
+          ))}
+          <div className="sticky bottom-0 -mx-5 grid gap-3 border-t border-line bg-canvas px-5 py-3">
+            {errors.root?.server?.message !== undefined && (
+              <Notice tone="bad">{errors.root.server.message}</Notice>
+            )}
+            {conflict && (
+              <Notice tone="bad">
+                <p className="mb-2">
+                  Someone else saved this document while you were writing. Your text is
+                  still here.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    disabled={document.revision === revision}
+                    onClick={() => {
+                      form.reset(document.sections);
+                      setRevision(document.revision);
+                      save.reset();
+                    }}
+                  >
+                    Load their version
+                  </Button>
+                  <Button
+                    look="danger"
+                    disabled={document.revision === revision}
+                    onClick={() => {
+                      setRevision(document.revision);
+                      save.reset();
+                    }}
+                  >
+                    Keep mine and replace theirs
+                  </Button>
+                </div>
+              </Notice>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={document.revision === revision}
-                onClick={() => {
-                  form.reset(document.sections);
-                  setRevision(document.revision);
-                  save.reset();
-                }}
+                type="submit"
+                look="primary"
+                busy={save.isPending}
+                disabled={conflict}
               >
-                Load their version
+                Save
               </Button>
               <Button
-                look="danger"
-                disabled={document.revision === revision}
+                disabled={save.isPending}
                 onClick={() => {
-                  setRevision(document.revision);
-                  save.reset();
+                  if (isDirty) {
+                    setDiscarding(true);
+                  } else {
+                    onClose();
+                  }
                 }}
               >
-                Keep mine and replace theirs
+                {isDirty ? "Discard changes" : "Close"}
               </Button>
             </div>
-          </Notice>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" look="primary" busy={save.isPending} disabled={conflict}>
-            Save
-          </Button>
-          <Button
-            disabled={save.isPending}
-            onClick={() => {
-              if (isDirty) {
-                setDiscarding(true);
-              } else {
-                onClose();
-              }
-            }}
-          >
-            {isDirty ? "Discard changes" : "Close"}
-          </Button>
+          </div>
         </div>
-      </div>
+      </WithSections>
       <ConfirmDialog
         open={blocker.state === "blocked"}
         title="Leave without saving?"
@@ -453,128 +486,135 @@ function Reader({
   };
 
   return (
-    <article className="grid gap-6">
-      <DocumentNav sections={document.sections} />
-      <div className="grid gap-1.5 border-b border-line pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex flex-wrap items-center gap-x-2.5 text-[14px] text-mute">
-            <Status shape={document.status === "approved" ? "done" : "waiting"}>
-              {document.status === "approved" ? "Approved" : "Draft"}
-            </Status>
-            <p>
-              {document.status === "approved" && document.approvedAt !== null ? (
-                <>
-                  By {document.approvedBy ?? "a former member"},{" "}
-                  <Time value={document.approvedAt} />
-                </>
-              ) : (
-                <>
-                  Last changed by {document.updatedBy ?? "a former member"},{" "}
-                  <Time value={document.updatedAt} />
-                </>
-              )}
+    <article>
+      <WithSections sections={document.sections}>
+        <div className="grid gap-6">
+          <div className="grid gap-1.5 border-b border-line pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex flex-wrap items-center gap-x-2.5 text-[14px] text-mute">
+                <Status shape={document.status === "approved" ? "done" : "waiting"}>
+                  {document.status === "approved" ? "Approved" : "Draft"}
+                </Status>
+                <p>
+                  {document.status === "approved" && document.approvedAt !== null ? (
+                    <>
+                      By {document.approvedBy ?? "a former member"},{" "}
+                      <Time value={document.approvedAt} />
+                    </>
+                  ) : (
+                    <>
+                      Last changed by {document.updatedBy ?? "a former member"},{" "}
+                      <Time value={document.updatedAt} />
+                    </>
+                  )}
+                </p>
+              </div>
+              <div className="-ml-3.5 flex flex-wrap items-center">
+                {data.mayEdit && (
+                  <Button look="quiet" onClick={onEdit}>
+                    <Pencil aria-hidden="true" size={16} />
+                    Edit
+                  </Button>
+                )}
+                {data.mayEdit && (
+                  <Button
+                    look="quiet"
+                    onClick={() => {
+                      setReplacing(document.revision);
+                    }}
+                  >
+                    <RefreshCw aria-hidden="true" size={16} />
+                    Write again
+                  </Button>
+                )}
+                <Button
+                  look="quiet"
+                  aria-label="Download Markdown"
+                  onClick={download}
+                  disabled={
+                    !source.isSuccess ||
+                    source.isPlaceholderData ||
+                    !data.evidence.isSuccess
+                  }
+                >
+                  <Download aria-hidden="true" size={16} />
+                  Download
+                </Button>
+                {canManage && document.status === "draft" && (
+                  <Button
+                    look="primary"
+                    busy={approve.isPending}
+                    onClick={() => {
+                      approve.mutate();
+                    }}
+                  >
+                    Approve
+                  </Button>
+                )}
+              </div>
+            </div>
+            <p className="text-[13px] text-mute">
+              The document quotes logs and metrics. Read it before you share it outside
+              your team.
             </p>
           </div>
-          <div className="-ml-3.5 flex flex-wrap items-center">
-            {data.mayEdit && (
-              <Button look="quiet" onClick={onEdit}>
-                <Pencil aria-hidden="true" size={16} />
-                Edit
-              </Button>
+          <div className="grid min-w-0 content-start gap-6">
+            {failed.length > 0 && (
+              <Notice tone="warn">
+                <p>
+                  The analysis or the evidence behind this document did not load, so the
+                  download is off and evidence names may not be links.
+                </p>
+                <Button
+                  busy={failed.some((item) => item.isFetching)}
+                  onClick={() => {
+                    failed.forEach((item) => void item.refetch());
+                  }}
+                >
+                  Try again
+                </Button>
+              </Notice>
             )}
-            {data.mayEdit && (
-              <Button
-                look="quiet"
-                onClick={() => {
-                  setReplacing(document.revision);
-                }}
+            {data.mayEdit &&
+              document.status === "draft" &&
+              source.isSuccess &&
+              !source.isPlaceholderData &&
+              lacksChain(source.data.analysis) && (
+                <Notice tone="warn">
+                  This draft comes from an older analysis that has no chain of causes.{" "}
+                  {newest === document.resultVersion
+                    ? "Choose Analyze again. When it is finished, choose Write again."
+                    : "Choose Write again to use the newest analysis."}
+                </Notice>
+              )}
+            {approve.isError && <Notice tone="bad">{messageOf(approve.error)}</Notice>}
+            {startAgain.isError && (
+              <Notice tone="bad">{messageOf(startAgain.error)}</Notice>
+            )}
+            {sectionOrder.map((name) => (
+              <section
+                key={name}
+                id={sectionId(name)}
+                tabIndex={-1}
+                className="grid scroll-mt-28 gap-2 outline-none"
               >
-                <RefreshCw aria-hidden="true" size={16} />
-                Write again
-              </Button>
-            )}
-            <Button
-              look="quiet"
-              aria-label="Download Markdown"
-              onClick={download}
-              disabled={
-                !source.isSuccess || source.isPlaceholderData || !data.evidence.isSuccess
-              }
-            >
-              <Download aria-hidden="true" size={16} />
-              Download
-            </Button>
-            {canManage && document.status === "draft" && (
-              <Button
-                look="primary"
-                busy={approve.isPending}
-                onClick={() => {
-                  approve.mutate();
-                }}
-              >
-                Approve
-              </Button>
-            )}
+                <h3 className="text-lg font-semibold">{sectionNames[name]}</h3>
+                <div className="grid max-w-[72ch] gap-3">
+                  {document.sections[name] === "" ? (
+                    <p className="text-mute">Nothing written yet. {hints[name]}</p>
+                  ) : (
+                    <PlainText
+                      text={document.sections[name]}
+                      shown={shown}
+                      isSource={name === "investigation"}
+                    />
+                  )}
+                </div>
+              </section>
+            ))}
           </div>
         </div>
-        <p className="text-[13px] text-mute">
-          The document quotes logs and metrics. Read it before you share it outside your
-          team.
-        </p>
-      </div>
-      <div className="grid min-w-0 content-start gap-6">
-        {failed.length > 0 && (
-          <Notice tone="warn">
-            <p>
-              The analysis or the evidence behind this document did not load, so the
-              download is off and evidence names may not be links.
-            </p>
-            <Button
-              busy={failed.some((item) => item.isFetching)}
-              onClick={() => {
-                failed.forEach((item) => void item.refetch());
-              }}
-            >
-              Try again
-            </Button>
-          </Notice>
-        )}
-        {data.mayEdit &&
-          document.status === "draft" &&
-          source.isSuccess &&
-          !source.isPlaceholderData &&
-          lacksChain(source.data.analysis) && (
-            <Notice tone="warn">
-              This draft comes from an older analysis that has no chain of causes.{" "}
-              {newest === document.resultVersion
-                ? "Choose Analyze again. When it is finished, choose Write again."
-                : "Choose Write again to use the newest analysis."}
-            </Notice>
-          )}
-        {approve.isError && <Notice tone="bad">{messageOf(approve.error)}</Notice>}
-        {startAgain.isError && <Notice tone="bad">{messageOf(startAgain.error)}</Notice>}
-        {sectionOrder.map((name) => (
-          <section
-            key={name}
-            id={sectionId(name)}
-            tabIndex={-1}
-            className="grid scroll-mt-28 gap-2 outline-none"
-          >
-            <h3 className="text-lg font-semibold">{sectionNames[name]}</h3>
-            <div className="grid max-w-[72ch] gap-3">
-              {document.sections[name] === "" ? (
-                <p className="text-mute">Nothing written yet. {hints[name]}</p>
-              ) : (
-                <PlainText
-                  text={document.sections[name]}
-                  shown={shown}
-                  isSource={name === "investigation"}
-                />
-              )}
-            </div>
-          </section>
-        ))}
-      </div>
+      </WithSections>
       <ConfirmDialog
         open={replacing !== null}
         title="Write the document again?"

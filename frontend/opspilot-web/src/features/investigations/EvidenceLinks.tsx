@@ -10,7 +10,7 @@ interface EvidenceLinksValue {
   items: Map<string, Evidence>;
   loaded: boolean;
   selected: string | null;
-  select: (id: string) => void;
+  select: (id: string, from?: HTMLElement) => void;
 }
 
 const EvidenceLinksContext = createContext<EvidenceLinksValue | null>(null);
@@ -19,7 +19,7 @@ interface EvidenceLinksProps {
   report: Report | undefined;
   evidence: Evidence[] | undefined;
   selected: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, from?: HTMLElement) => void;
   children: ReactNode;
 }
 
@@ -84,8 +84,8 @@ function EvidenceChip({ id, against = false }: { id: string; against?: boolean }
       title={item && lineOf(item)}
       aria-label={`Show evidence ${name}`}
       aria-pressed={selected === id}
-      onClick={() => {
-        select(id);
+      onClick={(event) => {
+        select(id, event.currentTarget);
       }}
       className={`rounded-ui px-1.5 text-[13px] font-medium transition-colors duration-150 hover:underline aria-pressed:bg-accent aria-pressed:text-on-accent ${tone}`}
     >

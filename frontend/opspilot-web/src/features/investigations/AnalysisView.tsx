@@ -5,8 +5,9 @@ import { messageOf } from "../../shared/api/errors";
 import { Button, ButtonLink } from "../../shared/components/Button";
 import { Notice } from "../../shared/components/Notice";
 import { QueryView } from "../../shared/components/QueryView";
-import { SectionNav, type SectionLink } from "../../shared/components/SectionNav";
+import type { SectionLink } from "../../shared/components/SectionNav";
 import { Clock } from "../../shared/components/Time";
+import { WithOutline } from "../../shared/components/WithOutline";
 import { settingsQuery, labelOf } from "../ai/api";
 import { useWorkspace } from "../workspaces/workspace";
 import {
@@ -17,12 +18,14 @@ import {
   type Report,
   type Result,
 } from "./api";
+import { ChainStep, ChainSteps } from "./ChainSteps";
 import { Confidence } from "./Confidence";
 import { EvidenceChips, LinkedText } from "./EvidenceLinks";
 import { count, duration } from "./format";
 import { LiveProgress } from "./LiveProgress";
 import { ReportedProblem } from "./ReportedProblem";
 import { TimelineStrip } from "./TimelineStrip";
+import { othersTitle } from "./uses";
 import { useInvestigationPage, type InvestigationData } from "./useInvestigationData";
 
 interface SectionProps {
@@ -146,9 +149,6 @@ function Fixes({ actions }: { actions: Action[] }) {
   );
 }
 
-const othersTitle = (cause: Hypothesis | undefined) =>
-  cause === undefined ? "Possible causes" : "Other possible causes";
-
 function sectionsOf(report: Report, cause: Hypothesis | undefined): SectionLink[] {
   const others = report.hypotheses.length - (cause === undefined ? 0 : 1);
   const missing = report.missingInformation.length;
@@ -163,7 +163,7 @@ function sectionsOf(report: Report, cause: Hypothesis | undefined): SectionLink[
       ? [{ id: "missing", name: "What is missing", note: missing }]
       : []),
     ...(others > 0
-      ? [{ id: "other-causes", name: othersTitle(cause), note: others }]
+      ? [{ id: "other-causes", name: othersTitle(cause !== undefined), note: others }]
       : []),
     ...(found > 0
       ? [{ id: "findings", name: "What the evidence shows", note: found }]
@@ -179,6 +179,11 @@ function ReportView({
   cause: Hypothesis | undefined;
 }) {
   const others = report.hypotheses.filter((item) => item !== cause);
+  // The chain belongs to the first hypothesis. Without support for it, its end is not a root cause.
+  const rootCause =
+    cause !== undefined && cause === report.hypotheses[0] && cause.confidence !== "Low"
+      ? cause
+      : undefined;
 
   return (
     <>
@@ -189,20 +194,23 @@ function ReportView({
               From the reported problem back to its cause. Each step is explained by the
               next one.
             </p>
-            <ol className="border border-line bg-panel">
-              {report.causeChain.map((step) => (
-                <li
-                  key={step.statement}
-                  className="grid gap-1 border-b border-line px-3.5 py-3 last:border-b-0"
-                >
+            <ChainSteps>
+              {report.causeChain.map((step, index) => (
+                <ChainStep key={step.statement}>
+                  {rootCause !== undefined && index === report.causeChain.length - 1 && (
+                    <p className="flex flex-wrap items-baseline gap-x-4 text-[14px] text-mute">
+                      Likely root cause
+                      <Confidence value={rootCause.confidence} />
+                    </p>
+                  )}
                   <h4 className="font-medium">
                     <LinkedText>{step.statement}</LinkedText>
                   </h4>
                   <Prose>{step.explanation}</Prose>
                   <EvidenceChips ids={step.evidenceIds} />
-                </li>
+                </ChainStep>
               ))}
-            </ol>
+            </ChainSteps>
           </>
         )}
         {report.timeline.length > 0 && (
@@ -303,7 +311,7 @@ function ReportView({
         </Section>
       )}
       {others.length > 0 && (
-        <Section id="other-causes" title={othersTitle(cause)}>
+        <Section id="other-causes" title={othersTitle(cause !== undefined)}>
           <div className="border border-line bg-panel">
             {others.map((item) => (
               <details
@@ -442,11 +450,11 @@ function Versions({
                 </Link>
                 <div className="min-w-48 flex-1">
                   <p>{item.likelyCause?.title ?? "No cause stands out"}</p>
-                  <p className="text-[13px] text-mute">
+                  <p className="flex flex-wrap gap-x-4 text-[13px] text-mute">
                     {item.model.providerName ?? item.model.name}
+                    <Confidence value={item.overallConfidence} />
                   </p>
                 </div>
-                <Confidence value={item.overallConfidence} />
                 {item.version === data.results.data?.mainVersion ? (
                   <span className="text-mute">Main result</span>
                 ) : canInvestigate ? (
@@ -551,49 +559,54 @@ export function AnalysisView() {
                 );
 
                 return (
-                  <>
-                    <SectionNav
-                      label="Sections of the analysis"
-                      items={sectionsOf(shown.analysis, cause)}
-                    />
-                    <Versions data={data} shown={summary?.version} />
-                    <div
-                      id="answer"
-                      tabIndex={-1}
-                      className="grid scroll-mt-28 gap-x-10 gap-y-7 outline-none @min-[54rem]:grid-cols-[17rem_minmax(0,1fr)]"
-                    >
-                      <ReportedProblem investigation={investigation} />
-                      <Section id="result" title="Result">
-                        <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 font-medium">
-                          <span className="text-[17px]">
-                            {cause?.title ?? "No cause stands out"}
-                          </span>
-                          {cause !== undefined && <Confidence value={cause.confidence} />}
-                          <span>{shown.analysis.severityAssessment.level} severity</span>
-                        </p>
-                        <p className="max-w-[68ch] text-[17px] leading-relaxed">
-                          <LinkedText>{shown.analysis.summary}</LinkedText>
-                        </p>
-                        <Origin result={shown} />
-                      </Section>
+                  <WithOutline
+                    label="Sections of the analysis"
+                    items={sectionsOf(shown.analysis, cause)}
+                  >
+                    <div className="grid gap-7">
+                      <Versions data={data} shown={summary?.version} />
+                      <div
+                        id="answer"
+                        tabIndex={-1}
+                        className="grid scroll-mt-28 gap-x-10 gap-y-7 outline-none @min-[54rem]:grid-cols-[17rem_minmax(0,1fr)]"
+                      >
+                        <ReportedProblem investigation={investigation} />
+                        <Section id="result" title="Result">
+                          <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 font-medium">
+                            <span className="text-[17px]">
+                              {cause?.title ?? "No cause stands out"}
+                            </span>
+                            {cause !== undefined && (
+                              <Confidence value={cause.confidence} />
+                            )}
+                            <span>
+                              {shown.analysis.severityAssessment.level} severity
+                            </span>
+                          </p>
+                          <p className="max-w-[68ch] text-[17px] leading-relaxed">
+                            <LinkedText>{shown.analysis.summary}</LinkedText>
+                          </p>
+                          <Origin result={shown} />
+                        </Section>
+                      </div>
+                      {strip}
+                      {shown.analysis.confidenceChanges.length > 0 && (
+                        <Notice tone="warn">
+                          <p className="font-medium">
+                            OpsPilot lowered the confidence the AI gave.
+                          </p>
+                          <ul>
+                            {shown.analysis.confidenceChanges.map((change) => (
+                              <li key={`${change.hypothesisId ?? ""}${change.reason}`}>
+                                {change.from} to {change.to}: {change.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        </Notice>
+                      )}
+                      <ReportView report={shown.analysis} cause={cause} />
                     </div>
-                    {strip}
-                    {shown.analysis.confidenceChanges.length > 0 && (
-                      <Notice tone="warn">
-                        <p className="font-medium">
-                          OpsPilot lowered the confidence the AI gave.
-                        </p>
-                        <ul>
-                          {shown.analysis.confidenceChanges.map((change) => (
-                            <li key={`${change.hypothesisId ?? ""}${change.reason}`}>
-                              {change.from} to {change.to}: {change.reason}
-                            </li>
-                          ))}
-                        </ul>
-                      </Notice>
-                    )}
-                    <ReportView report={shown.analysis} cause={cause} />
-                  </>
+                  </WithOutline>
                 );
               }}
             </QueryView>

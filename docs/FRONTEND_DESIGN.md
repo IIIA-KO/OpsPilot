@@ -649,9 +649,13 @@ Suggested sections:
 6. What is missing.
 7. Other possible causes and what the evidence shows.
 
-The RCA document has the same kind of navigation over its own sections. "Write again" replaces its text with a new draft after a question. With several analyses the person chooses one, and the newest is preselected. A draft from an analysis without a chain of causes says so and names the next step, and "Write again" is off for such an analysis.
+The analysis and the RCA document show their sections as an outline beside the text, and as a bar above it where there is no room. "Write again" replaces its text with a new draft after a question. With several analyses the person chooses one, and the newest is preselected. A draft from an analysis without a chain of causes says so and names the next step, and "Write again" is off for such an analysis.
 
 While a stored investigation is analyzed again, its header says so on every tab. When the analysis ends, a message with a link to the new version appears on any page of the workspace and stays until the person closes it.
+
+The list of investigations and the evidence by time can be closed with a button beside the views. The evidence starts open beside the analysis and closed on the RCA page and on "Sent to the AI", where choosing an item opens only its details. The browser remembers these choices. The Evidence page uses the whole width until an item is chosen, and the queries stand folded above its list. The details of an item say where the analysis and the RCA document use it, with links to those sections.
+
+The chain of causes is a line of connected steps. In the RCA document this is only a look: the page shows the same words as the text and the exported file.
 
 In the RCA document, evidence is a box with its source and time, and "Evidence 2" in other sections leads to it. The Markdown file contains no evidence names (ADR 0042).
 
@@ -732,7 +736,7 @@ Never expose stored credentials in the form.
 - **Your settings:** name, email, theme and password.
 - **Workspace settings:** the name can be changed; short name, ID and creation date are shown.
 - **People:** members with their roles, and open invitations. Changing a role and removing a person ask for confirmation.
-- **Events:** the audit events as sentences, with filters for topic, person and dates.
+- **Events:** the audit events as sentences, grouped by the day of the reader, with filters for topic, person and dates.
 
 Only implement settings supported by the current backend API.
 
@@ -1117,7 +1121,7 @@ The following decisions should be finalized during implementation:
 3. **Decided 2026-12-29:** yes, light and dark. The choice follows the device until the user changes it, with a button on every page or in the user settings, which can also go back to the device.
 4. **Decided 2026-12-29:** recent activity. It shows running and recent investigations, the state of the data sources, the AI provider in use, and the setup steps until they are done. It has no statistics.
 5. **Decided 2026-12-29:** a compact panel with steps and the time passed. The evidence appears next to it while it is collected.
-6. **Decided 2026-12-29:** in a panel next to the list ("Workbench": narrow navigation, list, details). An investigation adds the evidence as a fourth column on wide screens, and a time strip shows when log lines, metric peaks and events of the analysis happened; pointing at a mark says what it stands for. It has no metric curves, because the samples are not stored.
+6. **Decided 2026-12-29:** in a panel next to the list ("Workbench": narrow navigation, list, details). An investigation adds the evidence as a fourth column on wide screens, which can be closed, and a time strip shows when log lines, metric peaks and events of the analysis happened; pointing at a mark says what it stands for. It has no metric curves, because the samples are not stored.
 7. **Decided 2026-12-29:** yes. With one workspace the selection is skipped.
 8. **Decided 2026-12-29:** yes, for the list of investigations.
 9. Should notifications be limited to in-app messages initially?

@@ -5,19 +5,13 @@ import { useWorkspace } from "../workspaces/workspace";
 import type { EvidenceCollection } from "./api";
 import { count, signalNames } from "./format";
 
-export function Queries({
-  items,
-  open = false,
-}: {
-  items: EvidenceCollection[];
-  open?: boolean;
-}) {
+export function Queries({ items }: { items: EvidenceCollection[] }) {
   const { id } = useWorkspace();
   const integrations = useQuery(integrationsQuery(id));
   const failed = items.filter((item) => item.outcome === "failed").length;
 
   return (
-    <details open={open || failed > 0} className="border border-line bg-panel">
+    <details open={failed > 0} className="border border-line bg-panel">
       <summary className="px-3.5 py-2.5 font-medium">
         {count(items.length, "query", "queries")} to your systems
         {failed > 0 && <span className="text-bad">, {failed} failed</span>}

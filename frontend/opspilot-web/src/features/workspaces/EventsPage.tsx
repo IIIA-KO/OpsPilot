@@ -4,7 +4,7 @@ import { Button } from "../../shared/components/Button";
 import { SelectField, TextField } from "../../shared/components/Field";
 import { Pager, pageOf } from "../../shared/components/Pager";
 import { QueryView } from "../../shared/components/QueryView";
-import { Time } from "../../shared/components/Time";
+import { dayOf, TimeOfDay } from "../../shared/components/Time";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { useSearchParam } from "../../shared/useSearchParam";
 import { eventsQuery, membersQuery, type AuditEvent } from "./api";
@@ -19,9 +19,9 @@ function EventRow({ event }: { event: AuditEvent }) {
   const link = linkOf(event, path);
 
   return (
-    <li className="grid gap-x-4 border-b border-line px-3.5 py-2 last:border-b-0 md:grid-cols-[11rem_minmax(0,1fr)_auto]">
+    <li className="grid gap-x-4 border-b border-line px-3.5 py-2 last:border-b-0 md:grid-cols-[5rem_minmax(0,1fr)_auto]">
       <span className="text-[14px] text-mute">
-        <Time value={event.createdAt} />
+        <TimeOfDay value={event.createdAt} />
       </span>
       <span>
         <span className="font-medium">{actorOf(event)}</span> {describeEvent(event)}
@@ -148,11 +148,22 @@ export function EventsPage() {
             ) : (
               <ol
                 aria-label="Events"
-                className={`border border-line bg-panel ${events.isPlaceholderData ? "opacity-60" : ""}`}
+                className={`grid gap-5 ${events.isPlaceholderData ? "opacity-60" : ""}`}
               >
-                {items.map((event) => (
-                  <EventRow key={event.id} event={event} />
-                ))}
+                {[...new Set(items.map(({ createdAt }) => dayOf(createdAt)))].map(
+                  (day) => (
+                    <li key={day} className="grid gap-2">
+                      <h2 className="font-semibold">{day}</h2>
+                      <ol className="border border-line bg-panel">
+                        {items
+                          .filter(({ createdAt }) => dayOf(createdAt) === day)
+                          .map((event) => (
+                            <EventRow key={event.id} event={event} />
+                          ))}
+                      </ol>
+                    </li>
+                  ),
+                )}
               </ol>
             )}
             <Pager

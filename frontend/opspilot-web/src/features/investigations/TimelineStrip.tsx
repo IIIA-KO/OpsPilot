@@ -194,10 +194,10 @@ export function TimelineStrip({ range, evidence, events }: TimelineStripProps) {
                 heading: `${clockAt(bucket / buckets)} to ${clockAt((bucket + 1) / buckets)} UTC, ${count(group.length, "line")}`,
                 rows: linesOf(group),
               })}
-              onClick={() => {
+              onClick={(event) => {
                 const [item] = group;
                 if (item !== undefined) {
-                  select(item.id);
+                  select(item.id, event.currentTarget);
                 }
               }}
               className="group absolute inset-y-0 flex items-end px-px"
@@ -229,9 +229,9 @@ export function TimelineStrip({ range, evidence, events }: TimelineStripProps) {
               type="button"
               aria-disabled={mark.evidenceId === undefined}
               {...show(mark.at, { heading: `${mark.time} UTC`, rows: mark.rows })}
-              onClick={() => {
+              onClick={(event) => {
                 if (mark.evidenceId !== undefined) {
-                  select(mark.evidenceId);
+                  select(mark.evidenceId, event.currentTarget);
                 }
               }}
               className="absolute top-0.5 grid h-6 min-w-6 -translate-x-1/2 place-items-center transition-opacity hover:opacity-70 aria-disabled:cursor-default"

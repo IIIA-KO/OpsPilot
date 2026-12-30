@@ -23,7 +23,7 @@ function operator(command: string, input = ""): string {
   return execFileSync(
     "bash",
     ["-c", `${process.env.E2E_COMPOSE ?? ""} run --rm -T migrate ${command}`],
-    { input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] },
+    { input, encoding: "utf8", stdio: "pipe" },
   );
 }
 
@@ -289,7 +289,17 @@ test("the owner investigates an incident", async ({ page }) => {
   await views.getByRole("link", { name: /^Evidence/ }).click();
   await expect(page.getByLabel("Search the evidence")).toBeVisible();
   await checkPage(page, "investigation-evidence");
-  await views.getByRole("link", { name: "What the AI saw" }).click();
+  const row = page.getByRole("main").locator("li button[aria-pressed]").last();
+  await row.scrollIntoViewIfNeeded();
+  const rowBefore = await row.boundingBox();
+  await row.click();
+  await expect(page.getByLabel("Selected evidence")).toBeVisible();
+  await expect
+    .poll(async () => Math.abs(((await row.boundingBox())?.y ?? 0) - (rowBefore?.y ?? 0)))
+    .toBeLessThan(3);
+  await page.screenshot({ path: "test-results/pages/evidence-selected.png" });
+  await page.getByRole("button", { name: "Close evidence" }).click();
+  await views.getByRole("link", { name: "Sent to the AI" }).click();
   const question = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "Logs, orders-service" }),
   });
@@ -321,8 +331,8 @@ test("the owner turns the analysis into an approved RCA document", async ({ page
   expect(title?.y).toBeGreaterThan((bar?.y ?? 0) + (bar?.height ?? 0));
   await page.screenshot({ path: "test-results/pages/investigation-tablet.png" });
   await page.setViewportSize({ width: 360, height: 740 });
-  await views.getByRole("link", { name: "What the AI saw" }).click();
-  await expect(views.getByRole("link", { name: "What the AI saw" })).toBeInViewport({
+  await views.getByRole("link", { name: "Sent to the AI" }).click();
+  await expect(views.getByRole("link", { name: "Sent to the AI" })).toBeInViewport({
     ratio: 1,
   });
   await page.setViewportSize(size ?? { width: 1280, height: 800 });
@@ -336,6 +346,42 @@ test("the owner turns the analysis into an approved RCA document", async ({ page
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
   await page.screenshot({ path: "test-results/pages/rca-draft.png" });
+  const outline = page.getByRole("navigation", { name: "Sections of the document" });
+  const text = page.getByRole("heading", { name: "Problem statement" });
+  expect((await outline.boundingBox())?.x).toBeLessThan(
+    ((await text.boundingBox())?.x ?? 0) - 150,
+  );
+  const chip = page
+    .getByRole("figure")
+    .getByRole("button", { name: /^Show evidence/ })
+    .first();
+  await chip.scrollIntoViewIfNeeded();
+  const before = await chip.boundingBox();
+  await chip.click();
+  await expect(page.getByLabel("Selected evidence")).toContainText("RCA document");
+  await expect(outline.locator("[aria-current]")).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => Math.abs(((await chip.boundingBox())?.y ?? 0) - (before?.y ?? 0)))
+    .toBeLessThan(3);
+  await page.screenshot({ path: "test-results/pages/rca-used-in.png" });
+  await page.getByRole("button", { name: "Close evidence" }).click();
+  await expect(chip).toBeFocused();
+  await expect
+    .poll(async () => Math.abs(((await chip.boundingBox())?.y ?? 0) - (before?.y ?? 0)))
+    .toBeLessThan(3);
+  await outline.getByRole("link", { name: "Root cause analysis" }).click();
+  await page.screenshot({ path: "test-results/pages/rca-chain.png" });
+  await page.getByRole("button", { name: "List of investigations" }).click();
+  await expect(page.getByLabel("Search by title")).toBeHidden();
+  await page.evaluate(() => {
+    scrollTo(0, 0);
+  });
+  await expect(outline.getByRole("link", { name: "Problem statement" })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await page.screenshot({ path: "test-results/pages/rca-no-list.png" });
+  await page.getByRole("button", { name: "List of investigations" }).click();
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText("Approved", { exact: true })).toBeVisible();
   await checkPage(page, "rca");
@@ -390,6 +436,9 @@ test("the owner analyzes the incident again", async ({ page }) => {
   ).toBeVisible();
   await checkPage(page, "investigation-versions");
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Evidence by time" }).click();
+  await page.screenshot({ path: "test-results/pages/analysis-outline.png" });
+  await page.getByRole("button", { name: "Evidence by time" }).click();
   await views.getByRole("link", { name: /^Evidence/ }).click();
   const repeated = page.getByRole("button", {
     name: /Error log inventory-service.*11 times/,

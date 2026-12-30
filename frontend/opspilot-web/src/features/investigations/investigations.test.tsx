@@ -689,7 +689,7 @@ describe("the RCA document", () => {
     await user.type(screen.getByLabelText("Problem statement"), " More");
     await user.click(screen.getByRole("link", { name: "Root cause analysis" }));
     expect(screen.queryByText("Leave without saving?")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "What the AI saw" }));
+    await user.click(screen.getByRole("link", { name: "Sent to the AI" }));
 
     expect(await screen.findByText("Leave without saving?")).toBeVisible();
     expect(router.state.location.pathname).toBe(`${one}/rca`);
@@ -947,6 +947,159 @@ describe("the RCA document", () => {
     await screen.findByText("The pool was too small.");
 
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the panels of an investigation", () => {
+  const chained = {
+    ...rcaDocument,
+    sections: {
+      ...rcaDocument.sections,
+      causeChain: "- Orders failed (E1) because\n- the pool was too small (Evidence 1).",
+      impact: 'The log says "E1"',
+      investigation: evidenceText,
+    },
+  };
+
+  it("keeps the evidence list closed on the RCA page and remembers the choice", async () => {
+    const server = serverWith();
+    server.routes[`GET ${one}/rca-document`] = { body: chained };
+    const { user } = renderApp(`${one}/rca`);
+    const toggle = await screen.findByRole("button", { name: "Evidence by time" });
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("complementary", { name: "Evidence" })).toBeNull();
+    await user.click(toggle);
+    expect(screen.getByRole("complementary", { name: "Evidence" })).toBeInTheDocument();
+    expect(localStorage.getItem("opspilot.panel.evidence-beside-text")).toBe("open");
+    await user.click(toggle);
+    await user.click(screen.getByRole("link", { name: "Sent to the AI" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(screen.getByRole("link", { name: "Analysis" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the chosen evidence from the document and gives the focus back", async () => {
+    const server = serverWith();
+    server.routes[`GET ${one}/rca-document`] = { body: chained };
+    const { user } = renderApp(`${one}/rca`);
+    const box = await screen.findByRole("figure");
+    const link = await within(box).findByRole("button", { name: "Show evidence E1" });
+    await user.click(link);
+    await user.click(await screen.findByRole("button", { name: "Close evidence" }));
+
+    expect(screen.queryByRole("complementary", { name: "Evidence" })).toBeNull();
+    expect(link).toHaveFocus();
+  });
+
+  it("gives the evidence page its whole width until an item is chosen", async () => {
+    serverWith();
+    const { user } = renderApp(`${one}/evidence`);
+    const search = await screen.findByLabelText("Search the evidence");
+    const main = screen.getByRole("main");
+
+    expect(screen.queryByRole("complementary", { name: "Evidence" })).toBeNull();
+    expect(within(main).getByText(/quer(y|ies) to your systems/)).toBeVisible();
+    const [row] = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-pressed") === "false")
+      .filter((button) => button.closest("li") !== null);
+    expect(row).toBeDefined();
+    await user.click(row as Element);
+    await user.click(await screen.findByRole("button", { name: "Close evidence" }));
+    expect(row).toHaveFocus();
+    expect(search).toBeVisible();
+  });
+
+  it("says where the chosen evidence is used and leads there", async () => {
+    const server = serverWith();
+    server.routes[`GET ${one}/rca-document`] = { body: chained };
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { router, user } = renderApp(`${one}/rca?evidence=ev-log`);
+    const details = await screen.findByRole("region", { name: "Selected evidence" });
+    await within(details).findByRole("link", { name: "Investigation" });
+
+    expect(
+      within(details)
+        .getAllByRole("link")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Cause chain",
+      "Impact",
+      "What the evidence shows",
+      "Root cause analysis",
+      "Investigation",
+    ]);
+    await user.click(within(details).getByRole("link", { name: "Impact" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(one);
+    });
+    expect(router.state.location.search).toBe("?evidence=ev-log&version=1");
+    await waitFor(() => {
+      expect(scroll.mock.contexts.at(-1)).toHaveProperty("id", "impact");
+    });
+  });
+
+  it("names evidence that speaks against the cause and evidence without use", async () => {
+    const server = serverWith();
+    server.routes[`GET ${one}/rca-document`] = { body: chained };
+    renderApp(`${one}?evidence=ev-metric`);
+    const details = await screen.findByRole("region", { name: "Selected evidence" });
+
+    expect(
+      await within(details).findByRole("link", { name: "Against the likely cause" }),
+    ).toBeVisible();
+    expect(await within(details).findByText("Not named")).toBeVisible();
+  });
+
+  it("shows the chain of the document with exactly its own words", async () => {
+    const server = serverWith();
+    server.routes[`GET ${one}/rca-document`] = { body: chained };
+    renderApp(`${one}/rca`);
+    const last = await screen.findByText(/the pool was too small/);
+    const steps = within(last.closest("ol") as HTMLElement).getAllByRole("listitem");
+
+    expect(steps.map((step) => step.textContent)).toEqual([
+      "Orders failed (E1) because",
+      "the pool was too small (Evidence 1).",
+    ]);
+  });
+
+  it.each([
+    ["Medium", true],
+    ["Low", false],
+  ] as const)(
+    "marks the end of a chain with %s confidence",
+    async (confidence, marked) => {
+      const server = serverWith();
+      const [first, ...rest] = result.analysis.hypotheses;
+      server.routes[`GET ${one}/results/1`] = {
+        body: {
+          ...result,
+          analysis: {
+            ...result.analysis,
+            hypotheses: [{ ...first, confidence }, ...rest],
+          },
+        },
+      };
+      renderApp(one);
+      await screen.findByText("the connection pool was too small");
+
+      expect(screen.queryByText("Likely root cause") !== null).toBe(marked);
+    },
+  );
+
+  it("hides the list of investigations only while one is open", async () => {
+    serverWith();
+    const { router, user } = renderApp(one);
+    const toggle = await screen.findByRole("button", { name: "List of investigations" });
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const pane = screen.getByRole("region", { name: "Investigations" });
+    expect(pane).toHaveClass("md:hidden");
+    await act(() => router.navigate(root));
+    expect(pane).toHaveClass("md:block");
   });
 });
 

@@ -192,8 +192,6 @@ function Evidences({ collected }: { collected: Evidence[] }) {
 
 export function EvidenceView() {
   const { evidence, collections, active } = useInvestigationPage();
-  const { selected } = useEvidenceLinks();
-  const failed = collections.data?.items.some((item) => item.outcome === "failed");
 
   return (
     <div className="grid gap-4">
@@ -210,11 +208,8 @@ export function EvidenceView() {
           </Button>
         </Notice>
       )}
-      {/* On a wide screen they stand in the free column next to the list. */}
       {collections.data !== undefined && collections.data.items.length > 0 && (
-        <div className={selected === null && failed === false ? "xl:hidden" : ""}>
-          <Queries items={collections.data.items} />
-        </div>
+        <Queries items={collections.data.items} />
       )}
       <QueryView query={evidence} loading="Loading the evidence…">
         {(items) =>

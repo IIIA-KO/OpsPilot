@@ -188,6 +188,30 @@ describe("events", () => {
     expect(router.state.location.search).toBe("");
   });
 
+  it("groups the events by the day of the reader", async () => {
+    const at = (id: string, ...moment: [number, number, number, number, number]) =>
+      event({ id, createdAt: new Date(...moment).toISOString() });
+    fakeApi({
+      "GET /auth/me": { body: accountWith("Owner") },
+      [`GET ${membersPath}?page=1&pageSize=100`]: page(member(alice, "Alice", "Owner")),
+      [`GET ${workspacePath}/audit-events?page=1&pageSize=50`]: page(
+        at("e3", 2026, 11, 30, 23, 30),
+        at("e2", 2026, 11, 30, 0, 30),
+        at("e1", 2026, 11, 29, 23, 30),
+      ),
+    });
+    renderApp(`${workspacePath}/events`);
+
+    const days = await screen.findAllByRole("heading", { level: 2 });
+    expect(days.map((day) => day.textContent)).toEqual([
+      expect.stringContaining("30"),
+      expect.stringContaining("29"),
+    ]);
+    expect(days.map((day) => day.parentElement?.querySelectorAll("time").length)).toEqual(
+      [2, 1],
+    );
+  });
+
   it("describes people, deleted things and unknown actions", () => {
     const membership = { resourceType: "WorkspaceMembership", resourceName: "Bob" };
 

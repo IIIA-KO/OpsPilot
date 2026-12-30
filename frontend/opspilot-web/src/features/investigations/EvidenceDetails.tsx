@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { QueryView } from "../../shared/components/QueryView";
+import type { SectionTarget } from "../../shared/components/SectionNav";
 import { Clock, UtcRange } from "../../shared/components/Time";
 import { useWorkspace } from "../workspaces/workspace";
 import {
@@ -12,6 +14,7 @@ import {
 } from "./api";
 import { useEvidenceLinks } from "./EvidenceLinks";
 import { KindIcon } from "./EvidenceKind";
+import type { Use } from "./uses";
 import { indentJson, logOf, measure, metricOf, partsOf, titleOf } from "./format";
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
@@ -100,15 +103,51 @@ function Content({ item }: { item: Evidence }) {
   );
 }
 
+export interface UseGroup {
+  title: string;
+  to: string;
+  uses: Use[];
+  none: string;
+}
+
+function Uses({ groups }: { groups: UseGroup[] }) {
+  return (
+    <div className="border-t border-line pt-2 text-[14px]">
+      <h4 className="font-semibold">Used in</h4>
+      <dl>
+        {groups.map(({ title, to, uses, none }) => (
+          <Row key={title} name={title}>
+            {uses.length === 0 ? (
+              <span className="text-mute">{none}</span>
+            ) : (
+              <ul className="grid justify-items-start gap-0.5">
+                {uses.map(({ section, name }) => (
+                  <li key={name}>
+                    <Link to={to} state={{ section } satisfies SectionTarget}>
+                      {name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Row>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 interface EvidenceDetailsProps {
   investigationId: string;
   evidenceId: string;
+  uses: UseGroup[];
   onClose: () => void;
 }
 
 export function EvidenceDetails({
   investigationId,
   evidenceId,
+  uses,
   onClose,
 }: EvidenceDetailsProps) {
   const { id: workspaceId } = useWorkspace();
@@ -145,6 +184,7 @@ export function EvidenceDetails({
         {(item) => (
           <div className="grid gap-2 px-3.5 pt-2 pb-3.5">
             <Content item={item} />
+            {uses.length > 0 && <Uses groups={uses} />}
           </div>
         )}
       </QueryView>

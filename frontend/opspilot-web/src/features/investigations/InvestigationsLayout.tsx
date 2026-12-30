@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useMatch } from "react-router";
 import { ButtonLink } from "../../shared/components/Button";
 import { Select } from "../../shared/components/Field";
 import { ListItem, ListPane } from "../../shared/components/ListPane";
 import { Pager, pageOf } from "../../shared/components/Pager";
 import { QueryView } from "../../shared/components/QueryView";
 import { Time } from "../../shared/components/Time";
+import { usePanel } from "../../shared/usePanel";
 import { keepSearch, useSearchParam } from "../../shared/useSearchParam";
 import { useWorkspace } from "../workspaces/workspace";
 import {
@@ -53,6 +54,11 @@ function Search() {
   );
 }
 
+export interface ListPanel {
+  listOpen: boolean;
+  toggleList: () => void;
+}
+
 export function InvestigationsLayout() {
   const { id, path, canInvestigate } = useWorkspace();
   const client = useQueryClient();
@@ -73,11 +79,16 @@ export function InvestigationsLayout() {
   );
   const root = `${path}/investigations`;
   const kept = keepSearch(location.search, ["search", "status", "page"]);
+  const [listOpen, toggleList] = usePanel("investigations", true);
+  const opened = useMatch("/workspaces/:workspaceId/investigations/:id/*")?.params.id;
+  const canHide = opened !== undefined && opened !== "new";
 
   return (
     <ListPane
       title="Investigations"
       path={root}
+      open={listOpen || !canHide}
+      context={{ listOpen, toggleList } satisfies ListPanel}
       action={canInvestigate && <ButtonLink to={`${root}/new${kept}`}>New</ButtonLink>}
     >
       <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 border-b border-line px-3.5 py-2">

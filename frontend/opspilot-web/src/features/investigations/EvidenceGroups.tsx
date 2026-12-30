@@ -16,8 +16,8 @@ function Single({ item }: { item: Evidence }) {
     <button
       type="button"
       aria-pressed={selected === item.id}
-      onClick={() => {
-        select(item.id);
+      onClick={(event) => {
+        select(item.id, event.currentTarget);
       }}
       className={rowLook}
     >
@@ -67,8 +67,8 @@ function Repeated({ items }: { items: EvidenceGroup }) {
               <button
                 type="button"
                 aria-pressed={selected === item.id}
-                onClick={() => {
-                  select(item.id);
+                onClick={(event) => {
+                  select(item.id, event.currentTarget);
                 }}
                 className="flex min-h-7 w-full items-center justify-between gap-2 rounded-ui border border-line px-2 text-[13px] tabular-nums transition-colors duration-150 hover:bg-soft aria-pressed:border-accent aria-pressed:bg-soft pointer-coarse:min-h-11"
               >
