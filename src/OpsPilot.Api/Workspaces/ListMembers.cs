@@ -1,4 +1,5 @@
 using OpsPilot.Api.ApiResults;
+using OpsPilot.Api.Demo;
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Application;
 using OpsPilot.Application.Abstractions;
@@ -12,6 +13,7 @@ internal sealed class ListMembers : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapGet("workspaces/{workspaceId:guid}/members", HandleAsync)
+            .RefuseInDemo()
             .WithTags(Tags.Workspaces)
             .WithName("ListMembers")
             .WithSummary("List the people of a workspace, as an Owner or Admin.")

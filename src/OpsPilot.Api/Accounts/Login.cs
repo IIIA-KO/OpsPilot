@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Options;
 using OpsPilot.Api.ApiResults;
 using OpsPilot.Api.Authentication;
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Api.RateLimiting;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Demo;
 using OpsPilot.Domain;
 using OpsPilot.Domain.Accounts;
 
@@ -29,9 +29,8 @@ internal sealed class Login : IEndpoint
         Request request,
         HttpContext context,
         IAccountService accounts,
-        ISessionStore sessions,
-        IOptions<AccountAccessOptions> options,
-        TimeProvider timeProvider,
+        AccountSignIn signIn,
+        DemoOptions demo,
         CancellationToken cancellationToken
     )
     {
@@ -57,37 +56,18 @@ internal sealed class Login : IEndpoint
             return ApiResult.Problem(AccountErrors.InvalidCredentials);
         }
 
-        SessionCookieOptions cookie = options.Value.Cookie;
-        DateTimeOffset now = timeProvider.GetUtcNow();
-        IssuedSession? session = await sessions.SignInAsync(
-            new NewSession(
-                credentials.UserId,
-                credentials.SecurityStamp,
-                now + cookie.IdleLifetime,
-                now + cookie.AbsoluteLifetime
-            )
-            {
-                DeviceKey = context.DeviceKey,
-            },
-            await context.GetSessionKeyAsync(),
-            context.ClientInfo,
+        AccountProfile? profile = await signIn.SignInAsync(
+            context,
+            credentials.UserId,
+            credentials.SecurityStamp,
             cancellationToken
         );
-        if (session is null)
-        {
-            return ApiResult.Problem(AccountErrors.InvalidCredentials);
-        }
-
-        AccountProfile? profile = await accounts.GetProfileAsync(credentials.UserId, cancellationToken);
         if (profile is null)
         {
             return ApiResult.Problem(AccountErrors.InvalidCredentials);
         }
 
-        await context.SignInSessionAsync(session.Key, now, session.ExpiresAt);
-        context.RememberDevice(session.Device);
-
-        return Results.Ok(AccountResponse.From(profile));
+        return Results.Ok(AccountResponse.From(profile, demo.Enabled));
     }
 
     internal sealed record Request(string? Email, string? Password);

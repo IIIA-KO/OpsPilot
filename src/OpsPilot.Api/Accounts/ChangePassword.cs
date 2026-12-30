@@ -52,7 +52,7 @@ internal sealed class ChangePassword : IEndpoint
         if (result is IssuedSession session)
         {
             await context.SignInSessionAsync(session.Key, timeProvider.GetUtcNow(), session.ExpiresAt);
-            context.RememberDevice(session.Device);
+            context.RememberDevice(session.Device!);
 
             return Results.NoContent();
         }

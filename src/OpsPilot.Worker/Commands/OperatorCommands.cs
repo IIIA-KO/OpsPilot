@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Domain;
+using OpsPilot.Domain.AIProviders;
 using OpsPilot.Domain.Workspaces;
 
 namespace OpsPilot.Worker.Commands;
@@ -21,6 +22,8 @@ internal static class OperatorCommands
     private const string DisableUser = "disable-user";
     private const string EnableUser = "enable-user";
     private const string ResetPassword = "reset-password";
+    private const string PrepareDemo = "prepare-demo";
+    private const string SetDemoAI = "set-demo-ai";
     private const string UndefinedTable = "42P01";
     private const string UndefinedColumn = "42703";
 
@@ -36,6 +39,9 @@ internal static class OperatorCommands
           disable-user --email <email> [--allow-ownerless]
           enable-user --email <email>
           reset-password --email <email>
+          prepare-demo
+          set-demo-ai --type <OpenAICompatible|Anthropic> --model <model> [--base-url <url>]
+        set-demo-ai asks for the API key, or reads it from redirected standard input; it may be empty.
         The password is asked for, or read as one line from standard input when it is redirected.
         """;
 
@@ -63,6 +69,8 @@ internal static class OperatorCommands
                 [DisableUser, .. string[] rest] => await DisableUserAsync(services, rest, console, cancellationToken),
                 [EnableUser, .. string[] rest] => await EnableUserAsync(services, rest, console, cancellationToken),
                 [ResetPassword, .. string[] rest] => await ResetPasswordAsync(services, rest, console, cancellationToken),
+                [PrepareDemo] => await PrepareDemoAsync(services, console, cancellationToken),
+                [SetDemoAI, .. string[] rest] => await SetDemoAIAsync(services, rest, console, cancellationToken),
                 _ => await MisusedAsync(console),
             };
         }
@@ -336,10 +344,58 @@ internal static class OperatorCommands
         };
     }
 
+    private static async Task<int> PrepareDemoAsync(
+        IServiceProvider services,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        Result result = await DemoCommands.PrepareAsync(services, cancellationToken);
+
+        return result switch
+        {
+            Success => await SucceededAsync(console, "The demo is prepared. Run set-demo-ai to choose its AI provider."),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> SetDemoAIAsync(
+        IServiceProvider services,
+        string[] args,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        if (CommandOptions.Parse(args, ["type", "model"], ["base-url"], []) is not { } options
+            || ParseName<AIProviderKind>(options["type"]) is not { } kind)
+        {
+            return await MisusedAsync(console);
+        }
+
+        string apiKey = await console.ReadSecretAsync("API key (empty for none): ", cancellationToken);
+        Result result = await DemoCommands.SetAIAsync(
+            services,
+            kind,
+            options["model"],
+            options.GetValueOrDefault("base-url"),
+            apiKey,
+            cancellationToken
+        );
+
+        return result switch
+        {
+            Success => await SucceededAsync(console, "The demo's AI provider is set and AI analysis is enabled."),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
     // Enum.TryParse alone would also accept numbers.
-    private static WorkspaceRole? ParseRole(string value) =>
-        Enum.GetNames<WorkspaceRole>().Contains(value, StringComparer.OrdinalIgnoreCase)
-            ? Enum.Parse<WorkspaceRole>(value, ignoreCase: true)
+    private static WorkspaceRole? ParseRole(string value) => ParseName<WorkspaceRole>(value);
+
+    private static TEnum? ParseName<TEnum>(string value)
+        where TEnum : struct, Enum =>
+        Enum.GetNames<TEnum>().Contains(value, StringComparer.OrdinalIgnoreCase)
+            ? Enum.Parse<TEnum>(value, ignoreCase: true)
             : null;
 
     private static async Task<int> SucceededAsync(CommandConsole console, string message)

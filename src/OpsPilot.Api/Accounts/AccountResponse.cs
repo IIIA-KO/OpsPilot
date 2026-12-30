@@ -6,15 +6,17 @@ internal sealed record AccountResponse(
     Guid Id,
     string Email,
     string DisplayName,
-    IReadOnlyList<AccountWorkspaceResponse> Workspaces
+    IReadOnlyList<AccountWorkspaceResponse> Workspaces,
+    bool Demo
 )
 {
-    public static AccountResponse From(AccountProfile profile) =>
+    public static AccountResponse From(AccountProfile profile, bool demo) =>
         new(
             profile.UserId,
             profile.Email,
             profile.DisplayName,
-            [.. profile.Workspaces.Select(x => new AccountWorkspaceResponse(x.WorkspaceId, x.Name, x.Slug, x.Role.ToString()))]
+            [.. profile.Workspaces.Select(x => new AccountWorkspaceResponse(x.WorkspaceId, x.Name, x.Slug, x.Role.ToString()))],
+            demo
         );
 }
 

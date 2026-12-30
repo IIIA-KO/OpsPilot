@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using OpsPilot.Api.Authentication;
+using OpsPilot.Api.Demo;
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Application.Abstractions;
 
@@ -11,6 +12,7 @@ internal sealed class Logout : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("auth/logout", HandleAsync)
+            .AllowInDemo()
             .WithTags(Tags.Authentication)
             .WithName("Logout")
             .WithSummary("End the current session.")

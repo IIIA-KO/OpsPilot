@@ -37,6 +37,15 @@ internal sealed record CommandConsole(
         return password;
     }
 
+    public async Task<string> ReadSecretAsync(string prompt, CancellationToken cancellationToken)
+    {
+        string? secret = this.IsInputRedirected
+            ? await this.Input.ReadLineAsync(cancellationToken)
+            : await this.PromptAsync(prompt);
+
+        return secret?.Trim() ?? string.Empty;
+    }
+
     private async Task<string> PromptAsync(string prompt)
     {
         await this.Error.WriteAsync(prompt);

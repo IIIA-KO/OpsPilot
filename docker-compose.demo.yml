@@ -1,0 +1,62 @@
+# The public demo on this computer: a separate installation with its own database and invented data only.
+# Never combine it with docker-compose.dev.yml or with an installation that holds real data.
+# Start: docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+# AI:    docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm prepare-demo set-demo-ai --type Anthropic --model MODEL_NAME
+name: opspilot-demo
+
+x-demo: &demo
+  Demo__Enabled: "true"
+  Demo__MaximumInvestigationsPerDay: ${DEMO_INVESTIGATIONS_PER_DAY:-40}
+  Demo__KeepInvestigationsHours: "24"
+  # Start-up fails when anything but the demo's own Prometheus and Loki is allowed.
+  Security__IntegrationEndpoints__AllowedHosts__0: prometheus
+  Security__IntegrationEndpoints__AllowedHosts__1: loki
+  AiLimits__MaximumTimeoutSeconds: ${DEMO_AI_TIMEOUT_SECONDS:-180}
+  AiLimits__MaximumInputTokens: "40000"
+  AiLimits__MaximumOutputTokens: "12000"
+  AiLimits__MaximumConcurrentRequests: "1"
+  AiLimits__MaximumProvidersPerWorkspace: "1"
+  AiLimits__MaximumAnalysesPerInvestigation: "1"
+
+services:
+  prepare-demo:
+    extends:
+      file: docker-compose.yml
+      service: migrate
+    command: ["prepare-demo"]
+    environment:
+      <<: *demo
+      Security__AiEndpoints__AllowedHosts__0:
+      Security__AiEndpoints__AllowedNetworks__0:
+    secrets:
+      - source: credential_encryption_key
+        target: Security__CredentialEncryption__Key
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: !override
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    environment:
+      <<: *demo
+      # Allows sign-in over plain HTTP, so only for this computer. The hosted demo runs as Production behind HTTPS.
+      ASPNETCORE_ENVIRONMENT: Development
+    ports: !override ["127.0.0.1:${DEMO_PORT:-8081}:8080"]
+    depends_on:
+      prepare-demo:
+        condition: service_completed_successfully
+
+  worker:
+    environment:
+      <<: *demo
+      BackgroundJobs__AnalysisMaximumAttempts: "2"
+      # The audit events of a public site hold addresses of visitors.
+      Retention__AuditEventsDays: "7"
+      Retention__FinishedJobsDays: "1"
+    depends_on:
+      prepare-demo:
+        condition: service_completed_successfully
+
+  prometheus: { profiles: !reset [] }
+  loki: { profiles: !reset [] }
+  demo-telemetry: { profiles: !reset [] }

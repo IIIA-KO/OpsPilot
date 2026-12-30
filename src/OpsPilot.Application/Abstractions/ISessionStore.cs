@@ -8,11 +8,13 @@ public sealed record NewSession(
 )
 {
     public string? DeviceKey { get; init; }
+
+    public bool RememberDevice { get; init; } = true;
 }
 
 public sealed record IssuedDevice(string Key, DateTimeOffset ExpiresAt);
 
-public sealed record IssuedSession(string Key, DateTimeOffset ExpiresAt, IssuedDevice Device);
+public sealed record IssuedSession(string Key, DateTimeOffset ExpiresAt, IssuedDevice? Device);
 
 public sealed record ActiveSession(
     Guid Id,

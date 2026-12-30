@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
+using OpsPilot.Api.Demo;
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Api.Middleware;
 using OpsPilot.Api.OpenApi;
@@ -14,6 +15,7 @@ using OpsPilot.Application.Analysis.ListAnalysisResults;
 using OpsPilot.Application.Analysis.ListAnalysisRuns;
 using OpsPilot.Application.Analysis.StartAnalysisRun;
 using OpsPilot.Application.Authorization;
+using OpsPilot.Application.Demo;
 using OpsPilot.Application.Evidence.GetEvidence;
 using OpsPilot.Application.Evidence.ListEvidence;
 using OpsPilot.Application.Evidence.ListEvidenceCollections;
@@ -146,6 +148,14 @@ internal static class ApplicationExtensions
             builder.Services.AddScoped<RenameWorkspaceHandler>();
             builder.Services.AddScoped<RevokeInvitationHandler>();
 
+            builder.Services.AddDemo();
+            builder.Services.AddDemoIncidents();
+            builder.Services.AddScoped<DemoAccess>();
+            builder.Services.AddScoped<DemoRunInvestigations>();
+            builder.Services.AddScoped<GetDemoHandler>();
+            builder.Services.AddScoped<StartDemoIncidentHandler>();
+            builder.Services.AddScoped<InvestigateDemoRunHandler>();
+
             builder.Services.AddEndpoints(typeof(ApplicationExtensions).Assembly);
 
             return builder;
@@ -170,10 +180,21 @@ internal static class ApplicationExtensions
             }
 
             app.UseWebApp();
+            // Before authentication, so that a refused request does no work at all. Every limit of a demo counts addresses.
+            bool isDemo = app.Services.GetRequiredService<DemoOptions>().Enabled;
+            if (isDemo)
+            {
+                app.UseRateLimiter();
+                app.UseMiddleware<DemoWriteGateMiddleware>();
+            }
+
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseMiddleware<AntiforgeryValidationMiddleware>();
-            app.UseRateLimiter();
+            if (!isDemo)
+            {
+                app.UseRateLimiter();
+            }
 
             if (app.Environment.IsDevelopment())
             {

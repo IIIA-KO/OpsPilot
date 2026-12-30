@@ -29,6 +29,13 @@ internal sealed class RateLimitingOptions
     public FixedWindowLimit Invitation { get; init; } = new() { PermitLimit = 20 };
 
     public FixedWindowLimit SetupStatus { get; init; } = new() { PermitLimit = 60 };
+
+    // These are counted per address: all visitors of the demo are one user.
+    public FixedWindowLimit Demo { get; init; } = new();
+
+    public FixedWindowLimit DemoState { get; init; } = new() { PermitLimit = 120 };
+
+    public FixedWindowLimit DemoRequests { get; init; } = new() { PermitLimit = 600 };
 }
 
 internal sealed class FixedWindowLimit

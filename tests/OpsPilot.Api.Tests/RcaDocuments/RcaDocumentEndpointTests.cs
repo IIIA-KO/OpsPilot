@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using OpsPilot.Api.Tests.Infrastructure;
 using OpsPilot.Domain.Workspaces;
@@ -64,6 +68,31 @@ public sealed class RcaDocumentEndpointTests : IClassFixture<InvestigationApiFac
         Assert.Contains("> Evidence 1: api error log [E1]\n> Source: Loki\n", sections.GetProperty("investigation").GetString(), StringComparison.Ordinal);
         Assert.Equal(string.Empty, sections.GetProperty("remediations").GetString());
         Assert.Equal(1L, await this.AuditCountAsync(id, "RcaDocument.Created"));
+    }
+
+    [Fact]
+    public async Task Create_ShouldLimitAUserAcrossClientAddresses()
+    {
+        Guid id = await this.AnalyzedAsync();
+        using WebApplicationFactory<Program> factory = this._factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimiting:RcaDocument:PermitLimit", "1");
+            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, PeerAddressFilter>());
+        });
+        using HttpClient alice = factory.CreateDefaultClient(
+            factory.ClientOptions.BaseAddress,
+            new SignInHandler(TestAccounts.Email(InvestigationApiFactory.Alice)),
+            new CookieContainerHandler()
+        );
+
+        alice.DefaultRequestHeaders.Add(PeerAddressFilter.Header, "198.51.100.1");
+        using HttpResponseMessage created = await CreateAsync(alice, id);
+        alice.DefaultRequestHeaders.Remove(PeerAddressFilter.Header);
+        alice.DefaultRequestHeaders.Add(PeerAddressFilter.Header, "198.51.100.2");
+        using HttpResponseMessage otherAddress = await CreateAsync(alice, id);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, otherAddress.StatusCode);
     }
 
     [Fact]
@@ -278,33 +307,7 @@ public sealed class RcaDocumentEndpointTests : IClassFixture<InvestigationApiFac
     {
         using HttpClient client = this._factory.ClientFor(InvestigationApiFactory.Alice);
         Guid id = await ApiJson.CreateIdAsync(client, WorkspaceOne, ApiJson.CreateRequest(impact: "Requests wait."));
-        await this._factory.CompleteAsync(id);
-        var evidenceId = Guid.CreateVersion7();
-        string report = StubAIProvider.Report(evidenceId.ToString()).TrimEnd()[..^1]
-            + $$$""","evidenceNames":{"E1":"{{{evidenceId}}}"}}""";
-        await this._factory.ExecuteAsync(
-            """
-            INSERT INTO investigation_results (id, workspace_id, investigation_id, version, provider, model, prompt_version, schema_version,
-                content, input_tokens, output_tokens, duration_ms, created_at)
-            VALUES (gen_random_uuid(), $1, $2, 1, 'Stub', 'stub-model', 'v1', '1.0', $3::jsonb, 100, 20, 5, now())
-            """,
-            WorkspaceOne,
-            id,
-            report
-        );
-        await this._factory.ExecuteAsync(
-            """
-            INSERT INTO evidence (id, workspace_id, investigation_id, source_integration_id, evidence_type, signal, source, summary,
-                content, content_hash, event_timestamp, collected_at, created_at)
-            VALUES ($1, $2, $3, $4, 'Log', 'ErrorLogs', 'Loki', 'Error from api: no free connection',
-                '{"timestamp":"2026-12-20T14:05:00Z","severity":"Error","service":"api","message":"no free connection","isMessageCut":false,"attributes":{}}',
-                'hash', '2026-12-20T14:05:00Z', now(), now())
-            """,
-            evidenceId,
-            WorkspaceOne,
-            id,
-            TestIntegrations.IdFor(WorkspaceOne)
-        );
+        await this._factory.AnalyzeAsync(WorkspaceOne, id, TestIntegrations.IdFor(WorkspaceOne));
 
         return id;
     }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Demo;
 
 namespace OpsPilot.Worker.Jobs;
 
@@ -8,6 +9,7 @@ internal sealed partial class MaintenanceService : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly WorkerTimings _timings;
     private readonly RetentionOptions _retention;
+    private readonly DemoOptions _demo;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MaintenanceService> _logger;
 
@@ -15,6 +17,7 @@ internal sealed partial class MaintenanceService : BackgroundService
         IServiceScopeFactory scopeFactory,
         WorkerTimings timings,
         IOptions<RetentionOptions> retention,
+        DemoOptions demo,
         TimeProvider timeProvider,
         ILogger<MaintenanceService> logger
     )
@@ -22,6 +25,7 @@ internal sealed partial class MaintenanceService : BackgroundService
         this._scopeFactory = scopeFactory;
         this._timings = timings;
         this._retention = retention.Value;
+        this._demo = demo;
         this._timeProvider = timeProvider;
         this._logger = logger;
     }
@@ -68,6 +72,18 @@ internal sealed partial class MaintenanceService : BackgroundService
                 (audit, now) => audit.RemoveOlderThanAsync(now.AddDays(-this._retention.AuditEventsDays), stoppingToken),
                 stoppingToken
             );
+
+            if (this._demo.Enabled)
+            {
+                await this.RunAsync<IDemoStore>(
+                    "demo investigation cleanup",
+                    (store, now) => store.RemoveInvestigationsAsync(
+                        now.AddHours(-this._demo.KeepInvestigationsHours),
+                        stoppingToken
+                    ),
+                    stoppingToken
+                );
+            }
 
             await Task.Delay(this._timings.MaintenanceInterval, this._timeProvider, stoppingToken);
         }

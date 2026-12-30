@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 using Microsoft.Extensions.Options;
+using OpsPilot.Api.Accounts;
 using OpsPilot.Application.Abstractions;
 using OpsPilot.Infrastructure;
 
@@ -36,6 +37,7 @@ internal static class AuthenticationExtensions
             builder.ConfigureAntiforgery();
             builder.Services.AddAuthorization();
             builder.Services.AddAccountAccess();
+            builder.Services.AddScoped<AccountSignIn>();
 
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();

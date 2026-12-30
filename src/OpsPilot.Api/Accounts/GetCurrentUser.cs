@@ -1,5 +1,6 @@
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Demo;
 
 namespace OpsPilot.Api.Accounts;
 
@@ -18,11 +19,12 @@ internal sealed class GetCurrentUser : IEndpoint
     private static async Task<IResult> HandleAsync(
         ICurrentUser currentUser,
         IAccountService accounts,
+        DemoOptions demo,
         CancellationToken cancellationToken
     )
     {
         AccountProfile? profile = await accounts.GetProfileAsync(currentUser.UserId, cancellationToken);
 
-        return profile is null ? Results.Unauthorized() : Results.Ok(AccountResponse.From(profile));
+        return profile is null ? Results.Unauthorized() : Results.Ok(AccountResponse.From(profile, demo.Enabled));
     }
 }

@@ -27,6 +27,14 @@ public class DatabaseApiFactory : ApiFactory, IAsyncLifetime
         GC.SuppressFinalize(this);
     }
 
+    public async Task<NpgsqlConnection> OpenConnectionAsync()
+    {
+        var connection = new NpgsqlConnection(this.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+
+        return connection;
+    }
+
     public async Task<int> ExecuteAsync(string sql, params object[] parameters)
     {
         await using var connection = new NpgsqlConnection(this.ConnectionString);
@@ -58,6 +66,37 @@ public class DatabaseApiFactory : ApiFactory, IAsyncLifetime
             investigationId
         );
         await this.ExecuteAsync("UPDATE background_jobs SET status = 'Completed' WHERE investigation_id = $1", investigationId);
+    }
+
+    public async Task AnalyzeAsync(Guid workspaceId, Guid investigationId, Guid integrationId)
+    {
+        await this.CompleteAsync(investigationId);
+        var evidenceId = Guid.CreateVersion7();
+        string report = StubAIProvider.Report(evidenceId.ToString()).TrimEnd()[..^1]
+            + $$$""","evidenceNames":{"E1":"{{{evidenceId}}}"}}""";
+        await this.ExecuteAsync(
+            """
+            INSERT INTO investigation_results (id, workspace_id, investigation_id, version, provider, model, prompt_version, schema_version,
+                content, input_tokens, output_tokens, duration_ms, created_at)
+            VALUES (gen_random_uuid(), $1, $2, 1, 'Stub', 'stub-model', 'v1', '1.0', $3::jsonb, 100, 20, 5, now())
+            """,
+            workspaceId,
+            investigationId,
+            report
+        );
+        await this.ExecuteAsync(
+            """
+            INSERT INTO evidence (id, workspace_id, investigation_id, source_integration_id, evidence_type, signal, source, summary,
+                content, content_hash, event_timestamp, collected_at, created_at)
+            VALUES ($1, $2, $3, $4, 'Log', 'ErrorLogs', 'Loki', 'Error from api: no free connection',
+                '{"timestamp":"2026-12-20T14:05:00Z","severity":"Error","service":"api","message":"no free connection","isMessageCut":false,"attributes":{}}',
+                'hash', '2026-12-20T14:05:00Z', now(), now())
+            """,
+            evidenceId,
+            workspaceId,
+            investigationId,
+            integrationId
+        );
     }
 
     public async Task FailAsync(Guid investigationId)

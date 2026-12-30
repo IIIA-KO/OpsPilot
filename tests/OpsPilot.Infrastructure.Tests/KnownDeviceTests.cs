@@ -190,7 +190,7 @@ public sealed class KnownDeviceTests : AccountTest
         Result<IssuedSession> changed = await this.Host.RunAsync((IAccountService accounts) =>
             accounts.ChangePasswordAsync(id, Password, Next, session, null, Token));
 
-        string current = Assert.IsType<IssuedSession>(changed.Value).Device.Key;
+        string current = Assert.IsType<IssuedSession>(changed.Value).Device!.Key;
         await this.GuessAsync(null, Limit);
         Assert.Equal(AccountErrors.InvalidCredentials, (await this.VerifyFromAsync(other, Next)).Value);
         Assert.IsType<VerifiedCredentials>((await this.VerifyFromAsync(current, Next)).Value);
@@ -214,7 +214,7 @@ public sealed class KnownDeviceTests : AccountTest
     {
         NewSession session = await this.NewSessionAsync(userId) with { DeviceKey = replaced };
 
-        return (await this.SignInAsync(session))!.Device.Key;
+        return (await this.SignInAsync(session))!.Device!.Key;
     }
 
     private Task<Result<VerifiedCredentials>> VerifyFromAsync(string? device, string password, string email = Email) =>

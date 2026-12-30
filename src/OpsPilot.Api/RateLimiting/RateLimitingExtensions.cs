@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
+using OpsPilot.Application.Demo;
 
 namespace OpsPilot.Api.RateLimiting;
 
@@ -23,6 +24,8 @@ internal static class RateLimitingExtensions
     public const string WorkspaceManagementPolicy = "workspace-management";
     public const string InvitationPolicy = "invitation";
     public const string SetupStatusPolicy = "setup-status";
+    public const string DemoPolicy = "demo";
+    public const string DemoStatePolicy = "demo-state";
 
     private const int Ipv6PrefixBytes = 8;
 
@@ -33,6 +36,18 @@ internal static class RateLimitingExtensions
             builder.Services
                 .AddOptions<RateLimitingOptions>()
                 .BindConfiguration(RateLimitingOptions.SectionName)
+                .Validate(
+                    options => IsValid(options.Demo),
+                    $"{RateLimitingOptions.SectionName}:Demo needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.DemoState),
+                    $"{RateLimitingOptions.SectionName}:DemoState needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
+                .Validate(
+                    options => IsValid(options.DemoRequests),
+                    $"{RateLimitingOptions.SectionName}:DemoRequests needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
+                )
                 .Validate(
                     options => IsValid(options.InvestigationCreation),
                     $"{RateLimitingOptions.SectionName}:InvestigationCreation needs a positive PermitLimit and WindowSeconds and a QueueLimit of 0 or more."
@@ -101,6 +116,16 @@ internal static class RateLimitingExtensions
                     return ValueTask.CompletedTask;
                 };
 
+                rateLimiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    context.RequestServices.GetRequiredService<DemoOptions>().Enabled
+                        && context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+                            ? FixedWindow(
+                                context,
+                                AddressPartition(context.Connection.RemoteIpAddress),
+                                options => options.DemoRequests
+                            )
+                            : RateLimitPartition.GetNoLimiter(string.Empty));
+
                 rateLimiter.AddPolicy(InvestigationCreationPolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.InvestigationCreation));
                 rateLimiter.AddPolicy(InvestigationCancellationPolicy, context =>
@@ -127,6 +152,10 @@ internal static class RateLimitingExtensions
                     FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Invitation));
                 rateLimiter.AddPolicy(SetupStatusPolicy, context =>
                     FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.SetupStatus));
+                rateLimiter.AddPolicy(DemoPolicy, context =>
+                    FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.Demo));
+                rateLimiter.AddPolicy(DemoStatePolicy, context =>
+                    FixedWindow(context, AddressPartition(context.Connection.RemoteIpAddress), options => options.DemoState));
                 rateLimiter.AddPolicy(PasswordChangePolicy, context =>
                     FixedWindow(context, UserPartition(context), options => options.Authentication));
             });
@@ -156,8 +185,11 @@ internal static class RateLimitingExtensions
     private static bool IsValid(FixedWindowLimit limit) =>
         limit is { PermitLimit: > 0, WindowSeconds: > 0, QueueLimit: >= 0 };
 
+    // All visitors of a demo share one user, so a limit per user would let one of them block the others.
     private static string UserPartition(HttpContext context) =>
-        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        context.RequestServices.GetRequiredService<DemoOptions>().Enabled
+            ? AddressPartition(context.Connection.RemoteIpAddress)
+            : context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
     private static RateLimitPartition<string> FixedWindow(
         HttpContext context,

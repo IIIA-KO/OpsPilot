@@ -61,7 +61,7 @@ public sealed class SessionTests : IClassFixture<InvestigationApiFactory>
         Assert.Contains(Browser.AuthCookie, browser.Cookies.Keys);
         JsonElement body = await ApiJson.ReadAsync(login);
         Assert.Equal(body.GetRawText(), (await ApiJson.ReadAsync(me)).GetRawText());
-        Assert.Equal(["id", "email", "displayName", "workspaces"], body.EnumerateObject().Select(x => x.Name));
+        Assert.Equal(["id", "email", "displayName", "workspaces", "demo"], body.EnumerateObject().Select(x => x.Name));
         Assert.Equal(id, body.GetProperty("id").GetGuid());
         Assert.Equal(TestAccounts.Email(id), body.GetProperty("email").GetString());
         JsonElement workspace = Assert.Single(body.GetProperty("workspaces").EnumerateArray());

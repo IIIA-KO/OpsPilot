@@ -1,6 +1,8 @@
 using OpsPilot.Api.ApiResults;
+using OpsPilot.Api.Demo;
 using OpsPilot.Api.Endpoints;
 using OpsPilot.Api.RateLimiting;
+using OpsPilot.Application.Demo;
 using OpsPilot.Application.RcaDocuments;
 using OpsPilot.Application.RcaDocuments.CreateRcaDocument;
 using OpsPilot.Domain;
@@ -12,6 +14,7 @@ internal sealed class CreateRcaDocument : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("workspaces/{workspaceId:guid}/investigations/{investigationId:guid}/rca-document", HandleAsync)
+            .AllowInDemo()
             .RequireRateLimiting(RateLimitingExtensions.RcaDocumentPolicy)
             .WithTags(Tags.RcaDocuments)
             .WithName("CreateRcaDocument")
@@ -31,9 +34,15 @@ internal sealed class CreateRcaDocument : IEndpoint
         Guid investigationId,
         Request? request,
         CreateRcaDocumentHandler handler,
+        DemoOptions demo,
         CancellationToken cancellationToken
     )
     {
+        if (demo.Enabled && (request?.ResultVersion is not null || request?.ReplacedRevision is not null))
+        {
+            return ApiResult.Problem(DemoErrors.NotAllowed);
+        }
+
         Result<RcaDocumentDetails> result = await handler.HandleAsync(
             new CreateRcaDocumentCommand(workspaceId, investigationId, request?.ResultVersion, request?.ReplacedRevision),
             cancellationToken

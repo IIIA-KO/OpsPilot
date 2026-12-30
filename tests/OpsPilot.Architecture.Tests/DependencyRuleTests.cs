@@ -70,6 +70,13 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
+    public void ProductFeatures_ShouldNotDependOnTheDemo() =>
+        Types().That().ResideInAssembly(Application).And().DoNotResideInNamespace("OpsPilot.Application.Demo")
+            .And().DoNotResideInNamespace("OpsPilot.Application.Abstractions")
+            .Should().NotDependOnAny(Types().That().ResideInNamespace("OpsPilot.Application.Demo"))
+            .Check(Architecture);
+
+    [Fact]
     public void Api_ShouldNotQueryProviders()
     {
         Types().That().ResideInAssembly(Api)

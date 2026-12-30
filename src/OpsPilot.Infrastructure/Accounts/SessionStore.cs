@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Demo;
 using OpsPilot.Infrastructure.Persistence;
 using OpsPilot.Infrastructure.Persistence.Records;
 
@@ -14,18 +15,21 @@ internal sealed class SessionStore : ISessionStore
     private readonly OpsPilotDbContext _context;
     private readonly DbContextOptions<OpsPilotDbContext> _contextOptions;
     private readonly AccountLockoutOptions _lockout;
+    private readonly DemoOptions _demo;
     private readonly TimeProvider _timeProvider;
 
     public SessionStore(
         OpsPilotDbContext context,
         DbContextOptions<OpsPilotDbContext> contextOptions,
         IOptions<AccountLockoutOptions> lockout,
+        IOptions<DemoOptions> demo,
         TimeProvider timeProvider
     )
     {
         this._context = context;
         this._contextOptions = contextOptions;
         this._lockout = lockout.Value;
+        this._demo = demo.Value;
         this._timeProvider = timeProvider;
     }
 
@@ -64,7 +68,9 @@ internal sealed class SessionStore : ISessionStore
         }
 
         DateTimeOffset now = this._timeProvider.GetUtcNow();
-        IssuedDevice device = KnownDevices.Add(context, session.UserId, now, this._lockout.KnownDeviceLifetime);
+        IssuedDevice? device = session.RememberDevice
+            ? KnownDevices.Add(context, session.UserId, now, this._lockout.KnownDeviceLifetime)
+            : null;
         string key = SessionKeys.New();
         DateTimeOffset expiresAt = session.ExpiresAt < session.AbsoluteExpiresAt
             ? session.ExpiresAt
@@ -205,9 +211,12 @@ internal sealed class SessionStore : ISessionStore
     {
         byte[] hash = SessionKeys.Hash(key);
         DateTimeOffset now = this._timeProvider.GetUtcNow();
+        bool isDemo = this._demo.Enabled;
 
+        // Without demo mode nothing would refuse the changes of a visitor who is still signed in.
         return this._context.UserSessions
             .Where(x => x.KeyHash == hash && x.ExpiresAt > now && x.AbsoluteExpiresAt > now)
-            .Where(x => this._context.Users.Any(user => user.Id == x.UserId && user.IsActive));
+            .Where(x => this._context.Users.Any(user =>
+                user.Id == x.UserId && user.IsActive && (isDemo || user.Email != DemoIdentity.VisitorEmail)));
     }
 }
