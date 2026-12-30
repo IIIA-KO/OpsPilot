@@ -32,4 +32,10 @@ public sealed record DemoState(
     IReadOnlyList<DemoLogLine> ErrorLogs
 );
 
-public sealed record DemoView(DemoState State, Guid? RunInvestigationId, int InvestigationsLeftToday);
+public sealed record DemoView(
+    DemoMode Mode,
+    DemoState State,
+    IReadOnlyList<DemoRecording> Recordings,
+    Guid? RunInvestigationId,
+    int InvestigationsLeftToday
+);

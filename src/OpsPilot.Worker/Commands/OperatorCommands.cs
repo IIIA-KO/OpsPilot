@@ -24,6 +24,7 @@ internal static class OperatorCommands
     private const string ResetPassword = "reset-password";
     private const string PrepareDemo = "prepare-demo";
     private const string SetDemoAI = "set-demo-ai";
+    private const string RecordDemo = "record-demo";
     private const string UndefinedTable = "42P01";
     private const string UndefinedColumn = "42703";
 
@@ -41,6 +42,8 @@ internal static class OperatorCommands
           reset-password --email <email>
           prepare-demo
           set-demo-ai --type <OpenAICompatible|Anthropic> --model <model> [--base-url <url>]
+          record-demo --incident <id>
+        record-demo writes the newest investigation of a live demo's incident to standard output.
         set-demo-ai asks for the API key, or reads it from redirected standard input; it may be empty.
         The password is asked for, or read as one line from standard input when it is redirected.
         """;
@@ -70,6 +73,7 @@ internal static class OperatorCommands
                 [EnableUser, .. string[] rest] => await EnableUserAsync(services, rest, console, cancellationToken),
                 [ResetPassword, .. string[] rest] => await ResetPasswordAsync(services, rest, console, cancellationToken),
                 [PrepareDemo] => await PrepareDemoAsync(services, console, cancellationToken),
+                [RecordDemo, .. string[] rest] => await RecordDemoAsync(services, rest, console, cancellationToken),
                 [SetDemoAI, .. string[] rest] => await SetDemoAIAsync(services, rest, console, cancellationToken),
                 _ => await MisusedAsync(console),
             };
@@ -354,7 +358,7 @@ internal static class OperatorCommands
 
         return result switch
         {
-            Success => await SucceededAsync(console, "The demo is prepared. Run set-demo-ai to choose its AI provider."),
+            Success => await SucceededAsync(console, "The demo is prepared. A live demo also needs set-demo-ai."),
             Error error => await FailedAsync(console, error),
         };
     }
@@ -385,6 +389,27 @@ internal static class OperatorCommands
         return result switch
         {
             Success => await SucceededAsync(console, "The demo's AI provider is set and AI analysis is enabled."),
+            Error error => await FailedAsync(console, error),
+        };
+    }
+
+    private static async Task<int> RecordDemoAsync(
+        IServiceProvider services,
+        string[] args,
+        CommandConsole console,
+        CancellationToken cancellationToken
+    )
+    {
+        if (CommandOptions.Parse(args, ["incident"], [], []) is not { } options)
+        {
+            return await MisusedAsync(console);
+        }
+
+        Result<string> result = await DemoCommands.RecordAsync(services, options["incident"], cancellationToken);
+
+        return result switch
+        {
+            string recording => await SucceededAsync(console, recording),
             Error error => await FailedAsync(console, error),
         };
     }

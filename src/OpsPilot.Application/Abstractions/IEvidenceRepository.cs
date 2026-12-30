@@ -46,5 +46,9 @@ public interface IEvidenceRepository
 
     void Replace(EvidenceCollection collection, IEnumerable<EvidenceItem> items);
 
-    Task<int> RemoveOfFinishedInvestigationsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
+    Task<int> RemoveOfFinishedInvestigationsAsync(
+        DateTimeOffset cutoff,
+        IReadOnlyCollection<Guid> except,
+        CancellationToken cancellationToken
+    );
 }

@@ -31,6 +31,7 @@ internal static class WorkerExtensions
             builder.Services.AddAccountProvisioning();
             builder.Services.AddDemo();
             builder.Services.AddDemoPreparation();
+            builder.Services.AddDemoIncidents();
             if (builder.Environment.IsDevelopment())
             {
                 // Hosted services start in order, so this one must stay ahead of job processing.

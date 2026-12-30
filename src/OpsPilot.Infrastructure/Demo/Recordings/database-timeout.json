@@ -1,0 +1,2017 @@
+{
+  "format": 1,
+  "incident": {
+    "id": "database-timeout",
+    "name": "Orders time out",
+    "service": "inventory-service",
+    "summary": "Orders fail after a long wait.",
+    "symptoms": "Customers report that many orders fail after a long wait, and product pages are sometimes very slow or do not load.",
+    "whatHappens": "All database connections in the pool of inventory-service are in use. Requests wait 5 seconds for one and give up, so orders-service and api-gateway answer 503. A good analysis finds the exhausted connection pool of inventory-service.",
+    "durationSeconds": 300
+  },
+  "investigationId": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+  "model": "claude-sonnet-5-6",
+  "recordedAt": "2026-12-30T14:14:20.80426+00:00",
+  "tables": {
+    "investigations": [
+      {
+        "id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "title": "Problem reported in the sample shop at 2026-12-30 14:09 UTC",
+        "impact": null,
+        "status": "Completed",
+        "created_at": "2026-12-30T14:13:11.658678+00:00",
+        "started_at": "2026-12-30T14:13:12.55912+00:00",
+        "updated_at": "2026-12-30T14:14:20.804305+00:00",
+        "description": "Customers report that many orders fail after a long wait, and product pages are sometimes very slow or do not load.",
+        "completed_at": "2026-12-30T14:14:20.804305+00:00",
+        "failure_code": null,
+        "service_name": null,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "failure_message": null,
+        "incident_ended_at": "2026-12-30T14:12:58.632+00:00",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "incident_started_at": "2026-12-30T14:06:58.632+00:00",
+        "main_result_version": null,
+        "cancellation_requested_at": null
+      }
+    ],
+    "investigation_integrations": [
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7"
+      },
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7"
+      }
+    ],
+    "evidence_collections": [
+      {
+        "query": "label_replace((sum by (service) (rate(http_requests_total{status=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status_code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code!=\"\"}[300s]))), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c74c-3b6c-72f1-8d19-c64e49337cb1",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:13:12.576385+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7"
+      },
+      {
+        "query": "label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_request_duration_seconds\", \"\", \"\") or on (service) label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_server_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_server_request_duration_seconds\", \"\", \"\")",
+        "job_id": "01a2c74c-3b6c-72f1-8d19-c64e49337cb1",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:13:12.580611+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7"
+      },
+      {
+        "query": "label_replace(sum by (service) (rate(http_requests_total{}[300s])), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_request_duration_seconds_count{}[300s])), \"__name__\", \"http_request_duration_seconds_count\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_server_request_duration_seconds_count{}[300s])), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c74c-3b6c-72f1-8d19-c64e49337cb1",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:13:12.572049+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7"
+      },
+      {
+        "query": "{service=~\".+\"} | regexp `(?i)\\b(?P<opspilot_word>error|exception|fatal|critical|panic)\\b` | level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or detected_level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or severity=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or (level=`` and severity=`` and detected_level=~`(unknown)?` and opspilot_word!=``) | drop opspilot_word",
+        "job_id": "01a2c74c-3b6c-72f1-8d19-c64e49337cb1",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 22,
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "withheld_count": 0,
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "01a2c74c-3f00-7020-8c49-d80377934074",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:06:58.632+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of payment-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:06:58Z, last 0.",
+        "created_at": "2026-12-30T14:13:12.576385+00:00",
+        "collected_at": "2026-12-30T14:13:12.576385+00:00",
+        "content_hash": "6b522ed12f795ba24b76348e199721269c089f282ad9834bb775c9120622cdd6",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:06:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f00-7b03-8834-af7f9c0cc940",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:06:58.632+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:06:58Z, last 0.",
+        "created_at": "2026-12-30T14:13:12.576385+00:00",
+        "collected_at": "2026-12-30T14:13:12.576385+00:00",
+        "content_hash": "5a65eee058dcf9d510607d759d0470e870c6476f9bf55897728000a42e10716f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:06:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f00-7e6c-9ead-7b3b103b4e1f",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:06:58.632+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:06:58Z, last 0.",
+        "created_at": "2026-12-30T14:13:12.576385+00:00",
+        "collected_at": "2026-12-30T14:13:12.576385+00:00",
+        "content_hash": "c5ba5ce0d0e8a904f8fd6ac5db1f4f844322799ce453521f5a60da73620b7ab7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:06:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f27-7420-bfa0-f1786a472ed4",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":30,\"traceId\":\"d9e4ffcc9cf01d9e645d73445d1f242f\",\"spanId\":\"0d586e5726c56362\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:07:29.4693481+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":30,\"traceId\":\"d9e4ffcc9cf01d9",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "c67be3baa55f9494473351d6d91f8e02ff7e9a1c6624babf1f90ed0b799153a5",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:07:29.469348+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f04-70f5-bfa6-6c204c9625b1",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.02375,
+            "first": 0.02375,
+            "average": 0.02375,
+            "maximum": 0.02375,
+            "minimum": 0.02375,
+            "maximumAt": "2026-12-30T14:07:43.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T14:07:43Z, last 0.02375.",
+        "created_at": "2026-12-30T14:13:12.580611+00:00",
+        "collected_at": "2026-12-30T14:13:12.580611+00:00",
+        "content_hash": "0c37cd86268f0dfe87c4fbbb73a35c21fcea6157626e692709536d6c9333ae70",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:07:43.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f04-735f-8e6f-8301f2a75b72",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0238511,
+            "first": 0.0238511,
+            "average": 0.0237985,
+            "maximum": 0.0238515,
+            "minimum": 0.02375,
+            "maximumAt": "2026-12-30T14:07:43.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of order-processor, seconds (95th percentile): average 0.0237985, maximum 0.0238515 at 2026-12-30T14:07:43Z, last 0.0238511.",
+        "created_at": "2026-12-30T14:13:12.580611+00:00",
+        "collected_at": "2026-12-30T14:13:12.580611+00:00",
+        "content_hash": "c3cfaac576639b772f191724923caed41ffd78c2baf900a6d5d9c7cc809325bf",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:07:43.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3efc-7554-ac80-d2c92e7d5ba3",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.77853,
+            "first": 2.7966,
+            "average": 2.79028,
+            "maximum": 2.80341,
+            "minimum": 2.77313,
+            "maximumAt": "2026-12-30T14:08:28.632+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.6,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of orders-service, requests/second: average 2.79028, maximum 2.80341 at 2026-12-30T14:08:28Z, last 2.77853.",
+        "created_at": "2026-12-30T14:13:12.572049+00:00",
+        "collected_at": "2026-12-30T14:13:12.572049+00:00",
+        "content_hash": "f325f0e1a2b48a3252c93f6175f281347606d7a871fe038594f05bb5d45e1fc5",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:08:28.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3efc-7780-97f6-f41c00107778",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.72877,
+            "first": 1.76271,
+            "average": 1.74712,
+            "maximum": 1.76272,
+            "minimum": 1.72471,
+            "maximumAt": "2026-12-30T14:08:28.632+00:00",
+            "sampleCount": 25,
+            "changePercent": -1.9,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of inventory-service, requests/second: average 1.74712, maximum 1.76272 at 2026-12-30T14:08:28Z, last 1.72877.",
+        "created_at": "2026-12-30T14:13:12.572049+00:00",
+        "collected_at": "2026-12-30T14:13:12.572049+00:00",
+        "content_hash": "1cd1867ebe4f212f70c59f5e8baff67b4da5dc3ab1853373a637161971e3aafd",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:08:28.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3efc-7f5d-8a6f-018588edce0b",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 3.96944,
+            "first": 3.99999,
+            "average": 3.98753,
+            "maximum": 4.00681,
+            "minimum": 3.9654,
+            "maximumAt": "2026-12-30T14:08:28.632+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.8,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of api-gateway, requests/second: average 3.98753, maximum 4.00681 at 2026-12-30T14:08:28Z, last 3.96944.",
+        "created_at": "2026-12-30T14:13:12.572049+00:00",
+        "collected_at": "2026-12-30T14:13:12.572049+00:00",
+        "content_hash": "345f8d4154d9e1b24de766714c910bd54b21374b1b20e56fd5f851ae46238b23",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:08:28.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3efc-72f0-9844-5e734ae5fcf3",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.799997,
+            "first": 0.799997,
+            "average": 0.800136,
+            "maximum": 0.803395,
+            "minimum": 0.796605,
+            "maximumAt": "2026-12-30T14:08:43.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of order-processor, requests/second: average 0.800136, maximum 0.803395 at 2026-12-30T14:08:43Z, last 0.799997.",
+        "created_at": "2026-12-30T14:13:12.572049+00:00",
+        "collected_at": "2026-12-30T14:13:12.572049+00:00",
+        "content_hash": "c7cee2135933d907a22ef09df3712671c189ca375e1c66b6b883a76bbe63491e",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:08:43.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3efc-7497-82e2-b487f055e083",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.871183,
+            "first": 1.35932,
+            "average": 1.23214,
+            "maximum": 1.36272,
+            "minimum": 0.871183,
+            "maximumAt": "2026-12-30T14:08:43.632+00:00",
+            "sampleCount": 25,
+            "changePercent": -35.9,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of payment-service, requests/second: average 1.23214, maximum 1.36272 at 2026-12-30T14:08:43Z, last 0.871183.",
+        "created_at": "2026-12-30T14:13:12.572049+00:00",
+        "collected_at": "2026-12-30T14:13:12.572049+00:00",
+        "content_hash": "aa52c57f07c988414cf5a750e7e37d0bd926cf8b2d6a5f0dc5b5670c9e0cadc7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:08:43.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f27-7261-bdf6-ce270e06075f",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":29,\"traceId\":\"efc44a37343601dec7beea8d80d2b2b9\",\"spanId\":\"b29937aca7c8f7ef\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:08:53.7249142+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":29,\"traceId\":\"efc44a37343601d",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "267d5bc96b77e2a1c1bef0ac8979d5ef5252a96ae6cf87f1a47a5e6a85780239",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:08:53.724914+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3efc-7b90-9cd1-f0d8af8737f6",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.80338,
+            "first": 2.7966,
+            "average": 2.80095,
+            "maximum": 2.80678,
+            "minimum": 2.7966,
+            "maximumAt": "2026-12-30T14:09:13.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 0.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of authentication-service, requests/second: average 2.80095, maximum 2.80678 at 2026-12-30T14:09:13Z, last 2.80338.",
+        "created_at": "2026-12-30T14:13:12.572049+00:00",
+        "collected_at": "2026-12-30T14:13:12.572049+00:00",
+        "content_hash": "6cb966d478eda9182bcce926727bde34597b7773be95e0b1eaf4a8f76a4d43e0",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:09:13.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f27-704b-b14c-b2891515889a",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5026,\"traceId\":\"4776cd389ba6af9bc6e1750b13e445fa\",\"spanId\":\"e4fc21ec5b79223c\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\"}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:10:03.7083121+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5026,\"",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "dd86b9dfa48dee09c021f3f7475ff42445e8dda0617a2efc9aab10bcfdf1b280",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:10:03.708312+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-76fd-95a4-c1124037681e",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":15,\"traceId\":\"976f9a8bc899c3468f4b08e4671df4fd\",\"spanId\":\"c9436caab7ff67b2\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:10:04.7479373+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":15,\"traceId\":\"976f9a8bc899c34",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "7b7ad4d556c8fb3afeab98223fb40112f03d927113683de9974d39ff8ace085a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:10:04.747937+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7dbc-89f4-dfa27980a387",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5016,\"traceId\":\"222254fad38c0c09f21b2a4b38bea691\",\"spanId\":\"c56d17a003997bd5\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":10}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:10:15.5376754+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5016",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "785d3f6da886f8aa9edccb10cfcb8cdef5bd40167e57ba61ed0c8888cbe624b1",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:10:15.537675+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-723f-9eac-e6ce47b794f8",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5006,\"traceId\":\"2d9b7b4b62756ff50f54ab44cca118cd\",\"spanId\":\"f31fea914c5f1545\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":7}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:10:26.0246738+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5006",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "7b39f6023b8333ab3a97bdca3bf53c179870946721213a71726ed045d089d238",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:10:26.024673+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7da6-a7ce-8d7aea7cfcc2",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5028,\"traceId\":\"81cedc47565c3595685a7e9aea4c8071\",\"spanId\":\"3d82dff8e3344229\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":12}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:10:37.2336722+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5028",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "619ba95e3ac01df444435f5069bb8baf4d306b3a024e20b64fce5fd3bece8fc7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:10:37.233672+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-77f6-a3ec-f77af49ab20e",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5018,\"traceId\":\"8b3b0398e54598808993ff967e2ff3bc\",\"spanId\":\"5435b3d92cfac995\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":11}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:10:47.7206707+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5018",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "bdc4121a566f09021bed1aef3c2d3cb9a730fa1efd301b6bb8944bda38591e34",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:10:47.72067+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7fa2-9125-d4c150300c11",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5014,\"traceId\":\"df736393d92c5d21e099d2ea9dda5b58\",\"spanId\":\"72153ecc7c9b02c1\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":12}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:10:58.9907953+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5014,\"",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "0c42de7fd2b99b55ea87f392b581ea9784ad806af6e30fdc7446c4553dbcace2",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:10:58.990795+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-77ff-a47d-019e225a8cab",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5031,\"traceId\":\"eae78ae46815c00cffd253e531bdcd9c\",\"spanId\":\"cc4a7b310d9691ea\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":8}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:11:09.5446677+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5031",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "dc593e21d41deaaa06baf3d03ac314fad8047903c7068543f2ef357d7615577a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:11:09.544667+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-734b-918f-c5d241b066ff",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5020,\"traceId\":\"f45ab135f6fe23f71f0bd3e0c4a03fe0\",\"spanId\":\"effc4f1a555c2158\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":10}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:11:20.0216661+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5020",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "dd6988255d48fe10ba9841fa01107c1dd678d8ad76423bcd01195c72a2762d92",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:11:20.021666+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-79ff-812e-8a9ef493fe81",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":28,\"traceId\":\"c20deb69a7e652caa7dec54fdc1bae99\",\"spanId\":\"42e507010ebd5356\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:11:25.7867665+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":28,\"traceId\":\"c20deb69a7e652c",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "5300ad910e80993337d2200bdb285f16aceb9585cfbd9261194db0340eca24cc",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:11:25.786766+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f04-7d5d-b5d0-8215fa361a36",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.241471,
+            "first": 0.241576,
+            "average": 0.241537,
+            "maximum": 0.241578,
+            "minimum": 0.241471,
+            "maximumAt": "2026-12-30T14:11:28.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of payment-service, seconds (95th percentile): average 0.241537, maximum 0.241578 at 2026-12-30T14:11:28Z, last 0.241471.",
+        "created_at": "2026-12-30T14:13:12.580611+00:00",
+        "collected_at": "2026-12-30T14:13:12.580611+00:00",
+        "content_hash": "644e8ca1cbb6ca54b81964105969cd60e69142aa0f454213ee5cbebbd753425c",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:11:28.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f27-743c-bb08-c0088b23dd5a",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5013,\"traceId\":\"488d1230ebe5e9987811a636e34ba784\",\"spanId\":\"8bc50dd7b121a786\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":12}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:11:31.2797832+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5013,\"",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "e34b9ef4e819733450b4a9ce4e1232a452f4ed61c1c5e6638f3ab30316eb2757",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:11:31.279783+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-79c0-9134-4e40f0683b6a",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5033,\"traceId\":\"5200398179ce4c83974a2731772e19c7\",\"spanId\":\"5b12176a36f7dfab\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":9}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:11:41.8286629+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5033",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "8e05882d435aae52dd947dbd5da63c1d1e9f695aecb4ff8d2894e4f85400ed0d",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:11:41.828662+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7e86-a085-ea318f8f1e0b",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5023,\"traceId\":\"5d7360d208b7af6eb783a82c0b128c0b\",\"spanId\":\"7ec4eb537fbe6f19\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":12}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:11:52.3046615+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5023",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "1834fb083809480ec229c01c6e33bf89d40f5c17f9c6a0d5c1b49881c65b80a0",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:11:52.304661+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-776a-b20c-8694521b48c8",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5009,\"traceId\":\"b1a6c0cdfd9e750f0f897b8229bcf4af\",\"spanId\":\"a475dce2e6a74c4b\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":10}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:12:03.4647712+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"GetProduct\",\"route\":\"GET /products/{id}\",\"status\":503,\"durationMs\":5009,\"",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "9c4c83d0260167ef73582ade8c3e6a94a328ba6059d621d6dc30bd094a0ae133",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:12:03.464771+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7bc9-a8c4-0aeb5d236410",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5028,\"traceId\":\"42980ee5cf866fc8fff6dd64c4cf5fdd\",\"spanId\":\"0450caf83e6396ba\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":8}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:12:14.5163248+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5028",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "0270092cdb821aa8ab31eb23bc289f6c33283fe7c4d4c0c20ab279f22048e41f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:12:14.516324+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7ceb-ae0b-c9f3227537f1",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5019,\"traceId\":\"96c56ee1c36d34695afcb1bce279c789\",\"spanId\":\"42b3bf57d537b99c\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":13}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:12:25.8063234+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5019",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "72217aee06d0b8dd3c44cd34dc2fbfdfedeb94ac4b71655903be04c6c8196c30",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:12:25.806323+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7c84-a129-2c92fb23b128",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5011,\"traceId\":\"a03e953152569754773531b5765d3ac5\",\"spanId\":\"706592481efe530c\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":11}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:12:36.289322+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5011",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "e7f86f07dc9117ebf482dfc6e30fd6de37fba371c71920c0577cf9688ea0decf",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:12:36.289322+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7f5e-a9e4-b30f5b095954",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":48,\"traceId\":\"2cf74fa15d49e018d805531a47feec52\",\"spanId\":\"36881961e697463f\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:12:37.0457766+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":48,\"traceId\":\"2cf74fa15d49e018d805531a47feec52\",\"spanId",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "644165271c1350900e08842f204163112a0f4d66fd6b42b13a02a4b2a243540a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:12:37.045776+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-799b-8457-3dd115bb2209",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5031,\"traceId\":\"f571f62d463d5df5d03b050b9507a269\",\"spanId\":\"bac887afb5d280f0\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":10}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:12:47.5063203+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5031",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "1b0b694b64d1f776da0e31fee5019da5c1d5f5143d8ea2e3ca1187d2059f292d",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:12:47.50632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f27-7ba2-bc7c-b138ac54915f",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5024,\"traceId\":\"ffde1d7ed525c0e0f174850828eb14b4\",\"spanId\":\"d17b5b90fe99075d\",\"errorCode\":\"DB_POOL_TIMEOUT\",\"exception\":\"Npgsql.NpgsqlException: The connection pool has been exhausted\",\"similarSinceLast\":9}",
+          "service": "inventory-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:12:57.9963188+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "inventory-service",
+            "environment": "demo",
+            "service_name": "inventory-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from inventory-service: {\"message\":\"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\",\"operation\":\"ReserveStock\",\"route\":\"POST /reservations\",\"status\":503,\"durationMs\":5024",
+        "created_at": "2026-12-30T14:13:12.615322+00:00",
+        "collected_at": "2026-12-30T14:13:12.615322+00:00",
+        "content_hash": "4e43749e0c72a364120d081d66fb5e0bc0c3e3b7557b0640afd9f8b26b6e826d",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:12:57.996318+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c74c-3f00-7064-b6c7-9e1cd99878e8",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.603346,
+            "first": 0,
+            "average": 0.152136,
+            "maximum": 0.603346,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:12:58.632+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of inventory-service, 5xx responses/second: average 0.152136, maximum 0.603346 at 2026-12-30T14:12:58Z, last 0.603346.",
+        "created_at": "2026-12-30T14:13:12.576385+00:00",
+        "collected_at": "2026-12-30T14:13:12.576385+00:00",
+        "content_hash": "fe8310865d208c1e9c480a079178bee43a6a64f80a771e116e93dd884594e3db",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:12:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.603346,
+            "first": 0,
+            "average": 0.152136,
+            "maximum": 0.603346,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:12:58.632+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of api-gateway, 5xx responses/second: average 0.152136, maximum 0.603346 at 2026-12-30T14:12:58Z, last 0.603346.",
+        "created_at": "2026-12-30T14:13:12.576385+00:00",
+        "collected_at": "2026-12-30T14:13:12.576385+00:00",
+        "content_hash": "fc3dccbd546fc82c7a89c37a7855f8540478819fa01623e4dfb51c9596246fae",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:12:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f00-7750-88d4-511dbd5e8048",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.466676,
+            "first": 0,
+            "average": 0.117336,
+            "maximum": 0.466676,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:12:58.632+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of orders-service, 5xx responses/second: average 0.117336, maximum 0.466676 at 2026-12-30T14:12:58Z, last 0.466676.",
+        "created_at": "2026-12-30T14:13:12.576385+00:00",
+        "collected_at": "2026-12-30T14:13:12.576385+00:00",
+        "content_hash": "6bffb1137a7d11e5ad5f72d79629976d850c22182e0671535a282871a1b87840",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:12:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 6.76607,
+            "first": 0.427377,
+            "average": 2.59712,
+            "maximum": 6.76607,
+            "minimum": 0.425181,
+            "maximumAt": "2026-12-30T14:12:58.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 1483.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of orders-service, seconds (95th percentile): average 2.59712, maximum 6.76607 at 2026-12-30T14:12:58Z, last 6.76607.",
+        "created_at": "2026-12-30T14:13:12.580611+00:00",
+        "collected_at": "2026-12-30T14:13:12.580611+00:00",
+        "content_hash": "4c708224740e5269e35b48ecdcd8b237d2da4d82cb3d1080691d5c4b843ff305",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:12:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 6.68923,
+            "first": 0.408951,
+            "average": 2.51296,
+            "maximum": 6.68923,
+            "minimum": 0.406566,
+            "maximumAt": "2026-12-30T14:12:58.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 1535.7,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of api-gateway, seconds (95th percentile): average 2.51296, maximum 6.68923 at 2026-12-30T14:12:58Z, last 6.68923.",
+        "created_at": "2026-12-30T14:13:12.580611+00:00",
+        "collected_at": "2026-12-30T14:13:12.580611+00:00",
+        "content_hash": "49561f23fa101a1dc0acaeedf5b846994bcc86aaf2080535ea9f00e58b7c1aea",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:12:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c74c-3f04-764d-854f-3522105a3127",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:12:58.632+00:00",
+            "from": "2026-12-30T14:06:58.632+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 7.14572,
+            "first": 0.037,
+            "average": 2.89288,
+            "maximum": 7.14572,
+            "minimum": 0.0358967,
+            "maximumAt": "2026-12-30T14:12:58.632+00:00",
+            "sampleCount": 25,
+            "changePercent": 19212.8,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of inventory-service, seconds (95th percentile): average 2.89288, maximum 7.14572 at 2026-12-30T14:12:58Z, last 7.14572.",
+        "created_at": "2026-12-30T14:13:12.580611+00:00",
+        "collected_at": "2026-12-30T14:13:12.580611+00:00",
+        "content_hash": "66454da12ae2f6719826503b0f0e27f4c235fe3ca7d9f643e306a5d79a4139de",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:12:58.632+00:00",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      }
+    ],
+    "analysis_requests": [
+      {
+        "id": "01a2c74c-42ef-7088-8c40-9096cda28fe9",
+        "model": "claude-sonnet-5-6",
+        "job_id": "01a2c74c-3f34-7324-aeb5-5cd9d1ef9037",
+        "context": "{\"investigation\":{\"id\":\"01a2c74c-3b6a-7b7a-9ff7-26fc900449b7\",\"title\":\"Problem reported in the sample shop at 2026-12-30 14:09 UTC\",\"description\":\"Customers report that many orders fail after a long wait, and product pages are sometimes very slow or do not load.\",\"incidentWindow\":{\"from\":\"2026-12-30T14:06:58.632+00:00\",\"to\":\"2026-12-30T14:12:58.632+00:00\"}},\"evidence\":[{\"id\":\"E1\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:12:58.632+00:00\",\"summary\":\"ErrorRate of api-gateway, 5xx responses/second: average 0.152136, maximum 0.603346 at 2026-12-30T14:12:58Z, last 0.603346.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.603346,\"first\":0,\"average\":0.152136,\"maximum\":0.603346,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E2\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:07:29.469348+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:30,\\u0022traceId\\u0022:\\u0022d9e4ffcc9cf01d9\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:30,\\u0022traceId\\u0022:\\u0022d9e4ffcc9cf01d9e645d73445d1f242f\\u0022,\\u0022spanId\\u0022:\\u00220d586e5726c56362\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:07:29.4693481\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E3\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:12:58.632+00:00\",\"summary\":\"Latency of inventory-service, seconds (95th percentile): average 2.89288, maximum 7.14572 at 2026-12-30T14:12:58Z, last 7.14572.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":7.14572,\"first\":0.037,\"average\":2.89288,\"maximum\":7.14572,\"minimum\":0.0358967,\"maximumAt\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":19212.8,\"ignoredSampleCount\":0}}},{\"id\":\"E4\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:08:28.632+00:00\",\"summary\":\"RequestRate of api-gateway, requests/second: average 3.98753, maximum 4.00681 at 2026-12-30T14:08:28Z, last 3.96944.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":3.96944,\"first\":3.99999,\"average\":3.98753,\"maximum\":4.00681,\"minimum\":3.9654,\"maximumAt\":\"2026-12-30T14:08:28.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.8,\"ignoredSampleCount\":0}}},{\"id\":\"E5\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:12:58.632+00:00\",\"summary\":\"ErrorRate of inventory-service, 5xx responses/second: average 0.152136, maximum 0.603346 at 2026-12-30T14:12:58Z, last 0.603346.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.603346,\"first\":0,\"average\":0.152136,\"maximum\":0.603346,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E6\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:08:53.724914+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:29,\\u0022traceId\\u0022:\\u0022efc44a37343601d\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:29,\\u0022traceId\\u0022:\\u0022efc44a37343601dec7beea8d80d2b2b9\\u0022,\\u0022spanId\\u0022:\\u0022b29937aca7c8f7ef\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:08:53.7249142\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E7\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:12:58.632+00:00\",\"summary\":\"Latency of orders-service, seconds (95th percentile): average 2.59712, maximum 6.76607 at 2026-12-30T14:12:58Z, last 6.76607.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":6.76607,\"first\":0.427377,\"average\":2.59712,\"maximum\":6.76607,\"minimum\":0.425181,\"maximumAt\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":1483.2,\"ignoredSampleCount\":0}}},{\"id\":\"E8\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:09:13.632+00:00\",\"summary\":\"RequestRate of authentication-service, requests/second: average 2.80095, maximum 2.80678 at 2026-12-30T14:09:13Z, last 2.80338.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.80338,\"first\":2.7966,\"average\":2.80095,\"maximum\":2.80678,\"minimum\":2.7966,\"maximumAt\":\"2026-12-30T14:09:13.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0.2,\"ignoredSampleCount\":0}}},{\"id\":\"E9\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:12:58.632+00:00\",\"summary\":\"ErrorRate of orders-service, 5xx responses/second: average 0.117336, maximum 0.466676 at 2026-12-30T14:12:58Z, last 0.466676.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.466676,\"first\":0,\"average\":0.117336,\"maximum\":0.466676,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E10\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:10:03.708312+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5026,\\u0022\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5026,\\u0022traceId\\u0022:\\u00224776cd389ba6af9bc6e1750b13e445fa\\u0022,\\u0022spanId\\u0022:\\u0022e4fc21ec5b79223c\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:10:03.7083121\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E11\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:12:58.632+00:00\",\"summary\":\"Latency of api-gateway, seconds (95th percentile): average 2.51296, maximum 6.68923 at 2026-12-30T14:12:58Z, last 6.68923.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":6.68923,\"first\":0.408951,\"average\":2.51296,\"maximum\":6.68923,\"minimum\":0.406566,\"maximumAt\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":1535.7,\"ignoredSampleCount\":0}}},{\"id\":\"E12\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:08:28.632+00:00\",\"summary\":\"RequestRate of orders-service, requests/second: average 2.79028, maximum 2.80341 at 2026-12-30T14:08:28Z, last 2.77853.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.77853,\"first\":2.7966,\"average\":2.79028,\"maximum\":2.80341,\"minimum\":2.77313,\"maximumAt\":\"2026-12-30T14:08:28.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.6,\"ignoredSampleCount\":0}}},{\"id\":\"E13\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:06:58.632+00:00\",\"summary\":\"ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:06:58Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:06:58.632\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E14\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:10:04.747937+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:15,\\u0022traceId\\u0022:\\u0022976f9a8bc899c34\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:15,\\u0022traceId\\u0022:\\u0022976f9a8bc899c3468f4b08e4671df4fd\\u0022,\\u0022spanId\\u0022:\\u0022c9436caab7ff67b2\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:10:04.7479373\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E15\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:11:28.632+00:00\",\"summary\":\"Latency of payment-service, seconds (95th percentile): average 0.241537, maximum 0.241578 at 2026-12-30T14:11:28Z, last 0.241471.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.241471,\"first\":0.241576,\"average\":0.241537,\"maximum\":0.241578,\"minimum\":0.241471,\"maximumAt\":\"2026-12-30T14:11:28.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E16\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:08:28.632+00:00\",\"summary\":\"RequestRate of inventory-service, requests/second: average 1.74712, maximum 1.76272 at 2026-12-30T14:08:28Z, last 1.72877.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.72877,\"first\":1.76271,\"average\":1.74712,\"maximum\":1.76272,\"minimum\":1.72471,\"maximumAt\":\"2026-12-30T14:08:28.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-1.9,\"ignoredSampleCount\":0}}},{\"id\":\"E17\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:06:58.632+00:00\",\"summary\":\"ErrorRate of payment-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:06:58Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:06:58.632\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E18\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:10:15.537675+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5016\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5016,\\u0022traceId\\u0022:\\u0022222254fad38c0c09f21b2a4b38bea691\\u0022,\\u0022spanId\\u0022:\\u0022c56d17a003997bd5\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:10}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:10:15.5376754\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E19\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:07:43.632+00:00\",\"summary\":\"Latency of order-processor, seconds (95th percentile): average 0.0237985, maximum 0.0238515 at 2026-12-30T14:07:43Z, last 0.0238511.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0238511,\"first\":0.0238511,\"average\":0.0237985,\"maximum\":0.0238515,\"minimum\":0.02375,\"maximumAt\":\"2026-12-30T14:07:43.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E20\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:08:43.632+00:00\",\"summary\":\"RequestRate of payment-service, requests/second: average 1.23214, maximum 1.36272 at 2026-12-30T14:08:43Z, last 0.871183.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.871183,\"first\":1.35932,\"average\":1.23214,\"maximum\":1.36272,\"minimum\":0.871183,\"maximumAt\":\"2026-12-30T14:08:43.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-35.9,\"ignoredSampleCount\":0}}},{\"id\":\"E21\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:06:58.632+00:00\",\"summary\":\"ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:06:58Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:06:58.632\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E22\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:10:26.024673+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5006\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5006,\\u0022traceId\\u0022:\\u00222d9b7b4b62756ff50f54ab44cca118cd\\u0022,\\u0022spanId\\u0022:\\u0022f31fea914c5f1545\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:7}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:10:26.0246738\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E23\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:07:43.632+00:00\",\"summary\":\"Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T14:07:43Z, last 0.02375.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.02375,\"first\":0.02375,\"average\":0.02375,\"maximum\":0.02375,\"minimum\":0.02375,\"maximumAt\":\"2026-12-30T14:07:43.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E24\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:08:43.632+00:00\",\"summary\":\"RequestRate of order-processor, requests/second: average 0.800136, maximum 0.803395 at 2026-12-30T14:08:43Z, last 0.799997.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:12:58.632\\u002B00:00\",\"from\":\"2026-12-30T14:06:58.632\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.799997,\"first\":0.799997,\"average\":0.800136,\"maximum\":0.803395,\"minimum\":0.796605,\"maximumAt\":\"2026-12-30T14:08:43.632\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E25\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:10:37.233672+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5028\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5028,\\u0022traceId\\u0022:\\u002281cedc47565c3595685a7e9aea4c8071\\u0022,\\u0022spanId\\u0022:\\u00223d82dff8e3344229\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:12}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:10:37.2336722\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E26\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:10:47.72067+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5018\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5018,\\u0022traceId\\u0022:\\u00228b3b0398e54598808993ff967e2ff3bc\\u0022,\\u0022spanId\\u0022:\\u00225435b3d92cfac995\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:11}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:10:47.7206707\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E27\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:10:58.990795+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5014,\\u0022\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5014,\\u0022traceId\\u0022:\\u0022df736393d92c5d21e099d2ea9dda5b58\\u0022,\\u0022spanId\\u0022:\\u002272153ecc7c9b02c1\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:12}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:10:58.9907953\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E28\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:11:09.544667+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5031\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5031,\\u0022traceId\\u0022:\\u0022eae78ae46815c00cffd253e531bdcd9c\\u0022,\\u0022spanId\\u0022:\\u0022cc4a7b310d9691ea\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:8}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:11:09.5446677\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E29\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:11:20.021666+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5020\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5020,\\u0022traceId\\u0022:\\u0022f45ab135f6fe23f71f0bd3e0c4a03fe0\\u0022,\\u0022spanId\\u0022:\\u0022effc4f1a555c2158\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:10}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:11:20.0216661\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E30\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:11:25.786766+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:28,\\u0022traceId\\u0022:\\u0022c20deb69a7e652c\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:28,\\u0022traceId\\u0022:\\u0022c20deb69a7e652caa7dec54fdc1bae99\\u0022,\\u0022spanId\\u0022:\\u002242e507010ebd5356\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:11:25.7867665\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E31\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:11:31.279783+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5013,\\u0022\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5013,\\u0022traceId\\u0022:\\u0022488d1230ebe5e9987811a636e34ba784\\u0022,\\u0022spanId\\u0022:\\u00228bc50dd7b121a786\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:12}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:11:31.2797832\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E32\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:11:41.828662+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5033\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5033,\\u0022traceId\\u0022:\\u00225200398179ce4c83974a2731772e19c7\\u0022,\\u0022spanId\\u0022:\\u00225b12176a36f7dfab\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:11:41.8286629\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E33\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:11:52.304661+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5023\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5023,\\u0022traceId\\u0022:\\u00225d7360d208b7af6eb783a82c0b128c0b\\u0022,\\u0022spanId\\u0022:\\u00227ec4eb537fbe6f19\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:12}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:11:52.3046615\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E34\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:12:03.464771+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5009,\\u0022\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022GetProduct\\u0022,\\u0022route\\u0022:\\u0022GET /products/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5009,\\u0022traceId\\u0022:\\u0022b1a6c0cdfd9e750f0f897b8229bcf4af\\u0022,\\u0022spanId\\u0022:\\u0022a475dce2e6a74c4b\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:10}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:12:03.4647712\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E35\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:12:14.516324+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5028\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5028,\\u0022traceId\\u0022:\\u002242980ee5cf866fc8fff6dd64c4cf5fdd\\u0022,\\u0022spanId\\u0022:\\u00220450caf83e6396ba\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:8}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:12:14.5163248\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E36\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:12:25.806323+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5019\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5019,\\u0022traceId\\u0022:\\u002296c56ee1c36d34695afcb1bce279c789\\u0022,\\u0022spanId\\u0022:\\u002242b3bf57d537b99c\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:13}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:12:25.8063234\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E37\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:12:36.289322+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5011\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5011,\\u0022traceId\\u0022:\\u0022a03e953152569754773531b5765d3ac5\\u0022,\\u0022spanId\\u0022:\\u0022706592481efe530c\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:11}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:12:36.289322\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E38\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:12:37.045776+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:48,\\u0022traceId\\u0022:\\u00222cf74fa15d49e018d805531a47feec52\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:48,\\u0022traceId\\u0022:\\u00222cf74fa15d49e018d805531a47feec52\\u0022,\\u0022spanId\\u0022:\\u002236881961e697463f\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:12:37.0457766\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E39\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:12:47.50632+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5031\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5031,\\u0022traceId\\u0022:\\u0022f571f62d463d5df5d03b050b9507a269\\u0022,\\u0022spanId\\u0022:\\u0022bac887afb5d280f0\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:10}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:12:47.5063203\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E40\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:12:57.996318+00:00\",\"summary\":\"Error from inventory-service: {\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5024\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\\u0022,\\u0022operation\\u0022:\\u0022ReserveStock\\u0022,\\u0022route\\u0022:\\u0022POST /reservations\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5024,\\u0022traceId\\u0022:\\u0022ffde1d7ed525c0e0f174850828eb14b4\\u0022,\\u0022spanId\\u0022:\\u0022d17b5b90fe99075d\\u0022,\\u0022errorCode\\u0022:\\u0022DB_POOL_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022Npgsql.NpgsqlException: The connection pool has been exhausted\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"inventory-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:12:57.9963188\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"inventory-service\",\"environment\":\"demo\",\"service_name\":\"inventory-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}}],\"collectionMetadata\":{\"totalEvidenceCount\":40,\"includedEvidenceCount\":40,\"sources\":[{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"RequestRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"ErrorRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"Latency\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"provider\":\"Loki\",\"signal\":\"ErrorLogs\",\"outcome\":\"Collected\",\"itemCount\":22}],\"limitations\":[]}}",
+        "purpose": "Analysis",
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T14:13:13.583365+00:00",
+        "evidence_ids": [
+          "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+          "01a2c74c-3f27-7420-bfa0-f1786a472ed4",
+          "01a2c74c-3f04-764d-854f-3522105a3127",
+          "01a2c74c-3efc-7f5d-8a6f-018588edce0b",
+          "01a2c74c-3f00-7064-b6c7-9e1cd99878e8",
+          "01a2c74c-3f27-7261-bdf6-ce270e06075f",
+          "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+          "01a2c74c-3efc-7b90-9cd1-f0d8af8737f6",
+          "01a2c74c-3f00-7750-88d4-511dbd5e8048",
+          "01a2c74c-3f27-704b-b14c-b2891515889a",
+          "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee",
+          "01a2c74c-3efc-7554-ac80-d2c92e7d5ba3",
+          "01a2c74c-3f00-7b03-8834-af7f9c0cc940",
+          "01a2c74c-3f27-76fd-95a4-c1124037681e",
+          "01a2c74c-3f04-7d5d-b5d0-8215fa361a36",
+          "01a2c74c-3efc-7780-97f6-f41c00107778",
+          "01a2c74c-3f00-7020-8c49-d80377934074",
+          "01a2c74c-3f27-7dbc-89f4-dfa27980a387",
+          "01a2c74c-3f04-735f-8e6f-8301f2a75b72",
+          "01a2c74c-3efc-7497-82e2-b487f055e083",
+          "01a2c74c-3f00-7e6c-9ead-7b3b103b4e1f",
+          "01a2c74c-3f27-723f-9eac-e6ce47b794f8",
+          "01a2c74c-3f04-70f5-bfa6-6c204c9625b1",
+          "01a2c74c-3efc-72f0-9844-5e734ae5fcf3",
+          "01a2c74c-3f27-7da6-a7ce-8d7aea7cfcc2",
+          "01a2c74c-3f27-77f6-a3ec-f77af49ab20e",
+          "01a2c74c-3f27-7fa2-9125-d4c150300c11",
+          "01a2c74c-3f27-77ff-a47d-019e225a8cab",
+          "01a2c74c-3f27-734b-918f-c5d241b066ff",
+          "01a2c74c-3f27-79ff-812e-8a9ef493fe81",
+          "01a2c74c-3f27-743c-bb08-c0088b23dd5a",
+          "01a2c74c-3f27-79c0-9134-4e40f0683b6a",
+          "01a2c74c-3f27-7e86-a085-ea318f8f1e0b",
+          "01a2c74c-3f27-776a-b20c-8694521b48c8",
+          "01a2c74c-3f27-7bc9-a8c4-0aeb5d236410",
+          "01a2c74c-3f27-7ceb-ae0b-c9f3227537f1",
+          "01a2c74c-3f27-7c84-a129-2c92fb23b128",
+          "01a2c74c-3f27-7f5e-a9e4-b30f5b095954",
+          "01a2c74c-3f27-799b-8457-3dd115bb2209",
+          "01a2c74c-3f27-7ba2-bc7c-b138ac54915f"
+        ],
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "prompt_version": "investigation-analysis.v6",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7"
+      }
+    ],
+    "investigation_results": [
+      {
+        "id": "01a2c74d-4984-71d4-8885-f451b03d3e65",
+        "model": "claude-sonnet-5-6",
+        "content": {
+          "impact": [
+            {
+              "description": "At 14:12:58 UTC, api-gateway returned about 0.60 server errors per second at a rate of about 3.97 requests per second, roughly 15 percent. The average over the period was 0.15 errors per second.",
+              "evidenceIds": [
+                "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+                "01a2c74c-3efc-7f5d-8a6f-018588edce0b"
+              ]
+            },
+            {
+              "description": "At 14:12:58 UTC, orders-service returned about 0.47 server errors per second at a rate of about 2.78 requests per second, roughly 17 percent.",
+              "evidenceIds": [
+                "01a2c74c-3f00-7750-88d4-511dbd5e8048",
+                "01a2c74c-3efc-7554-ac80-d2c92e7d5ba3"
+              ]
+            },
+            {
+              "description": "At 14:12:58 UTC, inventory-service returned about 0.60 server errors per second at a rate of about 1.73 requests per second, roughly 35 percent. Failed requests in the logs include reading a product and reserving stock.",
+              "evidenceIds": [
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8",
+                "01a2c74c-3efc-7780-97f6-f41c00107778",
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7dbc-89f4-dfa27980a387"
+              ]
+            },
+            {
+              "description": "The 95th percentile response time (5 percent of requests were slower) of api-gateway rose from about 0.41 seconds at the start of the period to 6.69 seconds at its end.",
+              "evidenceIds": [
+                "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee"
+              ]
+            }
+          ],
+          "summary": "The evidence shows slow responses and server errors on 2026-12-30, still at their highest when the collected period ended at 14:12:58 UTC (Coordinated Universal Time). The most likely cause is that the stock component, inventory-service, had all 20 of its database connections in use, so product and stock reservation requests failed after waiting 5 seconds. At the end of the period, orders-service returned about 0.47 server errors per second out of about 2.8 requests per second. Why the connections stayed in use is not known, and the link from inventory-service to failed orders is not shown directly.",
+          "findings": [
+            {
+              "title": "Database connection pool of inventory-service was full",
+              "importance": "High",
+              "description": "Log lines from 14:10:03 to 14:12:57 UTC report that all 20 connections were in use and that requests timed out after 5,000 milliseconds. Several lines carry a field named similarSinceLast, which suggests that not every similar error was logged separately.",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7dbc-89f4-dfa27980a387",
+                "01a2c74c-3f27-7da6-a7ce-8d7aea7cfcc2",
+                "01a2c74c-3f27-776a-b20c-8694521b48c8",
+                "01a2c74c-3f27-7ba2-bc7c-b138ac54915f"
+              ]
+            },
+            {
+              "title": "Response times and server errors rose in three services",
+              "importance": "High",
+              "description": "inventory-service, orders-service and api-gateway each had higher response times and server error rates at the end of the period than at the start.",
+              "evidenceIds": [
+                "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+                "01a2c74c-3f04-764d-854f-3522105a3127",
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8",
+                "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+                "01a2c74c-3f00-7750-88d4-511dbd5e8048",
+                "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee"
+              ]
+            },
+            {
+              "title": "Incoming traffic stayed steady",
+              "importance": "Medium",
+              "description": "The request rate stayed between 3.97 and 4.01 per second for api-gateway and between 1.72 and 1.76 per second for inventory-service. No traffic increase is visible.",
+              "evidenceIds": [
+                "01a2c74c-3efc-7f5d-8a6f-018588edce0b",
+                "01a2c74c-3efc-7780-97f6-f41c00107778"
+              ]
+            },
+            {
+              "title": "Other services showed no server errors",
+              "importance": "Medium",
+              "description": "authentication-service, order-processor and payment-service returned no server errors, and their response times stayed level.",
+              "evidenceIds": [
+                "01a2c74c-3f00-7b03-8834-af7f9c0cc940",
+                "01a2c74c-3f04-7d5d-b5d0-8215fa361a36",
+                "01a2c74c-3f00-7020-8c49-d80377934074",
+                "01a2c74c-3f04-735f-8e6f-8301f2a75b72",
+                "01a2c74c-3f00-7e6c-9ead-7b3b103b4e1f",
+                "01a2c74c-3f04-70f5-bfa6-6c204c9625b1"
+              ]
+            },
+            {
+              "title": "Request rate of payment-service fell",
+              "importance": "Medium",
+              "description": "The request rate of payment-service fell from 1.36 per second at the start to 0.87 per second at the end. A link to failing orders is possible, but the evidence does not show it directly.",
+              "evidenceIds": [
+                "01a2c74c-3efc-7497-82e2-b487f055e083"
+              ]
+            },
+            {
+              "title": "Some clients closed connections at api-gateway",
+              "importance": "Low",
+              "description": "api-gateway logged status 499 (the client closed the connection) on order status and order detail requests after 15 to 48 milliseconds. The first such line collected is from 14:07:29 UTC. No link to the long waits or the failed orders is visible.",
+              "evidenceIds": [
+                "01a2c74c-3f27-7420-bfa0-f1786a472ed4",
+                "01a2c74c-3f27-7261-bdf6-ce270e06075f",
+                "01a2c74c-3f27-76fd-95a4-c1124037681e",
+                "01a2c74c-3f27-79ff-812e-8a9ef493fe81",
+                "01a2c74c-3f27-7f5e-a9e4-b30f5b095954"
+              ]
+            }
+          ],
+          "timeline": [
+            {
+              "time": "2026-12-30T14:06:58+00:00",
+              "description": "The 95th percentile response time of inventory-service was 0.037 seconds, and it returned no server errors.",
+              "evidenceIds": [
+                "01a2c74c-3f04-764d-854f-3522105a3127",
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:10:03+00:00",
+              "description": "The earliest collected database connection timeout of inventory-service was logged, on a request to read a product.",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:10:15+00:00",
+              "description": "The earliest collected database connection timeout on a stock reservation request was logged.",
+              "evidenceIds": [
+                "01a2c74c-3f27-7dbc-89f4-dfa27980a387"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:12:57+00:00",
+              "description": "A stock reservation request was still failing with a database connection timeout.",
+              "evidenceIds": [
+                "01a2c74c-3f27-7ba2-bc7c-b138ac54915f"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:12:58+00:00",
+              "description": "inventory-service reached its highest values of the period: 7.15 seconds response time (95th percentile) and 0.60 server errors per second.",
+              "evidenceIds": [
+                "01a2c74c-3f04-764d-854f-3522105a3127",
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:12:58+00:00",
+              "description": "orders-service reached its highest values of the period: 6.77 seconds response time (95th percentile) and 0.47 server errors per second.",
+              "evidenceIds": [
+                "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+                "01a2c74c-3f00-7750-88d4-511dbd5e8048"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:12:58+00:00",
+              "description": "api-gateway reached its highest values of the period: 6.69 seconds response time (95th percentile) and 0.60 server errors per second.",
+              "evidenceIds": [
+                "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee",
+                "01a2c74c-3f00-74b9-98ab-32f1dace8302"
+              ]
+            }
+          ],
+          "causeChain": [
+            {
+              "statement": "order and product requests ended in server errors after long waits",
+              "evidenceIds": [
+                "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+                "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+                "01a2c74c-3f00-7750-88d4-511dbd5e8048",
+                "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee",
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8"
+              ],
+              "explanation": "Server errors rose from zero in api-gateway, the entry point of the shop, and in orders-service. Their slowest response times also rose to almost 7 seconds. The errors at the entry point match those of inventory-service in average and maximum, which points to inventory-service. That orders-service depends on inventory-service is an assumption."
+            },
+            {
+              "statement": "inventory-service gave up on product and reservation requests after 5 seconds",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7dbc-89f4-dfa27980a387",
+                "01a2c74c-3f27-7fa2-9125-d4c150300c11",
+                "01a2c74c-3f27-7ba2-bc7c-b138ac54915f",
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8",
+                "01a2c74c-3f04-764d-854f-3522105a3127"
+              ],
+              "explanation": "Its logs show requests to read a product and to reserve stock ending with status 503 after about 5,000 milliseconds. The logged reason is a timeout while waiting for a database connection. This points to a lack of free connections."
+            },
+            {
+              "statement": "all 20 database connections of inventory-service were in use",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-723f-9eac-e6ce47b794f8",
+                "01a2c74c-3f27-743c-bb08-c0088b23dd5a",
+                "01a2c74c-3f27-799b-8457-3dd115bb2209"
+              ],
+              "explanation": "The log lines state that all 20 connections of the pool, the shared set of database connections, were in use. This is the deepest cause that the evidence shows. What kept the connections busy is not shown and remains the open root cause question."
+            }
+          ],
+          "hypotheses": [
+            {
+              "id": "hypothesis-1",
+              "title": "Exhausted database connection pool in inventory-service",
+              "reasoning": "The logs state the full pool and the timeout directly, for both product reads and stock reservations. This explains slow and failing product pages if those pages use the product request. It explains failing orders if ordering needs a stock reservation. Both dependencies are assumptions, since no trace across services was supplied. Traffic stayed steady, so more demand is unlikely to have filled the pool. The reason the connections stayed in use is not shown.",
+              "confidence": "Medium",
+              "description": "inventory-service fails to answer product and reservation requests because all 20 database connections in its pool are in use.",
+              "wouldConfirm": [
+                "Request traces show failed orders and product pages waiting on the inventory-service requests that returned status 503.",
+                "Connection pool metrics show 20 of 20 connections in use while the errors occurred."
+              ],
+              "wouldDisprove": [
+                "Traces show that failed orders and product pages did not call inventory-service, or failed at another step."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7dbc-89f4-dfa27980a387",
+                "01a2c74c-3f27-7ba2-bc7c-b138ac54915f",
+                "01a2c74c-3f04-764d-854f-3522105a3127",
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8",
+                "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+                "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+                "01a2c74c-3f00-7750-88d4-511dbd5e8048"
+              ],
+              "contradictingEvidenceIds": []
+            },
+            {
+              "id": "hypothesis-2",
+              "title": "Slow or blocked database work holds the connections",
+              "reasoning": "A full pool with steady traffic fits database operations that take much longer than usual. No database metric, query log or lock information was supplied, so this is an untested explanation of why the pool was full.",
+              "confidence": "Low",
+              "description": "inventory-service cannot free connections because slow queries or database locks keep them busy, so new requests time out.",
+              "wouldConfirm": [
+                "Database session data shows long-running queries or lock waits on inventory-service connections from the time of the errors."
+              ],
+              "wouldDisprove": [
+                "Database data shows short query times and no lock waits while the pool was full."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f04-764d-854f-3522105a3127",
+                "01a2c74c-3efc-7780-97f6-f41c00107778"
+              ],
+              "contradictingEvidenceIds": []
+            },
+            {
+              "id": "hypothesis-3",
+              "title": "Connections are not returned to the pool",
+              "reasoning": "A full pool with steady traffic also fits a connection leak or transactions left open. No code, release or session data was supplied, so nothing separates this from slow database work.",
+              "confidence": "Low",
+              "description": "inventory-service fails to return database connections to its pool after use, or keeps transactions open, so no connection is free.",
+              "wouldConfirm": [
+                "The database shows many idle sessions, or sessions idle in an open transaction, that belong to inventory-service."
+              ],
+              "wouldDisprove": [
+                "All 20 connections are shown to be actively running queries or waiting for locks."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3efc-7780-97f6-f41c00107778"
+              ],
+              "contradictingEvidenceIds": []
+            }
+          ],
+          "limitations": [
+            "The collection reported no limitations of its own.",
+            "The evidence covers only 14:06:58 to 14:12:58 UTC.",
+            "Metrics are summaries of the period, so the course of the values between start and end is not known.",
+            "No traces, database metrics, change records or logs from orders-service were supplied.",
+            "The highest response time of inventory-service (7.15 seconds, 95th percentile) is above the durations of about 5 seconds in its error logs. The evidence does not show whether other requests were slower or whether this comes from how the percentile is estimated."
+          ],
+          "correlations": [
+            {
+              "title": "Matching server error rates at the entry point and in inventory-service",
+              "confidence": "Medium",
+              "description": "api-gateway and inventory-service have the same average (0.152 per second) and maximum (0.603 per second) server error rates. This suggests that the same failed requests are counted in both, but it does not prove it.",
+              "evidenceIds": [
+                "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+                "01a2c74c-3f00-7064-b6c7-9e1cd99878e8"
+              ],
+              "relationship": "SharedAttribute"
+            },
+            {
+              "title": "Response times high in three services at the same time",
+              "confidence": "Medium",
+              "description": "inventory-service, orders-service and api-gateway all reached their highest response times, between 6.7 and 7.1 seconds, at 14:12:58 UTC.",
+              "evidenceIds": [
+                "01a2c74c-3f04-764d-854f-3522105a3127",
+                "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+                "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee"
+              ],
+              "relationship": "TemporalCorrelation"
+            },
+            {
+              "title": "Fewer payment requests while order errors rose",
+              "confidence": "Low",
+              "description": "The payment-service request rate was at its lowest at the end of the period, when orders-service server errors were at their highest.",
+              "evidenceIds": [
+                "01a2c74c-3efc-7497-82e2-b487f055e083",
+                "01a2c74c-3f00-7750-88d4-511dbd5e8048"
+              ],
+              "relationship": "TemporalCorrelation"
+            }
+          ],
+          "evidenceNames": {
+            "E1": "01a2c74c-3f00-74b9-98ab-32f1dace8302",
+            "E2": "01a2c74c-3f27-7420-bfa0-f1786a472ed4",
+            "E3": "01a2c74c-3f04-764d-854f-3522105a3127",
+            "E4": "01a2c74c-3efc-7f5d-8a6f-018588edce0b",
+            "E5": "01a2c74c-3f00-7064-b6c7-9e1cd99878e8",
+            "E6": "01a2c74c-3f27-7261-bdf6-ce270e06075f",
+            "E7": "01a2c74c-3f04-7050-b6f4-84c0066d5b25",
+            "E8": "01a2c74c-3efc-7b90-9cd1-f0d8af8737f6",
+            "E9": "01a2c74c-3f00-7750-88d4-511dbd5e8048",
+            "E10": "01a2c74c-3f27-704b-b14c-b2891515889a",
+            "E11": "01a2c74c-3f04-7554-b7d6-d79e4d09e5ee",
+            "E12": "01a2c74c-3efc-7554-ac80-d2c92e7d5ba3",
+            "E13": "01a2c74c-3f00-7b03-8834-af7f9c0cc940",
+            "E14": "01a2c74c-3f27-76fd-95a4-c1124037681e",
+            "E15": "01a2c74c-3f04-7d5d-b5d0-8215fa361a36",
+            "E16": "01a2c74c-3efc-7780-97f6-f41c00107778",
+            "E17": "01a2c74c-3f00-7020-8c49-d80377934074",
+            "E18": "01a2c74c-3f27-7dbc-89f4-dfa27980a387",
+            "E19": "01a2c74c-3f04-735f-8e6f-8301f2a75b72",
+            "E20": "01a2c74c-3efc-7497-82e2-b487f055e083",
+            "E21": "01a2c74c-3f00-7e6c-9ead-7b3b103b4e1f",
+            "E22": "01a2c74c-3f27-723f-9eac-e6ce47b794f8",
+            "E23": "01a2c74c-3f04-70f5-bfa6-6c204c9625b1",
+            "E24": "01a2c74c-3efc-72f0-9844-5e734ae5fcf3",
+            "E25": "01a2c74c-3f27-7da6-a7ce-8d7aea7cfcc2",
+            "E26": "01a2c74c-3f27-77f6-a3ec-f77af49ab20e",
+            "E27": "01a2c74c-3f27-7fa2-9125-d4c150300c11",
+            "E28": "01a2c74c-3f27-77ff-a47d-019e225a8cab",
+            "E29": "01a2c74c-3f27-734b-918f-c5d241b066ff",
+            "E30": "01a2c74c-3f27-79ff-812e-8a9ef493fe81",
+            "E31": "01a2c74c-3f27-743c-bb08-c0088b23dd5a",
+            "E32": "01a2c74c-3f27-79c0-9134-4e40f0683b6a",
+            "E33": "01a2c74c-3f27-7e86-a085-ea318f8f1e0b",
+            "E34": "01a2c74c-3f27-776a-b20c-8694521b48c8",
+            "E35": "01a2c74c-3f27-7bc9-a8c4-0aeb5d236410",
+            "E36": "01a2c74c-3f27-7ceb-ae0b-c9f3227537f1",
+            "E37": "01a2c74c-3f27-7c84-a129-2c92fb23b128",
+            "E38": "01a2c74c-3f27-7f5e-a9e4-b30f5b095954",
+            "E39": "01a2c74c-3f27-799b-8457-3dd115bb2209",
+            "E40": "01a2c74c-3f27-7ba2-bc7c-b138ac54915f"
+          },
+          "schemaVersion": "1.2",
+          "plainExplanation": "The part of the shop that manages stock can use at most 20 connections to its database at the same time. All of them were busy, so new requests to show a product or reserve stock for an order waited about 5 seconds and then failed. This is the likely reason for the slow product pages and failed orders, but it is not confirmed. It is still unknown why the connections stayed busy.",
+          "problemStatement": "Customers of the sample shop reported that many orders failed after a long wait and that product pages were very slow or did not load. Between 14:06:58 and 14:12:58 UTC on 2026-12-30, the services api-gateway, orders-service and inventory-service showed rising response times and returned server errors, including status 503 (service unavailable) on product and stock reservation requests. At 14:12:58 UTC, orders-service returned about 0.47 server errors per second and api-gateway about 0.60 per second. The number of affected customers and orders is unconfirmed.",
+          "confidenceChanges": [],
+          "overallConfidence": {
+            "level": "Medium",
+            "explanation": "Logs directly show that the inventory-service connection pool was full and that requests failed as a result. The link to failed orders and product pages relies partly on matching metrics and assumed service dependencies. The reason the pool was full is unknown."
+          },
+          "missingInformation": [
+            {
+              "description": "What the 20 connections were doing while the pool was full",
+              "whyItMatters": "It identifies the root cause and separates slow database work from connections that are not returned.",
+              "suggestedSource": "Database session, query and lock data, and connection pool metrics"
+            },
+            {
+              "description": "When response times and errors started to rise",
+              "whyItMatters": "The metric summaries do not show the start time, which is needed to match the problem to a change.",
+              "suggestedSource": "Full Prometheus time series and logs from before 14:10 UTC"
+            },
+            {
+              "description": "Releases, configuration changes and jobs around the incident, including changes to the pool size",
+              "whyItMatters": "A change could explain why the pool became full.",
+              "suggestedSource": "Deployment history, configuration history and job scheduler"
+            },
+            {
+              "description": "How orders and product pages depend on inventory-service",
+              "whyItMatters": "The link between the pool errors and the reported problem is partly assumed.",
+              "suggestedSource": "Distributed traces and error logs of orders-service and api-gateway"
+            },
+            {
+              "description": "Number of failed orders and affected customers, and the state of orders that failed partway",
+              "whyItMatters": "It establishes the scope and shows whether any orders or reservations need follow-up.",
+              "suggestedSource": "Order and reservation records, and customer support reports"
+            },
+            {
+              "description": "Whether and when the errors ended",
+              "whyItMatters": "The collected data ends while the errors are at their highest.",
+              "suggestedSource": "Metrics and logs after 14:12:58 UTC"
+            }
+          ],
+          "recommendedActions": [
+            {
+              "area": "Data",
+              "type": "Diagnostic",
+              "title": "Find what holds the database connections",
+              "priority": "High",
+              "validation": "The session data shows whether the connections are running slow queries, waiting for locks or left unused.",
+              "description": "Inspect the database sessions of inventory-service while the pool is full. Record running queries and their age, lock waits, and sessions that are idle or idle in an open transaction.",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7ba2-bc7c-b138ac54915f"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2",
+                "hypothesis-3"
+              ]
+            },
+            {
+              "area": "Process",
+              "type": "Investigation",
+              "title": "Trace failed orders and product pages",
+              "priority": "High",
+              "validation": "The traces show whether these requests failed while calling inventory-service.",
+              "description": "Follow failed order and product requests across services, using the trace identifiers in the logs where traces exist.",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7dbc-89f4-dfa27980a387"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Process",
+              "type": "Investigation",
+              "title": "Check for changes before the errors",
+              "priority": "Medium",
+              "validation": "A change with a matching time is found, or the reviewed change records show none.",
+              "description": "Review releases, configuration changes, database maintenance and scheduled jobs that affected inventory-service or its database before 14:10 UTC.",
+              "evidenceIds": [
+                "01a2c74c-3f04-764d-854f-3522105a3127",
+                "01a2c74c-3f27-704b-b14c-b2891515889a"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2",
+                "hypothesis-3"
+              ]
+            },
+            {
+              "area": "Process",
+              "type": "Mitigation",
+              "title": "Release the held connections",
+              "priority": "High",
+              "validation": "Connection timeouts stop, and server error rates and response times return to their earlier levels and stay there.",
+              "description": "After the session data is recorded, restart inventory-service in a controlled way, or end the specific database sessions that block others. Risk: requests in progress fail and open transactions are rolled back. The problem can return if its source remains.",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7ba2-bc7c-b138ac54915f"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2",
+                "hypothesis-3"
+              ]
+            },
+            {
+              "area": "Guard",
+              "type": "Prevention",
+              "title": "Alert on connection pool use",
+              "priority": "Medium",
+              "validation": "A test that fills the pool in a non-production environment raises the alert.",
+              "description": "Add or verify an alert on connection pool use and on the DB_POOL_TIMEOUT error of inventory-service. The evidence does not show whether such an alert exists.",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a",
+                "01a2c74c-3f27-7dbc-89f4-dfa27980a387"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Configuration",
+              "type": "Prevention",
+              "title": "Limit how long a connection can be held",
+              "priority": "Medium",
+              "validation": "A load test shows free connections remaining and no DB_POOL_TIMEOUT errors.",
+              "description": "Check the time limits for queries and open transactions of inventory-service, and set suitable ones if they are missing. Then correct the query, lock or connection handling that the diagnosis identifies. A limit that is too short can cancel valid work.",
+              "evidenceIds": [
+                "01a2c74c-3f27-704b-b14c-b2891515889a"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2",
+                "hypothesis-3"
+              ]
+            }
+          ],
+          "severityAssessment": {
+            "level": "High",
+            "explanation": "Ordering and product viewing are core functions of a shop, and both show failures. At the end of the period, about 0.60 of about 3.97 requests per second at the entry point failed with a server error. The errors had not ended in the collected data. The number of customers affected is unknown."
+          }
+        },
+        "version": 1,
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T14:14:20.80426+00:00",
+        "duration_ms": 67229,
+        "input_tokens": 28622,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "output_tokens": 10171,
+        "prompt_version": "investigation-analysis.v6",
+        "schema_version": "1.2",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "total_evidence_count": 40,
+        "included_evidence_count": 40
+      }
+    ],
+    "rca_documents": [
+      {
+        "id": "01a2c74f-f799-7d3a-b398-ad4a9c669efb",
+        "impact": "Severity: high. Ordering and product viewing are core functions of a shop, and both show failures. At the end of the period, about 0.60 of about 3.97 requests per second at the entry point failed with a server error. The errors had not ended in the collected data. The number of customers affected is unknown.\n\n- At 14:12:58 UTC, api-gateway returned about 0.60 server errors per second at a rate of about 3.97 requests per second, roughly 15 percent. The average over the period was 0.15 errors per second. (Evidence 1, Evidence 7)\n- At 14:12:58 UTC, orders-service returned about 0.47 server errors per second at a rate of about 2.78 requests per second, roughly 17 percent. (Evidence 3, Evidence 8)\n- At 14:12:58 UTC, inventory-service returned about 0.60 server errors per second at a rate of about 1.73 requests per second, roughly 35 percent. Failed requests in the logs include reading a product and reserving stock. (Evidence 5, Evidence 9, Evidence 4)\n- The 95th percentile response time (5 percent of requests were slower) of api-gateway rose from about 0.41 seconds at the start of the period to 6.69 seconds at its end. (Evidence 10)",
+        "status": "Draft",
+        "actions": "Proposed. Nothing in this list has been done yet.\n\n- Release the held connections: After the session data is recorded, restart inventory-service in a controlled way, or end the specific database sessions that block others. Risk: requests in progress fail and open transactions are rolled back. The problem can return if its source remains. Success criterion: Connection timeouts stop, and server error rates and response times return to their earlier levels and stay there. (Evidence 4)",
+        "problem": "Customers of the sample shop reported that many orders failed after a long wait and that product pages were very slow or did not load. Between 14:06:58 and 14:12:58 UTC on 2026-12-30, the services api-gateway, orders-service and inventory-service showed rising response times and returned server errors, including status 503 (service unavailable) on product and stock reservation requests. At 14:12:58 UTC, orders-service returned about 0.47 server errors per second and api-gateway about 0.60 per second. The number of affected customers and orders is unconfirmed.",
+        "revision": 1,
+        "resources": "- Logs from Loki\n- Metrics from Prometheus",
+        "created_at": "2026-12-30T14:17:16.441003+00:00",
+        "updated_at": "2026-12-30T14:17:16.441003+00:00",
+        "approved_at": null,
+        "cause_chain": "Chain of causes, from the problem to the root cause:\n- order and product requests ended in server errors after long waits (Evidence 1, Evidence 2, Evidence 3) because\n- 2026-12-30 14:10:03 UTC: inventory-service gave up on product and reservation requests after 5 seconds (Evidence 4, Evidence 5, Evidence 6) because\n- 2026-12-30 14:10:03 UTC: all 20 database connections of inventory-service were in use (Evidence 4).\n\nRoot cause (likely, medium confidence, not confirmed yet):\ninventory-service fails to answer product and reservation requests because all 20 database connections in its pool are in use.",
+        "remediations": "Proposed. Nothing in this list has been done yet.\n\nGuards and alerts:\n- Alert on connection pool use: Add or verify an alert on connection pool use and on the DB_POOL_TIMEOUT error of inventory-service. The evidence does not show whether such an alert exists. Success criterion: A test that fills the pool in a non-production environment raises the alert. (Evidence 4)\n\nConfiguration changes:\n- Limit how long a connection can be held: Check the time limits for queries and open transactions of inventory-service, and set suitable ones if they are missing. Then correct the query, lock or connection handling that the diagnosis identifies. A limit that is too short can cancel valid work. Success criterion: A load test shows free connections remaining and no DB_POOL_TIMEOUT errors. (Evidence 4)\n\nDeployment sequence:\n1. Alert on connection pool use\n2. Limit how long a connection can be held",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "investigation": "2026-12-30, analysis of the collected evidence\n\nServer errors rose from zero in api-gateway, the entry point of the shop, and in orders-service. Their slowest response times also rose to almost 7 seconds. The errors at the entry point match those of inventory-service in average and maximum, which points to inventory-service. That orders-service depends on inventory-service is an assumption.\n\n> Evidence 1: api-gateway error rate [E1]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 0 per second to 0.603 per second, highest at 2026-12-30 14:12:58 UTC\n\n> Evidence 2: orders-service latency [E7]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 425 ms to 6.77 s, highest at 2026-12-30 14:12:58 UTC\n\n> Evidence 3: orders-service error rate [E9]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 0 per second to 0.467 per second, highest at 2026-12-30 14:12:58 UTC\n\nIts logs show requests to read a product and to reserve stock ending with status 503 after about 5,000 milliseconds. The logged reason is a timeout while waiting for a database connection. This points to a lack of free connections.\n\n> Evidence 4: inventory-service error log [E10, E18, E22, E25, E26 and 12 more]\n> Source: Loki\n> Time: 2026-12-30 14:10:03 to 2026-12-30 14:12:57 UTC, 17 collected lines\n> Message: \"Timed out after 5000 ms waiting for a database connection: all 20 connections of the pool are in use\"\n\n> Evidence 5: inventory-service error rate [E5]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 0 per second to 0.603 per second, highest at 2026-12-30 14:12:58 UTC\n\n> Evidence 6: inventory-service latency [E3]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 35.9 ms to 7.15 s, highest at 2026-12-30 14:12:58 UTC\n\nThe log lines state that all 20 connections of the pool, the shared set of database connections, were in use. This is the deepest cause that the evidence shows. What kept the connections busy is not shown and remains the open root cause question.\n\nSee Evidence 4.\n\nIn plain language:\nThe part of the shop that manages stock can use at most 20 connections to its database at the same time. All of them were busy, so new requests to show a product or reserve stock for an order waited about 5 seconds and then failed. This is the likely reason for the slow product pages and failed orders, but it is not confirmed. It is still unknown why the connections stayed busy.\n\nAssessment of the likely cause:\nThe logs state the full pool and the timeout directly, for both product reads and stock reservations. This explains slow and failing product pages if those pages use the product request. It explains failing orders if ordering needs a stock reservation. Both dependencies are assumptions, since no trace across services was supplied. Traffic stayed steady, so more demand is unlikely to have filled the pool. The reason the connections stayed in use is not shown.\n\nNeed to verify:\n- Request traces show failed orders and product pages waiting on the inventory-service requests that returned status 503.\n- Connection pool metrics show 20 of 20 connections in use while the errors occurred.\n\nWould rule it out:\n- Traces show that failed orders and product pages did not call inventory-service, or failed at another step.\n\nHypothesis: inventory-service cannot free connections because slow queries or database locks keep them busy, so new requests time out. Confidence: low. (Evidence 4, Evidence 6, Evidence 9)\n\nNeed to verify:\n- Database session data shows long-running queries or lock waits on inventory-service connections from the time of the errors.\n\nHypothesis: inventory-service fails to return database connections to its pool after use, or keeps transactions open, so no connection is free. Confidence: low. (Evidence 4, Evidence 9)\n\nNeed to verify:\n- The database shows many idle sessions, or sessions idle in an open transaction, that belong to inventory-service.\n\nNext checks:\n- Find what holds the database connections: Inspect the database sessions of inventory-service while the pool is full. Record running queries and their age, lock waits, and sessions that are idle or idle in an open transaction. Success criterion: The session data shows whether the connections are running slow queries, waiting for locks or left unused. (Evidence 4)\n- Trace failed orders and product pages: Follow failed order and product requests across services, using the trace identifiers in the logs where traces exist. Success criterion: The traces show whether these requests failed while calling inventory-service. (Evidence 4)\n- Check for changes before the errors: Review releases, configuration changes, database maintenance and scheduled jobs that affected inventory-service or its database before 14:10 UTC. Success criterion: A change with a matching time is found, or the reviewed change records show none. (Evidence 6, Evidence 4)\n\nOther evidence named in this document:\n\n> Evidence 7: api-gateway request rate [E4]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 3.97 per second to 4.01 per second, highest at 2026-12-30 14:08:28 UTC\n\n> Evidence 8: orders-service request rate [E12]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 2.77 per second to 2.8 per second, highest at 2026-12-30 14:08:28 UTC\n\n> Evidence 9: inventory-service request rate [E16]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 1.72 per second to 1.76 per second, highest at 2026-12-30 14:08:28 UTC\n\n> Evidence 10: api-gateway latency [E11]\n> Source: Prometheus\n> Time: 2026-12-30 14:06:58 to 2026-12-30 14:12:58 UTC\n> Values: 407 ms to 6.69 s, highest at 2026-12-30 14:12:58 UTC",
+        "open_questions": "- What the 20 connections were doing while the pool was full. Why it matters: It identifies the root cause and separates slow database work from connections that are not returned. Where to look: Database session, query and lock data, and connection pool metrics\n- When response times and errors started to rise. Why it matters: The metric summaries do not show the start time, which is needed to match the problem to a change. Where to look: Full Prometheus time series and logs from before 14:10 UTC\n- Releases, configuration changes and jobs around the incident, including changes to the pool size. Why it matters: A change could explain why the pool became full. Where to look: Deployment history, configuration history and job scheduler\n- How orders and product pages depend on inventory-service. Why it matters: The link between the pool errors and the reported problem is partly assumed. Where to look: Distributed traces and error logs of orders-service and api-gateway\n- Number of failed orders and affected customers, and the state of orders that failed partway. Why it matters: It establishes the scope and shows whether any orders or reservations need follow-up. Where to look: Order and reservation records, and customer support reports\n- Whether and when the errors ended. Why it matters: The collected data ends while the errors are at their highest. Where to look: Metrics and logs after 14:12:58 UTC\n\nLimits of this analysis:\n- The collection reported no limitations of its own.\n- The evidence covers only 14:06:58 to 14:12:58 UTC.\n- Metrics are summaries of the period, so the course of the values between start and end is not known.\n- No traces, database metrics, change records or logs from orders-service were supplied.\n- The highest response time of inventory-service (7.15 seconds, 95th percentile) is above the durations of about 5 seconds in its error logs. The evidence does not show whether other requests were slower or whether this comes from how the percentile is estimated.",
+        "result_version": 1,
+        "investigation_id": "01a2c74c-3b6a-7b7a-9ff7-26fc900449b7",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "updated_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "approved_by_user_id": null
+      }
+    ]
+  }
+}

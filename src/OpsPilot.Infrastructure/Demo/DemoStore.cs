@@ -120,40 +120,7 @@ internal sealed class DemoStore : IDemoStore
                     WHERE j.investigation_id = i.id AND j.status IN ('Pending', 'Processing'))
             """).ToListAsync(cancellationToken)];
 
-        // In foreign key order.
-        await this._context.Evidence
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.EvidenceRequests
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.EvidenceCollections
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.AnalysisRequests
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.AnalysisRuns
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.InvestigationResults
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.RcaDocuments
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.Jobs
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.Set<InvestigationIntegration>()
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.InvestigationId))
-            .ExecuteDeleteAsync(cancellationToken);
-        await this._context.IdempotencyRecords
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.ResourceId))
-            .ExecuteDeleteAsync(cancellationToken);
-        int removed = await this._context.Investigations
-            .Where(x => x.WorkspaceId == workspaceId && ids.Contains(x.Id))
-            .ExecuteDeleteAsync(cancellationToken);
+        int removed = await DemoInvestigations.DeleteAsync(this._context, workspaceId, ids, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return removed;

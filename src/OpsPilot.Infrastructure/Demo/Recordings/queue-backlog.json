@@ -1,0 +1,2463 @@
+{
+  "format": 1,
+  "incident": {
+    "id": "queue-backlog",
+    "name": "Late confirmations",
+    "service": "order-processor",
+    "summary": "Order confirmations arrive late.",
+    "symptoms": "Customers say that order confirmations arrive very late or not at all, and checking the confirmation status is slow.",
+    "whatHappens": "The mail provider that order-processor calls has become slow, so each confirmation takes seconds to send. Pending confirmations pile up and the status lookup slows down with them. A good analysis finds the slow mail provider behind the growing queue.",
+    "durationSeconds": 300
+  },
+  "investigationId": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+  "model": "claude-sonnet-5-6",
+  "recordedAt": "2026-12-30T14:49:02.595552+00:00",
+  "tables": {
+    "investigations": [
+      {
+        "id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "title": "Problem reported in the sample shop at 2026-12-30 14:41 UTC",
+        "impact": null,
+        "status": "Completed",
+        "created_at": "2026-12-30T14:48:16.589671+00:00",
+        "started_at": "2026-12-30T14:48:17.471652+00:00",
+        "updated_at": "2026-12-30T14:49:02.595599+00:00",
+        "description": "Customers say that order confirmations arrive very late or not at all, and checking the confirmation status is slow.",
+        "completed_at": "2026-12-30T14:49:02.595599+00:00",
+        "failure_code": null,
+        "service_name": null,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "failure_message": null,
+        "incident_ended_at": "2026-12-30T14:44:55.847343+00:00",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "incident_started_at": "2026-12-30T14:38:55.847343+00:00",
+        "main_result_version": null,
+        "cancellation_requested_at": null
+      }
+    ],
+    "investigation_integrations": [
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd"
+      },
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd"
+      }
+    ],
+    "evidence_collections": [
+      {
+        "query": "label_replace((sum by (service) (rate(http_requests_total{status=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status_code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code!=\"\"}[300s]))), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c76c-59d0-7875-9901-3a1bd9841dab",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:48:17.501644+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd"
+      },
+      {
+        "query": "label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_request_duration_seconds\", \"\", \"\") or on (service) label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_server_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_server_request_duration_seconds\", \"\", \"\")",
+        "job_id": "01a2c76c-59d0-7875-9901-3a1bd9841dab",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:48:17.50666+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd"
+      },
+      {
+        "query": "label_replace(sum by (service) (rate(http_requests_total{}[300s])), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_request_duration_seconds_count{}[300s])), \"__name__\", \"http_request_duration_seconds_count\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_server_request_duration_seconds_count{}[300s])), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c76c-59d0-7875-9901-3a1bd9841dab",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:48:17.495283+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd"
+      },
+      {
+        "query": "{service=~\".+\"} | regexp `(?i)\\b(?P<opspilot_word>error|exception|fatal|critical|panic)\\b` | level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or detected_level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or severity=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or (level=`` and severity=`` and detected_level=~`(unknown)?` and opspilot_word!=``) | drop opspilot_word",
+        "job_id": "01a2c76c-59d0-7875-9901-3a1bd9841dab",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 38,
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "withheld_count": 0,
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "01a2c76c-5d5d-72ec-b80c-31f5d8920867",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:38:55.847+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of orders-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.",
+        "created_at": "2026-12-30T14:48:17.501644+00:00",
+        "collected_at": "2026-12-30T14:48:17.501644+00:00",
+        "content_hash": "fb0e3ee1b1e11b8e7a6c8146c220745cb4b96beb2a5c551cb6bcffff6fbab208",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:38:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d5d-779c-8670-b7b2f789c7df",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:38:55.847+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of payment-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.",
+        "created_at": "2026-12-30T14:48:17.501644+00:00",
+        "collected_at": "2026-12-30T14:48:17.501644+00:00",
+        "content_hash": "b4ce577cb97bfef6747706ef8837890429b91c07006b2dd33c16f86a0d6ae077",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:38:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d5d-7a49-8676-8af7759945fb",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:38:55.847+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of api-gateway, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.",
+        "created_at": "2026-12-30T14:48:17.501644+00:00",
+        "collected_at": "2026-12-30T14:48:17.501644+00:00",
+        "content_hash": "26721d1de2af59ca68c8e8c942d2bad5ebb8c2fe256bbb17479f9a2587e7a060",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:38:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d5d-7b2f-84fc-74886115a218",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:38:55.847+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of inventory-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.",
+        "created_at": "2026-12-30T14:48:17.501644+00:00",
+        "collected_at": "2026-12-30T14:48:17.501644+00:00",
+        "content_hash": "3ce2c0958e3eeb112f07d5afef8d2089f9f5943728b0fb9b436db207ce6aa499",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:38:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d5d-7c8e-87bc-201e3c67b150",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:38:55.847+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.",
+        "created_at": "2026-12-30T14:48:17.501644+00:00",
+        "collected_at": "2026-12-30T14:48:17.501644+00:00",
+        "content_hash": "3c83ce2865c8089f9e1b38b1629a69fc27557657118f7346ee181572eb718693",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:38:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d5d-7f2f-acdd-d52353e62b13",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:38:55.847+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.",
+        "created_at": "2026-12-30T14:48:17.501644+00:00",
+        "collected_at": "2026-12-30T14:48:17.501644+00:00",
+        "content_hash": "df47cdb19244c57e87b2469986652ec71bb1b756b6491d17ee6b52a17385dd0a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:38:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d98-7133-a65a-f33b71ae748b",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":32,\"traceId\":\"e64ac0df804145b11a4b6c1ac57d1c65\",\"spanId\":\"b6764af692430734\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:39:44.0244473+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":32,\"traceId\":\"e64ac0df804145b11a4b6c1ac57d1c65\",\"spanId",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "6d88e8165555ede023151ef5e6c5785c70c1284a7105abc5ea155067f5042c65",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:39:44.024447+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d62-7c60-bde0-0b095ed443ff",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.02375,
+            "first": 0.02375,
+            "average": 0.02375,
+            "maximum": 0.02375,
+            "minimum": 0.02375,
+            "maximumAt": "2026-12-30T14:40:10.847+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T14:40:10Z, last 0.02375.",
+        "created_at": "2026-12-30T14:48:17.50666+00:00",
+        "collected_at": "2026-12-30T14:48:17.50666+00:00",
+        "content_hash": "2df905d51a106e6830e634f195ec07055f20b27e4f11db723df961bcb1ddb725",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:40:10.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d57-72bb-b02f-de9c5a27ce21",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.79661,
+            "first": 2.79996,
+            "average": 2.79944,
+            "maximum": 2.80673,
+            "minimum": 2.79657,
+            "maximumAt": "2026-12-30T14:40:55.847+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.1,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of authentication-service, requests/second: average 2.79944, maximum 2.80673 at 2026-12-30T14:40:55Z, last 2.79661.",
+        "created_at": "2026-12-30T14:48:17.495283+00:00",
+        "collected_at": "2026-12-30T14:48:17.495283+00:00",
+        "content_hash": "58dbce079b8b3711bc97239688f61f6dd882c2f6e9031d965090804ffcfe78d3",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:40:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d98-7fb7-9b6b-a2f6ef60ee1d",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":46,\"traceId\":\"78310bc0cd9d5dd52fa744515a7c329f\",\"spanId\":\"facaadf1ccc520e0\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:40:58.3048681+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":46,\"traceId\":\"78310bc0cd9d5dd52fa744515a7c329f\",\"spanId",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "9950d415219959c0b040f4392854329a03ae026826763bba6a991371e63dc18b",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:40:58.304868+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d57-7e84-91b8-8c5a31a9228d",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.79322,
+            "first": 0.799989,
+            "average": 0.797419,
+            "maximum": 0.803387,
+            "minimum": 0.79321,
+            "maximumAt": "2026-12-30T14:41:40.847+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.8,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of order-processor, requests/second: average 0.797419, maximum 0.803387 at 2026-12-30T14:41:40Z, last 0.79322.",
+        "created_at": "2026-12-30T14:48:17.495283+00:00",
+        "collected_at": "2026-12-30T14:48:17.495283+00:00",
+        "content_hash": "31c007ff97126d34b62b1b655d9c8faa99313fbad7c32ddf72cb6160246a4906",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:41:40.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d57-7f34-b908-9233c1b0f886",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 3.98644,
+            "first": 3.99995,
+            "average": 3.99686,
+            "maximum": 4.00677,
+            "minimum": 3.9864,
+            "maximumAt": "2026-12-30T14:41:40.847+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.3,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of api-gateway, requests/second: average 3.99686, maximum 4.00677 at 2026-12-30T14:41:40Z, last 3.98644.",
+        "created_at": "2026-12-30T14:48:17.495283+00:00",
+        "collected_at": "2026-12-30T14:48:17.495283+00:00",
+        "content_hash": "3e2e91afc5e3d6f8fe6a744db32ec35eef6ce02afca9c46eec7e43c0b1c8c979",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:41:40.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d98-744b-b9be-8777e261e155",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"ed724e1a3c1e327bf2c7983f84c72916\",\"errorCode\":\"MAIL_PROVIDER_SLOW\"}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:00.9346364+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"ed724e1a3c1e327bf2c7983f84c72916\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "8fe04e485b0b7d3639b8e784725f3e45e6a43aab4edace4f1aeec94dcb1f3c4b",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:00.934636+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7106-92ec-1ae509b551c7",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":452,\"traceId\":\"862a5517cf0fa9dcf4fe7d7263c7ce78\",\"spanId\":\"dd1dac92bfbcbcab\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:02.8863414+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":452,\"traceId\":\"862a5517cf0fa9",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "45c9ed001e69c8b74801fe3388fd65e4f31590e88daba9645f6684f152fe87db",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:02.886341+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 15 jobs pending, the oldest is 11 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\"}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:10.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 15 jobs pending, the oldest is 11 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\"}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "06d7343cd683254a63089703b42b3da556f2f83172b3d36dd87cac650b3cc4ff",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:10.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-71f7-acea-ed06c7d0ec6c",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"d8ae48a7f41788383f95521f327bfe0c\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":3}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:14.1933962+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"d8ae48a7f41788383f95521f327bfe0c\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "3994bff75bec3b63427c66c212ef6f4b5509559b405e143b2079d51d75862d5c",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:14.193396+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7bb4-a35f-1427d2095fe0",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 26 jobs pending, the oldest is 18 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:20.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 26 jobs pending, the oldest is 18 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "08402a60d3fa360b57f5c0d9be6668613d9d1b57f313761cd2df994b984edf55",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:20.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-73cb-a1c7-416cc95ef9c2",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"f3abe1c30312e4718263d8bc4e39e3b8\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:24.3091654+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"f3abe1c30312e4718263d8bc4e39e3b8\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "ba5ab108c0826bfb80bfbee141c8b8f5b23835c960b41f99e15a12af7ec8afce",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:24.309165+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7b9d-8ead-b327273c1fba",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 36 jobs pending, the oldest is 26 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:30.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 36 jobs pending, the oldest is 26 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "d7495622b174b417513363f39d07c5df22bc8e919e6d1fbf99ba7a0722266ea4",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:30.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-77e1-9509-0c6ec33ebdf5",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"0da97bde120e40aac5315e5a6af7c863\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:35.1818846+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"0da97bde120e40aac5315e5a6af7c863\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "f2dbfd06c2736dc3adb896af0a89912e032a4a9dced731cd05183c662acb2eae",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:35.181884+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-71b2-948f-07edf5cf4583",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 48 jobs pending, the oldest is 35 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:40.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 48 jobs pending, the oldest is 35 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "51e16c855e7bcd237b6d832ef93c1edc71e83c37738dd173e06c9807c7054ae9",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:40.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-70a9-9acd-a8fdd382b621",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"ae203bc1650833b1da32c6e18de4a601\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:46.1087376+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"ae203bc1650833b1da32c6e18de4a601\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "da84ae41c69b6f9b26c8605521cb5643d8917066abe2a46b8462fab4dfed31b0",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:46.108737+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7362-ab28-65b13b16bd59",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 58 jobs pending, the oldest is 43 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:50.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 58 jobs pending, the oldest is 43 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "3f09e5fa1d3ea9e48861e01386082370f605d1fafd218292f34ba7c384441b44",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:50.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-727b-9d89-0e529527a06c",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":1577,\"traceId\":\"19ed57ca45a1a56c7e1999d4234b2b34\",\"spanId\":\"c2f2a653215a2713\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:54.0597461+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":1577,\"traceId\":\"19ed57ca45a1a",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "e88abf6d2e258b0f9a19766ebed5fcfde49d3f00fa25e7bcee49312ef0db3a13",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:54.059746+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d62-7805-bf11-1ff6e50130b0",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.428472,
+            "first": 0.425181,
+            "average": 0.426171,
+            "maximum": 0.428793,
+            "minimum": 0.422462,
+            "maximumAt": "2026-12-30T14:42:55.847+00:00",
+            "sampleCount": 25,
+            "changePercent": 0.8,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of orders-service, seconds (95th percentile): average 0.426171, maximum 0.428793 at 2026-12-30T14:42:55Z, last 0.428472.",
+        "created_at": "2026-12-30T14:48:17.50666+00:00",
+        "collected_at": "2026-12-30T14:48:17.50666+00:00",
+        "content_hash": "655083eb59a6b84a57d43aa7ed71c6071a938f422f4f74ebf477e616cb388eaf",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:42:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d98-787b-b77c-89621140cea2",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"c824d5dc74048fea1b004c7caaa18ba5\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:42:59.8342781+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"c824d5dc74048fea1b004c7caaa18ba5\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "be0f3495b4efac080cd85b5c10be0b735f68d09f5f8a89ec4f06ff616e1da3f3",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:42:59.834278+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7c15-87b6-1c434c8e3846",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 69 jobs pending, the oldest is 51 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:00.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 69 jobs pending, the oldest is 51 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "c8c83f8890ac1374ce4230c0d1470c9ecf54f485a36d0dd10244f0cf54e7fb61",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:00.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-763d-bb60-5e2b7e83461a",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 82 jobs pending, the oldest is 59 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:10.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 82 jobs pending, the oldest is 59 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "8053e3ca2efc0622036fa8e555ecffdb0827f0365ecd36b180980188be913832",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:10.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d57-7972-b740-055ce2f8ffb9",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.79322,
+            "first": 2.79996,
+            "average": 2.79971,
+            "maximum": 2.80677,
+            "minimum": 2.79319,
+            "maximumAt": "2026-12-30T14:43:10.847+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of orders-service, requests/second: average 2.79971, maximum 2.80677 at 2026-12-30T14:43:10Z, last 2.79322.",
+        "created_at": "2026-12-30T14:48:17.495283+00:00",
+        "collected_at": "2026-12-30T14:48:17.495283+00:00",
+        "content_hash": "04c057a1e41e1b6d2db6c6a213ee9c9ffd23c310b9a2b2c285cd2ef7631ad49e",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:43:10.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d98-75a7-9c25-578248ab339e",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"2ce0a8a2e9fe4dd8979b2575502666b0\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:11.8631575+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"2ce0a8a2e9fe4dd8979b2575502666b0\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "fc04fdb19cadda899f56b8c14cfd5b15c4fea87d2733caa85b28fa05a421400f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:11.863157+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-704d-96cd-6a03f77bfa6f",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 92 jobs pending, the oldest is 67 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:20.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 92 jobs pending, the oldest is 67 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "d830e749cfbda0500e2c190d697d3588cfb96ae75f5cba7d71c455c8bc567d3b",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:20.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7b28-82c2-50b5c5c56f42",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"cd5d68853bf840e0ab9d8dfa73134446\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":3}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:26.8131614+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"cd5d68853bf840e0ab9d8dfa73134446\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "d8ca9e2d64f3293199379180811540bfb60d08bed6e171ec9d042ee915907672",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:26.813161+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7fa7-b9b2-571b1a3469ea",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 104 jobs pending, the oldest is 76 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:30.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 104 jobs pending, the oldest is 76 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "bfdbcb1013fa5f0bb3e53737a0a2824f4ae4e48b98ae5f76298c5cc82844df63",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:30.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-73d9-978b-278bb334a7ee",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":45,\"traceId\":\"6ab7dab7173dbbefe032e52c9df5ccc4\",\"spanId\":\"774c6e67e035558b\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:37.5317167+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":45,\"traceId\":\"6ab7dab7173dbbefe032e52c9df5ccc4\",\"spanId",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "07d2ca4d14be0cebca9858c93dd50381b543ce3623f74181b8b620fcb6eb2999",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:37.531716+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7def-bb01-fdba5ed62709",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 113 jobs pending, the oldest is 83 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:40.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 113 jobs pending, the oldest is 83 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "dbb4103e87806f07d6ffa18763bb5b60b4b5f6f786e060414a1bb775b9cdb925",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:40.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7f32-a3a7-b864eb05f781",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"321a3c4bb0f2ffce273865f21a981f52\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":3}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:42.4097941+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"321a3c4bb0f2ffce273865f21a981f52\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "a3cc35c522d57b857df096fbfb1e2830a5770924648470a4b9217331a2f475b7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:42.409794+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-76cc-b873-5eb361726f92",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 124 jobs pending, the oldest is 92 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:50.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 124 jobs pending, the oldest is 92 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "16d5de15b2f4a65706cfa5a19e79276157d83848388cb0642428a14223291334",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:50.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-75bd-a3e1-8059e2ae41bd",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"d397fc2d03edf2d53b39cd773d85fde8\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:43:53.1579961+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"d397fc2d03edf2d53b39cd773d85fde8\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "47d0a806da12bd8479fa705950e890fa74fc9cfc322f50a6ca5280028fc28538",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:43:53.157996+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7765-9d6e-84b04a40d27d",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 136 jobs pending, the oldest is 99 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:00.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 136 jobs pending, the oldest is 99 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "8107e909993bbc7b92c14f4e0980cb6492e6b1b7a1628e50590789c9e137169b",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:00.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-76ea-bf0a-feddc7cc6765",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"ed94954912e84e0e7e0753155a42e294\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:03.4841885+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"ed94954912e84e0e7e0753155a42e294\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "acce9bda643be40620d2eb911c1a72cf9e6dedefb6dd9c6b895ae867b4d8e468",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:03.484188+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7797-85c8-2b7881d46207",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 147 jobs pending, the oldest is 108 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:10.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 147 jobs pending, the oldest is 108 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "3851a6679293f4347cbcf80aff0a5ff7eb5a8e34fabb5fbbd4b7f73114634d82",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:10.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-79ca-b01f-f543ecd9548a",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"514b690f86e20cfdfca22c0f00c7bda7\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:16.2069718+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"514b690f86e20cfdfca22c0f00c7bda7\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "21a371cedc7d8a4d5e6a3e0e7c432dd5ca65555c8c0675ae68eb24040da4a7dc",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:16.206971+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7a90-90eb-c26ba46098b2",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 157 jobs pending, the oldest is 115 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:20.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 157 jobs pending, the oldest is 115 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "cfa23149f4e91274164fc48fa7c59b4d534c424b39b04cc0b3ab3e9273d68b86",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:20.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d57-77a2-a874-d4d9940b969e",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.35593,
+            "first": 1.3593,
+            "average": 1.35986,
+            "maximum": 1.36271,
+            "minimum": 1.35592,
+            "maximumAt": "2026-12-30T14:44:25.847+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of payment-service, requests/second: average 1.35986, maximum 1.36271 at 2026-12-30T14:44:25Z, last 1.35593.",
+        "created_at": "2026-12-30T14:48:17.495283+00:00",
+        "collected_at": "2026-12-30T14:48:17.495283+00:00",
+        "content_hash": "ba4aa42bd230353fc535552759cc72f027971ab1e131b8e8a8558ec93088dfbb",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:44:25.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d57-7de0-9268-5c6ce313794a",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.75932,
+            "first": 1.7593,
+            "average": 1.75945,
+            "maximum": 1.7661,
+            "minimum": 1.75252,
+            "maximumAt": "2026-12-30T14:44:25.847+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of inventory-service, requests/second: average 1.75945, maximum 1.7661 at 2026-12-30T14:44:25Z, last 1.75932.",
+        "created_at": "2026-12-30T14:48:17.495283+00:00",
+        "collected_at": "2026-12-30T14:48:17.495283+00:00",
+        "content_hash": "7a4385a598825499057bd619c5a5fc58b0e656b0daa3acff20ddf3f757baeb3a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:44:25.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d98-7f72-afc4-24d31e356f44",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"f2ce29f1d9ddff040ea4949223b49b35\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":3}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:30.2778095+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"f2ce29f1d9ddff040ea4949223b49b35\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "b026ab22341278e78352eb562cd11312bc0696873939d2da139fd90d529217a9",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:30.277809+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7460-af10-1d348e05dbc0",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 168 jobs pending, the oldest is 123 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:30.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 168 jobs pending, the oldest is 123 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "659089a9b1d5a2a9a5e69f17567247fe1b00455db729bca06090d7974d5bd53e",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:30.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7af8-b98d-d456bda879a7",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":42,\"traceId\":\"4c74a9bcbac2cc2a33b79466b1b2d882\",\"spanId\":\"fd830c5e06230b7b\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:33.5309161+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":42,\"traceId\":\"4c74a9bcbac2cc2a33b79466b1b2d882\",\"spanId",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "4646c7733d16f4b92552c56b6d8e7b51f7bf8f7d777537ece3b2641d1e16363a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:33.530916+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7c21-aa83-79effe8e661e",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 178 jobs pending, the oldest is 131 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:40.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 178 jobs pending, the oldest is 131 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "d5a73f30ee586b2997e5f6f5c459a1e0e9f3ba3fb338f5caac4e8795b6fceb16",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:40.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d62-703a-930f-d3cde5fc88d5",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0391875,
+            "first": 0.0377594,
+            "average": 0.0383948,
+            "maximum": 0.0395565,
+            "minimum": 0.0372794,
+            "maximumAt": "2026-12-30T14:44:40.847+00:00",
+            "sampleCount": 25,
+            "changePercent": 3.8,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of inventory-service, seconds (95th percentile): average 0.0383948, maximum 0.0395565 at 2026-12-30T14:44:40Z, last 0.0391875.",
+        "created_at": "2026-12-30T14:48:17.50666+00:00",
+        "collected_at": "2026-12-30T14:48:17.50666+00:00",
+        "content_hash": "75c02bd0e2b53d9df4eb9768c175d52b033351cc863d0af4db53c7ad8be47b54",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:44:40.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d98-7c61-9ccd-10eada34d43d",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"568bfcb74ed7bef28a3f6c8aca397641\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":3}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:43.0666597+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"568bfcb74ed7bef28a3f6c8aca397641\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "7a3e0ce6278d68b2e484f41c6433a0d5759f4db946e7c58fdbf8c94ee0e891f8",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:43.066659+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-7da8-8634-ad6ff73e40d6",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Confirmation queue is falling behind: 190 jobs pending, the oldest is 139 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:50.4146463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"Confirmation queue is falling behind: 190 jobs pending, the oldest is 139 s old\",\"operation\":\"QueueCheck\",\"errorCode\":\"QUEUE_BACKLOG\",\"similarSinceLast\":9}",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "f6abfb3c7caea1cf928bb3f3343a9f9877fc29d7239f6a79bcf01f32dc29613a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:50.414646+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d98-77e6-96b3-a0c38c244b63",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"f708bc9aa0d1b1fa9d40d40fed2654d7\",\"errorCode\":\"MAIL_PROVIDER_SLOW\",\"similarSinceLast\":2}",
+          "service": "order-processor",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:44:54.1682891+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "order-processor",
+            "environment": "demo",
+            "service_name": "order-processor",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from order-processor: {\"message\":\"The mail provider has not answered after 5000 ms; the confirmation is still being sent\",\"operation\":\"SendConfirmation\",\"traceId\":\"f708bc9aa0d1b1fa9d40d40fed2654d7\",\"errorCode\":\"MAIL_PROVID",
+        "created_at": "2026-12-30T14:48:17.560651+00:00",
+        "collected_at": "2026-12-30T14:48:17.560651+00:00",
+        "content_hash": "709edc3ab65e5f31bed5d19fed9fae944c9017a0690f986344078a7d113d9bfe",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:44:54.168289+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c76c-5d62-70c7-a888-8e0565fd028b",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 4.1875,
+            "first": 0.0238511,
+            "average": 1.22098,
+            "maximum": 4.1875,
+            "minimum": 0.0238506,
+            "maximumAt": "2026-12-30T14:44:55.847+00:00",
+            "sampleCount": 25,
+            "changePercent": 17456.9,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of order-processor, seconds (95th percentile): average 1.22098, maximum 4.1875 at 2026-12-30T14:44:55Z, last 4.1875.",
+        "created_at": "2026-12-30T14:48:17.50666+00:00",
+        "collected_at": "2026-12-30T14:48:17.50666+00:00",
+        "content_hash": "f310f879f08e81827abc110af51c88e5100f286c8ecc83cf8770517e9262b8be",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:44:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d62-7431-8219-f727f8a35b7c",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.241643,
+            "first": 0.241528,
+            "average": 0.241563,
+            "maximum": 0.241643,
+            "minimum": 0.241507,
+            "maximumAt": "2026-12-30T14:44:55.847+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of payment-service, seconds (95th percentile): average 0.241563, maximum 0.241643 at 2026-12-30T14:44:55Z, last 0.241643.",
+        "created_at": "2026-12-30T14:48:17.50666+00:00",
+        "collected_at": "2026-12-30T14:48:17.50666+00:00",
+        "content_hash": "c6ce2d73bcb19535d23e2e2d85bd33535a1401dc9920255848e588d80e7132b0",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:44:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c76c-5d62-7602-b3ae-d56ec2393203",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:44:55.847343+00:00",
+            "from": "2026-12-30T14:38:55.847343+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.11951,
+            "first": 0.409509,
+            "average": 0.723079,
+            "maximum": 2.11951,
+            "minimum": 0.409028,
+            "maximumAt": "2026-12-30T14:44:55.847+00:00",
+            "sampleCount": 25,
+            "changePercent": 417.6,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of api-gateway, seconds (95th percentile): average 0.723079, maximum 2.11951 at 2026-12-30T14:44:55Z, last 2.11951.",
+        "created_at": "2026-12-30T14:48:17.50666+00:00",
+        "collected_at": "2026-12-30T14:48:17.50666+00:00",
+        "content_hash": "cfa1913fca7c87b535f3564655f7ac67dbab26ad24a6531424e506e703fd5c23",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:44:55.847+00:00",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      }
+    ],
+    "analysis_requests": [
+      {
+        "id": "01a2c76c-6154-7833-9d94-69ed42583f5c",
+        "model": "claude-sonnet-5-6",
+        "job_id": "01a2c76c-5da8-781c-96ba-6606f677dd0c",
+        "context": "{\"investigation\":{\"id\":\"01a2c76c-59cd-775b-ba06-20f5409b98bd\",\"title\":\"Problem reported in the sample shop at 2026-12-30 14:41 UTC\",\"description\":\"Customers say that order confirmations arrive very late or not at all, and checking the confirmation status is slow.\",\"incidentWindow\":{\"from\":\"2026-12-30T14:38:55.847343+00:00\",\"to\":\"2026-12-30T14:44:55.847343+00:00\"}},\"evidence\":[{\"id\":\"E1\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:38:55.847+00:00\",\"summary\":\"ErrorRate of api-gateway, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:38:55.847\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E2\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:39:44.024447+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:32,\\u0022traceId\\u0022:\\u0022e64ac0df804145b11a4b6c1ac57d1c65\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:32,\\u0022traceId\\u0022:\\u0022e64ac0df804145b11a4b6c1ac57d1c65\\u0022,\\u0022spanId\\u0022:\\u0022b6764af692430734\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:39:44.0244473\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E3\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:44:55.847+00:00\",\"summary\":\"Latency of order-processor, seconds (95th percentile): average 1.22098, maximum 4.1875 at 2026-12-30T14:44:55Z, last 4.1875.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":4.1875,\"first\":0.0238511,\"average\":1.22098,\"maximum\":4.1875,\"minimum\":0.0238506,\"maximumAt\":\"2026-12-30T14:44:55.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":17456.9,\"ignoredSampleCount\":0}}},{\"id\":\"E4\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:41:40.847+00:00\",\"summary\":\"RequestRate of api-gateway, requests/second: average 3.99686, maximum 4.00677 at 2026-12-30T14:41:40Z, last 3.98644.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":3.98644,\"first\":3.99995,\"average\":3.99686,\"maximum\":4.00677,\"minimum\":3.9864,\"maximumAt\":\"2026-12-30T14:41:40.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.3,\"ignoredSampleCount\":0}}},{\"id\":\"E5\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:38:55.847+00:00\",\"summary\":\"ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:38:55.847\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E6\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:40:58.304868+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:46,\\u0022traceId\\u0022:\\u002278310bc0cd9d5dd52fa744515a7c329f\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:46,\\u0022traceId\\u0022:\\u002278310bc0cd9d5dd52fa744515a7c329f\\u0022,\\u0022spanId\\u0022:\\u0022facaadf1ccc520e0\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:40:58.3048681\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E7\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:44:55.847+00:00\",\"summary\":\"Latency of api-gateway, seconds (95th percentile): average 0.723079, maximum 2.11951 at 2026-12-30T14:44:55Z, last 2.11951.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.11951,\"first\":0.409509,\"average\":0.723079,\"maximum\":2.11951,\"minimum\":0.409028,\"maximumAt\":\"2026-12-30T14:44:55.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":417.6,\"ignoredSampleCount\":0}}},{\"id\":\"E8\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:43:10.847+00:00\",\"summary\":\"RequestRate of orders-service, requests/second: average 2.79971, maximum 2.80677 at 2026-12-30T14:43:10Z, last 2.79322.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.79322,\"first\":2.79996,\"average\":2.79971,\"maximum\":2.80677,\"minimum\":2.79319,\"maximumAt\":\"2026-12-30T14:43:10.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.2,\"ignoredSampleCount\":0}}},{\"id\":\"E9\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:38:55.847+00:00\",\"summary\":\"ErrorRate of inventory-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:38:55.847\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E10\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:00.934636+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022ed724e1a3c1e327bf2c7983f84c72916\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022ed724e1a3c1e327bf2c7983f84c72916\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:00.9346364\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E11\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:42:55.847+00:00\",\"summary\":\"Latency of orders-service, seconds (95th percentile): average 0.426171, maximum 0.428793 at 2026-12-30T14:42:55Z, last 0.428472.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.428472,\"first\":0.425181,\"average\":0.426171,\"maximum\":0.428793,\"minimum\":0.422462,\"maximumAt\":\"2026-12-30T14:42:55.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0.8,\"ignoredSampleCount\":0}}},{\"id\":\"E12\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:40:55.847+00:00\",\"summary\":\"RequestRate of authentication-service, requests/second: average 2.79944, maximum 2.80673 at 2026-12-30T14:40:55Z, last 2.79661.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.79661,\"first\":2.79996,\"average\":2.79944,\"maximum\":2.80673,\"minimum\":2.79657,\"maximumAt\":\"2026-12-30T14:40:55.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.1,\"ignoredSampleCount\":0}}},{\"id\":\"E13\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:38:55.847+00:00\",\"summary\":\"ErrorRate of payment-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:38:55.847\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E14\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:02.886341+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:452,\\u0022traceId\\u0022:\\u0022862a5517cf0fa9\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:452,\\u0022traceId\\u0022:\\u0022862a5517cf0fa9dcf4fe7d7263c7ce78\\u0022,\\u0022spanId\\u0022:\\u0022dd1dac92bfbcbcab\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:02.8863414\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E15\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:44:55.847+00:00\",\"summary\":\"Latency of payment-service, seconds (95th percentile): average 0.241563, maximum 0.241643 at 2026-12-30T14:44:55Z, last 0.241643.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.241643,\"first\":0.241528,\"average\":0.241563,\"maximum\":0.241643,\"minimum\":0.241507,\"maximumAt\":\"2026-12-30T14:44:55.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E16\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:44:25.847+00:00\",\"summary\":\"RequestRate of inventory-service, requests/second: average 1.75945, maximum 1.7661 at 2026-12-30T14:44:25Z, last 1.75932.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.75932,\"first\":1.7593,\"average\":1.75945,\"maximum\":1.7661,\"minimum\":1.75252,\"maximumAt\":\"2026-12-30T14:44:25.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E17\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:38:55.847+00:00\",\"summary\":\"ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:38:55.847\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E18\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:10.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 15 jobs pending, the oldest is 11 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 15 jobs pending, the oldest is 11 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:10.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E19\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:44:40.847+00:00\",\"summary\":\"Latency of inventory-service, seconds (95th percentile): average 0.0383948, maximum 0.0395565 at 2026-12-30T14:44:40Z, last 0.0391875.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0391875,\"first\":0.0377594,\"average\":0.0383948,\"maximum\":0.0395565,\"minimum\":0.0372794,\"maximumAt\":\"2026-12-30T14:44:40.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":3.8,\"ignoredSampleCount\":0}}},{\"id\":\"E20\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:44:25.847+00:00\",\"summary\":\"RequestRate of payment-service, requests/second: average 1.35986, maximum 1.36271 at 2026-12-30T14:44:25Z, last 1.35593.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.35593,\"first\":1.3593,\"average\":1.35986,\"maximum\":1.36271,\"minimum\":1.35592,\"maximumAt\":\"2026-12-30T14:44:25.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.2,\"ignoredSampleCount\":0}}},{\"id\":\"E21\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:38:55.847+00:00\",\"summary\":\"ErrorRate of orders-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:38:55Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:38:55.847\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E22\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:14.193396+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022d8ae48a7f41788383f95521f327bfe0c\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022d8ae48a7f41788383f95521f327bfe0c\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:3}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:14.1933962\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E23\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:40:10.847+00:00\",\"summary\":\"Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T14:40:10Z, last 0.02375.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.02375,\"first\":0.02375,\"average\":0.02375,\"maximum\":0.02375,\"minimum\":0.02375,\"maximumAt\":\"2026-12-30T14:40:10.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E24\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:41:40.847+00:00\",\"summary\":\"RequestRate of order-processor, requests/second: average 0.797419, maximum 0.803387 at 2026-12-30T14:41:40Z, last 0.79322.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:44:55.847343\\u002B00:00\",\"from\":\"2026-12-30T14:38:55.847343\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.79322,\"first\":0.799989,\"average\":0.797419,\"maximum\":0.803387,\"minimum\":0.79321,\"maximumAt\":\"2026-12-30T14:41:40.847\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.8,\"ignoredSampleCount\":0}}},{\"id\":\"E25\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:20.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 26 jobs pending, the oldest is 18 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 26 jobs pending, the oldest is 18 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:20.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E26\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:24.309165+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022f3abe1c30312e4718263d8bc4e39e3b8\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022f3abe1c30312e4718263d8bc4e39e3b8\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:24.3091654\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E27\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:30.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 36 jobs pending, the oldest is 26 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 36 jobs pending, the oldest is 26 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:30.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E28\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:35.181884+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u00220da97bde120e40aac5315e5a6af7c863\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u00220da97bde120e40aac5315e5a6af7c863\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:35.1818846\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E29\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:40.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 48 jobs pending, the oldest is 35 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 48 jobs pending, the oldest is 35 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:40.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E30\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:46.108737+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022ae203bc1650833b1da32c6e18de4a601\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022ae203bc1650833b1da32c6e18de4a601\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:46.1087376\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E31\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:50.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 58 jobs pending, the oldest is 43 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 58 jobs pending, the oldest is 43 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:50.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E32\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:54.059746+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:1577,\\u0022traceId\\u0022:\\u002219ed57ca45a1a\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:1577,\\u0022traceId\\u0022:\\u002219ed57ca45a1a56c7e1999d4234b2b34\\u0022,\\u0022spanId\\u0022:\\u0022c2f2a653215a2713\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:54.0597461\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E33\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:42:59.834278+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022c824d5dc74048fea1b004c7caaa18ba5\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022c824d5dc74048fea1b004c7caaa18ba5\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:42:59.8342781\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E34\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:00.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 69 jobs pending, the oldest is 51 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 69 jobs pending, the oldest is 51 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:00.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E35\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:10.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 82 jobs pending, the oldest is 59 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 82 jobs pending, the oldest is 59 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:10.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E36\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:11.863157+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u00222ce0a8a2e9fe4dd8979b2575502666b0\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u00222ce0a8a2e9fe4dd8979b2575502666b0\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:11.8631575\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E37\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:20.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 92 jobs pending, the oldest is 67 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 92 jobs pending, the oldest is 67 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:20.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E38\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:26.813161+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022cd5d68853bf840e0ab9d8dfa73134446\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022cd5d68853bf840e0ab9d8dfa73134446\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:3}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:26.8131614\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E39\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:30.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 104 jobs pending, the oldest is 76 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 104 jobs pending, the oldest is 76 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:30.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E40\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:37.531716+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:45,\\u0022traceId\\u0022:\\u00226ab7dab7173dbbefe032e52c9df5ccc4\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:45,\\u0022traceId\\u0022:\\u00226ab7dab7173dbbefe032e52c9df5ccc4\\u0022,\\u0022spanId\\u0022:\\u0022774c6e67e035558b\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:37.5317167\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E41\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:40.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 113 jobs pending, the oldest is 83 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 113 jobs pending, the oldest is 83 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:40.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E42\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:42.409794+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022321a3c4bb0f2ffce273865f21a981f52\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022321a3c4bb0f2ffce273865f21a981f52\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:3}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:42.4097941\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E43\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:50.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 124 jobs pending, the oldest is 92 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 124 jobs pending, the oldest is 92 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:50.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E44\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:43:53.157996+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022d397fc2d03edf2d53b39cd773d85fde8\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022d397fc2d03edf2d53b39cd773d85fde8\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:43:53.1579961\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E45\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:44:00.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 136 jobs pending, the oldest is 99 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 136 jobs pending, the oldest is 99 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:44:00.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E46\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:44:03.484188+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022ed94954912e84e0e7e0753155a42e294\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022ed94954912e84e0e7e0753155a42e294\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:44:03.4841885\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E47\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:44:10.414646+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 147 jobs pending, the oldest is 108 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Confirmation queue is falling behind: 147 jobs pending, the oldest is 108 s old\\u0022,\\u0022operation\\u0022:\\u0022QueueCheck\\u0022,\\u0022errorCode\\u0022:\\u0022QUEUE_BACKLOG\\u0022,\\u0022similarSinceLast\\u0022:9}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:44:10.4146463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E48\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:44:16.206971+00:00\",\"summary\":\"Error from order-processor: {\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022514b690f86e20cfdfca22c0f00c7bda7\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVID\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022The mail provider has not answered after 5000 ms; the confirmation is still being sent\\u0022,\\u0022operation\\u0022:\\u0022SendConfirmation\\u0022,\\u0022traceId\\u0022:\\u0022514b690f86e20cfdfca22c0f00c7bda7\\u0022,\\u0022errorCode\\u0022:\\u0022MAIL_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"order-processor\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:44:16.2069718\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"order-processor\",\"environment\":\"demo\",\"service_name\":\"order-processor\",\"detected_level\":\"error\"},\"isMessageCut\":false}}],\"collectionMetadata\":{\"totalEvidenceCount\":56,\"includedEvidenceCount\":48,\"sources\":[{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"RequestRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"ErrorRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"Latency\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"provider\":\"Loki\",\"signal\":\"ErrorLogs\",\"outcome\":\"Collected\",\"itemCount\":38}],\"limitations\":[\"The context was reduced: 8 of 56 evidence items were left out.\"]}}",
+        "purpose": "Analysis",
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T14:48:18.51662+00:00",
+        "evidence_ids": [
+          "01a2c76c-5d5d-7a49-8676-8af7759945fb",
+          "01a2c76c-5d98-7133-a65a-f33b71ae748b",
+          "01a2c76c-5d62-70c7-a888-8e0565fd028b",
+          "01a2c76c-5d57-7f34-b908-9233c1b0f886",
+          "01a2c76c-5d5d-7c8e-87bc-201e3c67b150",
+          "01a2c76c-5d98-7fb7-9b6b-a2f6ef60ee1d",
+          "01a2c76c-5d62-7602-b3ae-d56ec2393203",
+          "01a2c76c-5d57-7972-b740-055ce2f8ffb9",
+          "01a2c76c-5d5d-7b2f-84fc-74886115a218",
+          "01a2c76c-5d98-744b-b9be-8777e261e155",
+          "01a2c76c-5d62-7805-bf11-1ff6e50130b0",
+          "01a2c76c-5d57-72bb-b02f-de9c5a27ce21",
+          "01a2c76c-5d5d-779c-8670-b7b2f789c7df",
+          "01a2c76c-5d98-7106-92ec-1ae509b551c7",
+          "01a2c76c-5d62-7431-8219-f727f8a35b7c",
+          "01a2c76c-5d57-7de0-9268-5c6ce313794a",
+          "01a2c76c-5d5d-7f2f-acdd-d52353e62b13",
+          "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+          "01a2c76c-5d62-703a-930f-d3cde5fc88d5",
+          "01a2c76c-5d57-77a2-a874-d4d9940b969e",
+          "01a2c76c-5d5d-72ec-b80c-31f5d8920867",
+          "01a2c76c-5d98-71f7-acea-ed06c7d0ec6c",
+          "01a2c76c-5d62-7c60-bde0-0b095ed443ff",
+          "01a2c76c-5d57-7e84-91b8-8c5a31a9228d",
+          "01a2c76c-5d98-7bb4-a35f-1427d2095fe0",
+          "01a2c76c-5d98-73cb-a1c7-416cc95ef9c2",
+          "01a2c76c-5d98-7b9d-8ead-b327273c1fba",
+          "01a2c76c-5d98-77e1-9509-0c6ec33ebdf5",
+          "01a2c76c-5d98-71b2-948f-07edf5cf4583",
+          "01a2c76c-5d98-70a9-9acd-a8fdd382b621",
+          "01a2c76c-5d98-7362-ab28-65b13b16bd59",
+          "01a2c76c-5d98-727b-9d89-0e529527a06c",
+          "01a2c76c-5d98-787b-b77c-89621140cea2",
+          "01a2c76c-5d98-7c15-87b6-1c434c8e3846",
+          "01a2c76c-5d98-763d-bb60-5e2b7e83461a",
+          "01a2c76c-5d98-75a7-9c25-578248ab339e",
+          "01a2c76c-5d98-704d-96cd-6a03f77bfa6f",
+          "01a2c76c-5d98-7b28-82c2-50b5c5c56f42",
+          "01a2c76c-5d98-7fa7-b9b2-571b1a3469ea",
+          "01a2c76c-5d98-73d9-978b-278bb334a7ee",
+          "01a2c76c-5d98-7def-bb01-fdba5ed62709",
+          "01a2c76c-5d98-7f32-a3a7-b864eb05f781",
+          "01a2c76c-5d98-76cc-b873-5eb361726f92",
+          "01a2c76c-5d98-75bd-a3e1-8059e2ae41bd",
+          "01a2c76c-5d98-7765-9d6e-84b04a40d27d",
+          "01a2c76c-5d98-76ea-bf0a-feddc7cc6765",
+          "01a2c76c-5d98-7797-85c8-2b7881d46207",
+          "01a2c76c-5d98-79ca-b01f-f543ecd9548a"
+        ],
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "prompt_version": "investigation-analysis.v6",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd"
+      }
+    ],
+    "investigation_results": [
+      {
+        "id": "01a2c76d-0d83-775a-90ce-33e82b639f65",
+        "model": "claude-sonnet-5-6",
+        "content": {
+          "impact": [
+            {
+              "description": "Order confirmations were delayed. At 14:44:10 UTC, 147 jobs were pending and the oldest was 108 seconds old.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ]
+            },
+            {
+              "description": "At least two confirmation status requests were not answered before the client closed the connection, after 452 and 1577 milliseconds.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7106-92ec-1ae509b551c7",
+                "01a2c76c-5d98-727b-9d89-0e529527a06c"
+              ]
+            },
+            {
+              "description": "Responses at api-gateway, the entry point for requests, became slower. The 95th percentile (95 of 100 requests were faster) was 0.41 seconds at the start of the window and 2.12 seconds at its end.",
+              "evidenceIds": [
+                "01a2c76c-5d62-7602-b3ae-d56ec2393203"
+              ]
+            }
+          ],
+          "summary": "Order confirmations were delayed: by 14:44:10 UTC, 147 jobs were pending in the confirmation queue and the oldest was 108 seconds old. The most likely cause is that the mail provider answered slowly, so order-processor, which sends the confirmations, fell behind. This is not proven, the reason for slower status checks is less clear, and the evidence shows neither lost confirmations nor an end of the problem.",
+          "findings": [
+            {
+              "title": "Mail provider responses exceeded 5000 milliseconds",
+              "importance": "High",
+              "description": "order-processor logged this repeatedly in the collected lines from 14:42:00 to 14:44:16. The messages say the confirmation was still being sent, so they do not show a failed send. Several lines also count similar messages since the previous one.",
+              "evidenceIds": [
+                "01a2c76c-5d98-744b-b9be-8777e261e155",
+                "01a2c76c-5d98-71f7-acea-ed06c7d0ec6c",
+                "01a2c76c-5d98-70a9-9acd-a8fdd382b621",
+                "01a2c76c-5d98-7b28-82c2-50b5c5c56f42",
+                "01a2c76c-5d98-79ca-b01f-f543ecd9548a"
+              ]
+            },
+            {
+              "title": "Confirmation queue grew steadily in the reported values",
+              "importance": "High",
+              "description": "Each cited queue message shows more pending jobs and an older oldest job than the one before: 15, 36, 69, 104, 136 and 147 jobs.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+                "01a2c76c-5d98-7b9d-8ead-b327273c1fba",
+                "01a2c76c-5d98-7c15-87b6-1c434c8e3846",
+                "01a2c76c-5d98-7fa7-b9b2-571b1a3469ea",
+                "01a2c76c-5d98-7765-9d6e-84b04a40d27d",
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ]
+            },
+            {
+              "title": "order-processor response time rose",
+              "importance": "High",
+              "description": "The 95th percentile was 0.024 seconds at the start of the window and 4.19 seconds at its end, which was also the maximum.",
+              "evidenceIds": [
+                "01a2c76c-5d62-70c7-a888-8e0565fd028b"
+              ]
+            },
+            {
+              "title": "Request rates stayed nearly level",
+              "importance": "Medium",
+              "description": "api-gateway averaged about 4.0 requests per second and order-processor about 0.80, with narrow ranges. No rise in HTTP request traffic is visible. These values do not measure how many jobs entered the queue.",
+              "evidenceIds": [
+                "01a2c76c-5d57-7f34-b908-9233c1b0f886",
+                "01a2c76c-5d57-7e84-91b8-8c5a31a9228d"
+              ]
+            },
+            {
+              "title": "Other services kept steady response times",
+              "importance": "Medium",
+              "description": "The 95th percentile stayed nearly unchanged for orders-service, payment-service, inventory-service and authentication-service.",
+              "evidenceIds": [
+                "01a2c76c-5d62-7805-bf11-1ff6e50130b0",
+                "01a2c76c-5d62-7431-8219-f727f8a35b7c",
+                "01a2c76c-5d62-703a-930f-d3cde5fc88d5",
+                "01a2c76c-5d62-7c60-bde0-0b095ed443ff"
+              ]
+            },
+            {
+              "title": "No server errors in the metrics",
+              "importance": "Medium",
+              "description": "The rate of 5xx responses was 0 for all six measured services. This does not cover failures of background sending.",
+              "evidenceIds": [
+                "01a2c76c-5d5d-7a49-8676-8af7759945fb",
+                "01a2c76c-5d5d-7c8e-87bc-201e3c67b150",
+                "01a2c76c-5d5d-7b2f-84fc-74886115a218",
+                "01a2c76c-5d5d-779c-8670-b7b2f789c7df",
+                "01a2c76c-5d5d-7f2f-acdd-d52353e62b13",
+                "01a2c76c-5d5d-72ec-b80c-31f5d8920867"
+              ]
+            },
+            {
+              "title": "Some order lookups were closed by the client",
+              "importance": "Low",
+              "description": "Requests to read an order ended with status 499 after 32 to 46 milliseconds, including at 14:39:44 and 14:40:58. No link to the delayed confirmations is visible.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7133-a65a-f33b71ae748b",
+                "01a2c76c-5d98-7fb7-9b6b-a2f6ef60ee1d",
+                "01a2c76c-5d98-73d9-978b-278bb334a7ee"
+              ]
+            }
+          ],
+          "timeline": [
+            {
+              "time": "2026-12-30T14:42:00+00:00",
+              "description": "order-processor logged that the mail provider had not answered after 5000 milliseconds.",
+              "evidenceIds": [
+                "01a2c76c-5d98-744b-b9be-8777e261e155"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:42:02+00:00",
+              "description": "A client closed a confirmation status request after 452 milliseconds.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7106-92ec-1ae509b551c7"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:42:10+00:00",
+              "description": "The confirmation queue reported 15 pending jobs, the oldest 11 seconds old.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:42:54+00:00",
+              "description": "A client closed a confirmation status request after 1577 milliseconds.",
+              "evidenceIds": [
+                "01a2c76c-5d98-727b-9d89-0e529527a06c"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:43:10+00:00",
+              "description": "The confirmation queue reported 82 pending jobs, the oldest 59 seconds old.",
+              "evidenceIds": [
+                "01a2c76c-5d98-763d-bb60-5e2b7e83461a"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:44:10+00:00",
+              "description": "The confirmation queue reported 147 pending jobs, the oldest 108 seconds old.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:44:16+00:00",
+              "description": "order-processor again logged that the mail provider had not answered after 5000 milliseconds.",
+              "evidenceIds": [
+                "01a2c76c-5d98-79ca-b01f-f543ecd9548a"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:44:55+00:00",
+              "description": "The 95th percentile response time was 4.19 seconds at order-processor and 2.12 seconds at api-gateway.",
+              "evidenceIds": [
+                "01a2c76c-5d62-70c7-a888-8e0565fd028b",
+                "01a2c76c-5d62-7602-b3ae-d56ec2393203"
+              ]
+            }
+          ],
+          "causeChain": [
+            {
+              "statement": "order confirmations waited longer and longer to be sent",
+              "evidenceIds": [
+                "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ],
+              "explanation": "The oldest waiting confirmation was 11 seconds old at 14:42:10 and 108 seconds old at 14:44:10. Customers would experience this as late confirmations. The growing wait points to a sending process that could not keep up."
+            },
+            {
+              "statement": "order-processor sent confirmations more slowly than they entered the queue",
+              "evidenceIds": [
+                "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+                "01a2c76c-5d98-71b2-948f-07edf5cf4583",
+                "01a2c76c-5d98-7fa7-b9b2-571b1a3469ea",
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ],
+              "explanation": "Pending jobs rose from 15 to 147 within two minutes. New jobs therefore arrived faster than jobs were completed. Messages from the same period show that sending was waiting on the mail provider."
+            },
+            {
+              "statement": "the mail provider was slow to answer send requests",
+              "evidenceIds": [
+                "01a2c76c-5d98-744b-b9be-8777e261e155",
+                "01a2c76c-5d98-71f7-acea-ed06c7d0ec6c",
+                "01a2c76c-5d98-70a9-9acd-a8fdd382b621",
+                "01a2c76c-5d98-7b28-82c2-50b5c5c56f42",
+                "01a2c76c-5d98-79ca-b01f-f543ecd9548a"
+              ],
+              "explanation": "Repeated errors state that the mail provider had not answered after 5000 milliseconds and that the confirmation was still being sent. This is the most likely root cause. That these waits explain the whole backlog is an assumption, and the reason for the slow answers is unknown."
+            }
+          ],
+          "hypotheses": [
+            {
+              "id": "hypothesis-1",
+              "title": "Slow mail provider holds up confirmation sending",
+              "reasoning": "The mail provider errors and the growing queue appear in the same period. Slow sends would reduce how many jobs are completed, which leads to late confirmations. Slower status checks could follow if status requests wait on the same busy resources in order-processor, but no evidence shows this. The send durations, the number of parallel senders and the job arrival rate are also unknown.",
+              "confidence": "Medium",
+              "description": "order-processor fails to send confirmations fast enough because the mail provider answers slowly.",
+              "wouldConfirm": [
+                "Mail call durations show a rise at or before the start of the queue growth, with all senders occupied by waiting calls.",
+                "The queue drains when mail response times return to normal, without any other change."
+              ],
+              "wouldDisprove": [
+                "Mail call durations were already this long before the queue began to grow, with no change in arrival rate or sender count.",
+                "The provider's records show fast responses for the same requests."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c76c-5d98-744b-b9be-8777e261e155",
+                "01a2c76c-5d98-71f7-acea-ed06c7d0ec6c",
+                "01a2c76c-5d98-70a9-9acd-a8fdd382b621",
+                "01a2c76c-5d98-7b28-82c2-50b5c5c56f42",
+                "01a2c76c-5d98-79ca-b01f-f543ecd9548a",
+                "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+                "01a2c76c-5d98-7797-85c8-2b7881d46207",
+                "01a2c76c-5d62-70c7-a888-8e0565fd028b"
+              ],
+              "contradictingEvidenceIds": []
+            },
+            {
+              "id": "hypothesis-2",
+              "title": "Fault inside order-processor or on its network path",
+              "reasoning": "Such a fault could make the mail provider appear slow, delay the queue and slow status requests at the same time. The rise in order-processor response time fits this. No collected evidence shows resource use, network condition or a change in this service, so this remains a weak alternative.",
+              "confidence": "Low",
+              "description": "order-processor fails to process work promptly because its own resources or outbound connection are constrained.",
+              "wouldConfirm": [
+                "Processor, memory, connection or worker metrics of order-processor show exhaustion during the window.",
+                "Network measurements show delay between order-processor and the mail provider that the provider does not see."
+              ],
+              "wouldDisprove": [
+                "Resource and network metrics of order-processor are normal while the provider's records show slow responses."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c76c-5d62-70c7-a888-8e0565fd028b"
+              ],
+              "contradictingEvidenceIds": []
+            }
+          ],
+          "limitations": [
+            "The context was reduced: 8 of 56 collected evidence items were left out. The first mail delay message shown may not be the first that occurred.",
+            "Metrics are summaries of the window from 14:38:55 to 14:44:55 UTC. They do not show when a rise began or its shape.",
+            "Some log lines count similar messages that are not shown individually.",
+            "No evidence covers delivery results, resource use, traces or changes to the system."
+          ],
+          "correlations": [
+            {
+              "title": "Mail provider delays and queue growth",
+              "confidence": "Medium",
+              "description": "Slow mail provider messages and queue backlog messages appear together from 14:42 to 14:44.",
+              "evidenceIds": [
+                "01a2c76c-5d98-744b-b9be-8777e261e155",
+                "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+                "01a2c76c-5d98-76ea-bf0a-feddc7cc6765",
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ],
+              "relationship": "TemporalCorrelation"
+            },
+            {
+              "title": "Response times rose at two services",
+              "confidence": "Low",
+              "description": "order-processor and api-gateway both ended the window at their highest 95th percentile response time. The summaries do not show when either rise began.",
+              "evidenceIds": [
+                "01a2c76c-5d62-70c7-a888-8e0565fd028b",
+                "01a2c76c-5d62-7602-b3ae-d56ec2393203"
+              ],
+              "relationship": "TemporalCorrelation"
+            }
+          ],
+          "evidenceNames": {
+            "E1": "01a2c76c-5d5d-7a49-8676-8af7759945fb",
+            "E2": "01a2c76c-5d98-7133-a65a-f33b71ae748b",
+            "E3": "01a2c76c-5d62-70c7-a888-8e0565fd028b",
+            "E4": "01a2c76c-5d57-7f34-b908-9233c1b0f886",
+            "E5": "01a2c76c-5d5d-7c8e-87bc-201e3c67b150",
+            "E6": "01a2c76c-5d98-7fb7-9b6b-a2f6ef60ee1d",
+            "E7": "01a2c76c-5d62-7602-b3ae-d56ec2393203",
+            "E8": "01a2c76c-5d57-7972-b740-055ce2f8ffb9",
+            "E9": "01a2c76c-5d5d-7b2f-84fc-74886115a218",
+            "E10": "01a2c76c-5d98-744b-b9be-8777e261e155",
+            "E11": "01a2c76c-5d62-7805-bf11-1ff6e50130b0",
+            "E12": "01a2c76c-5d57-72bb-b02f-de9c5a27ce21",
+            "E13": "01a2c76c-5d5d-779c-8670-b7b2f789c7df",
+            "E14": "01a2c76c-5d98-7106-92ec-1ae509b551c7",
+            "E15": "01a2c76c-5d62-7431-8219-f727f8a35b7c",
+            "E16": "01a2c76c-5d57-7de0-9268-5c6ce313794a",
+            "E17": "01a2c76c-5d5d-7f2f-acdd-d52353e62b13",
+            "E18": "01a2c76c-5d98-7c8f-9e73-3011bdb5a6fb",
+            "E19": "01a2c76c-5d62-703a-930f-d3cde5fc88d5",
+            "E20": "01a2c76c-5d57-77a2-a874-d4d9940b969e",
+            "E21": "01a2c76c-5d5d-72ec-b80c-31f5d8920867",
+            "E22": "01a2c76c-5d98-71f7-acea-ed06c7d0ec6c",
+            "E23": "01a2c76c-5d62-7c60-bde0-0b095ed443ff",
+            "E24": "01a2c76c-5d57-7e84-91b8-8c5a31a9228d",
+            "E25": "01a2c76c-5d98-7bb4-a35f-1427d2095fe0",
+            "E26": "01a2c76c-5d98-73cb-a1c7-416cc95ef9c2",
+            "E27": "01a2c76c-5d98-7b9d-8ead-b327273c1fba",
+            "E28": "01a2c76c-5d98-77e1-9509-0c6ec33ebdf5",
+            "E29": "01a2c76c-5d98-71b2-948f-07edf5cf4583",
+            "E30": "01a2c76c-5d98-70a9-9acd-a8fdd382b621",
+            "E31": "01a2c76c-5d98-7362-ab28-65b13b16bd59",
+            "E32": "01a2c76c-5d98-727b-9d89-0e529527a06c",
+            "E33": "01a2c76c-5d98-787b-b77c-89621140cea2",
+            "E34": "01a2c76c-5d98-7c15-87b6-1c434c8e3846",
+            "E35": "01a2c76c-5d98-763d-bb60-5e2b7e83461a",
+            "E36": "01a2c76c-5d98-75a7-9c25-578248ab339e",
+            "E37": "01a2c76c-5d98-704d-96cd-6a03f77bfa6f",
+            "E38": "01a2c76c-5d98-7b28-82c2-50b5c5c56f42",
+            "E39": "01a2c76c-5d98-7fa7-b9b2-571b1a3469ea",
+            "E40": "01a2c76c-5d98-73d9-978b-278bb334a7ee",
+            "E41": "01a2c76c-5d98-7def-bb01-fdba5ed62709",
+            "E42": "01a2c76c-5d98-7f32-a3a7-b864eb05f781",
+            "E43": "01a2c76c-5d98-76cc-b873-5eb361726f92",
+            "E44": "01a2c76c-5d98-75bd-a3e1-8059e2ae41bd",
+            "E45": "01a2c76c-5d98-7765-9d6e-84b04a40d27d",
+            "E46": "01a2c76c-5d98-76ea-bf0a-feddc7cc6765",
+            "E47": "01a2c76c-5d98-7797-85c8-2b7881d46207",
+            "E48": "01a2c76c-5d98-79ca-b01f-f543ecd9548a"
+          },
+          "schemaVersion": "1.2",
+          "plainExplanation": "The shop's outside email service was slow to respond when the shop tried to send order confirmations. Confirmations then piled up in a waiting line faster than they were sent, so customers received them late. This is the likely cause but it is not confirmed, and it is not yet clear why checking the confirmation status also became slow.",
+          "problemStatement": "Customers reported that order confirmations arrived very late or not at all and that checking the confirmation status was slow. The confirmation queue reported \"Confirmation queue is falling behind\", growing from 15 pending jobs at 14:42:10 UTC to 147 pending jobs at 14:44:10 UTC on 2026-12-30. Some confirmation status requests ended with the client closing the connection (status 499). Scope: the number of affected customers and lost confirmations is unconfirmed.",
+          "confidenceChanges": [],
+          "overallConfidence": {
+            "level": "Medium",
+            "explanation": "Repeated mail provider delay messages and a growing queue fit the delayed confirmations. Mail call durations, sending capacity and the link to slow status checks are not shown."
+          },
+          "missingInformation": [
+            {
+              "description": "Mail call durations and the time the delays began",
+              "whyItMatters": "This would show whether provider delay came before the queue growth and is large enough to explain it.",
+              "suggestedSource": "order-processor traces or metrics and mail provider records"
+            },
+            {
+              "description": "Job arrival rate, completion rate and number of parallel senders",
+              "whyItMatters": "These show why the queue grew and whether capacity was a contributing limit.",
+              "suggestedSource": "Queue metrics and order-processor configuration"
+            },
+            {
+              "description": "Which services and resources a confirmation status request uses",
+              "whyItMatters": "The link between slow mail sending and slow status checks is not shown.",
+              "suggestedSource": "Distributed traces (records of a request across services) and service design"
+            },
+            {
+              "description": "Delivery state of each confirmation and number of affected customers",
+              "whyItMatters": "This would establish the scope and whether any confirmation never arrived.",
+              "suggestedSource": "Order data, queue records, mail provider delivery logs and support reports"
+            },
+            {
+              "description": "Queue and latency data after 14:44:55 UTC",
+              "whyItMatters": "This would show whether and when the problem ended.",
+              "suggestedSource": "Prometheus and Loki"
+            },
+            {
+              "description": "Releases or configuration changes near the incident",
+              "whyItMatters": "A change could explain slow sending or reduced capacity.",
+              "suggestedSource": "Deployment and configuration history"
+            }
+          ],
+          "recommendedActions": [
+            {
+              "area": "Process",
+              "type": "Investigation",
+              "title": "Check mail provider response times",
+              "priority": "High",
+              "validation": "Both sides' timings show whether the delay arose at the provider or before the request reached it.",
+              "description": "Compare the provider's status page and records with the mail call durations in order-processor, starting before 14:38 UTC. Ask the provider about delays or rate limiting.",
+              "evidenceIds": [
+                "01a2c76c-5d98-744b-b9be-8777e261e155",
+                "01a2c76c-5d98-79ca-b01f-f543ecd9548a"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2"
+              ]
+            },
+            {
+              "area": "Code",
+              "type": "Diagnostic",
+              "title": "Trace status checks and inspect order-processor resources",
+              "priority": "High",
+              "validation": "The traces show where the time is spent and whether status requests wait on mail sending.",
+              "description": "Follow slow confirmation status requests through each service. Review worker, connection, processor and memory use of order-processor.",
+              "evidenceIds": [
+                "01a2c76c-5d62-70c7-a888-8e0565fd028b",
+                "01a2c76c-5d98-7106-92ec-1ae509b551c7",
+                "01a2c76c-5d98-727b-9d89-0e529527a06c"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2"
+              ]
+            },
+            {
+              "area": "Process",
+              "type": "Investigation",
+              "title": "Verify that delayed confirmations were delivered",
+              "priority": "High",
+              "validation": "Every order in the period is classed as delivered, pending or failed.",
+              "description": "Match orders from the period against queue records and provider delivery records. Do not resend until delivery status is known, to avoid duplicate messages.",
+              "evidenceIds": [
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Configuration",
+              "type": "Mitigation",
+              "title": "Add sending capacity or use a backup mail route",
+              "priority": "Medium",
+              "validation": "The pending job count and the age of the oldest job fall steadily without new send errors or duplicates.",
+              "description": "After confirming the provider delay, consider more parallel senders or an existing backup provider. More senders can trigger rate limits or add load. Switching providers can cause duplicate messages for sends still in progress.",
+              "evidenceIds": [
+                "01a2c76c-5d98-71f7-acea-ed06c7d0ec6c",
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Guard",
+              "type": "Prevention",
+              "title": "Alert on queue age and mail response time",
+              "priority": "High",
+              "validation": "A test with a delayed mail response raises the alert before customers are significantly affected.",
+              "description": "If not already in place, alert when the oldest job exceeds an agreed age and when mail calls become slow.",
+              "evidenceIds": [
+                "01a2c76c-5d98-744b-b9be-8777e261e155",
+                "01a2c76c-5d98-7797-85c8-2b7881d46207"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Code",
+              "type": "Prevention",
+              "title": "Isolate mail sending from other work",
+              "priority": "Medium",
+              "validation": "In a test with a slow mail provider, status requests stay fast and no confirmation is lost or sent twice.",
+              "description": "Review time limits, safe retries and limits on parallel sends. Ensure that status requests do not depend on resources held by waiting mail calls. Retries need protection against duplicate messages.",
+              "evidenceIds": [
+                "01a2c76c-5d62-70c7-a888-8e0565fd028b",
+                "01a2c76c-5d98-744b-b9be-8777e261e155"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            }
+          ],
+          "severityAssessment": {
+            "level": "Medium",
+            "explanation": "Confirmations were delayed and the delay was still growing in the last collected queue message. Some status requests were abandoned by the client. No server errors (5xx responses) were recorded for the six measured services. The number of affected customers is unknown."
+          }
+        },
+        "version": 1,
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T14:49:02.595552+00:00",
+        "duration_ms": 44091,
+        "input_tokens": 30059,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "output_tokens": 7197,
+        "prompt_version": "investigation-analysis.v6",
+        "schema_version": "1.2",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "total_evidence_count": 56,
+        "included_evidence_count": 48
+      }
+    ],
+    "rca_documents": [
+      {
+        "id": "01a2c76e-d116-74c3-876c-02c01ac69059",
+        "impact": "Severity: medium. Confirmations were delayed and the delay was still growing in the last collected queue message. Some status requests were abandoned by the client. No server errors (5xx responses) were recorded for the six measured services. The number of affected customers is unknown.\n\n- Order confirmations were delayed. At 14:44:10 UTC, 147 jobs were pending and the oldest was 108 seconds old. (Evidence 2)\n- At least two confirmation status requests were not answered before the client closed the connection, after 452 and 1577 milliseconds. (Evidence 6)\n- Responses at api-gateway, the entry point for requests, became slower. The 95th percentile (95 of 100 requests were faster) was 0.41 seconds at the start of the window and 2.12 seconds at its end. (Evidence 7)",
+        "status": "Draft",
+        "actions": "Proposed. Nothing in this list has been done yet.\n\n- Add sending capacity or use a backup mail route: After confirming the provider delay, consider more parallel senders or an existing backup provider. More senders can trigger rate limits or add load. Switching providers can cause duplicate messages for sends still in progress. Success criterion: The pending job count and the age of the oldest job fall steadily without new send errors or duplicates. (Evidence 5, Evidence 2)",
+        "problem": "Customers reported that order confirmations arrived very late or not at all and that checking the confirmation status was slow. The confirmation queue reported \"Confirmation queue is falling behind\", growing from 15 pending jobs at 14:42:10 UTC to 147 pending jobs at 14:44:10 UTC on 2026-12-30. Some confirmation status requests ended with the client closing the connection (status 499). Scope: the number of affected customers and lost confirmations is unconfirmed.",
+        "revision": 1,
+        "resources": "- Logs from Loki\n- Metrics from Prometheus",
+        "created_at": "2026-12-30T14:50:58.198485+00:00",
+        "updated_at": "2026-12-30T14:50:58.198485+00:00",
+        "approved_at": null,
+        "cause_chain": "Chain of causes, from the problem to the root cause:\n- 2026-12-30 14:42:10 UTC: order confirmations waited longer and longer to be sent (Evidence 1, Evidence 2) because\n- 2026-12-30 14:42:10 UTC: order-processor sent confirmations more slowly than they entered the queue (Evidence 1, Evidence 3, Evidence 4) because\n- 2026-12-30 14:42:00 UTC: the mail provider was slow to answer send requests (Evidence 5).\n\nRoot cause (likely, medium confidence, not confirmed yet):\norder-processor fails to send confirmations fast enough because the mail provider answers slowly.",
+        "remediations": "Proposed. Nothing in this list has been done yet.\n\nGuards and alerts:\n- Alert on queue age and mail response time: If not already in place, alert when the oldest job exceeds an agreed age and when mail calls become slow. Success criterion: A test with a delayed mail response raises the alert before customers are significantly affected. (Evidence 5, Evidence 2)\n\nCode fixes:\n- Isolate mail sending from other work: Review time limits, safe retries and limits on parallel sends. Ensure that status requests do not depend on resources held by waiting mail calls. Retries need protection against duplicate messages. Success criterion: In a test with a slow mail provider, status requests stay fast and no confirmation is lost or sent twice. (Evidence 8, Evidence 5)\n\nDeployment sequence:\n1. Alert on queue age and mail response time\n2. Isolate mail sending from other work",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "investigation": "2026-12-30, analysis of the collected evidence\n\nThe oldest waiting confirmation was 11 seconds old at 14:42:10 and 108 seconds old at 14:44:10. Customers would experience this as late confirmations. The growing wait points to a sending process that could not keep up.\n\n> Evidence 1: order-processor error log [E18]\n> Source: Loki\n> Time: 2026-12-30 14:42:10 UTC\n> Message: \"Confirmation queue is falling behind: 15 jobs pending, the oldest is 11 s old\"\n\n> Evidence 2: order-processor error log [E47]\n> Source: Loki\n> Time: 2026-12-30 14:44:10 UTC\n> Message: \"Confirmation queue is falling behind: 147 jobs pending, the oldest is 108 s old\"\n\nPending jobs rose from 15 to 147 within two minutes. New jobs therefore arrived faster than jobs were completed. Messages from the same period show that sending was waiting on the mail provider.\n\n> Evidence 3: order-processor error log [E29]\n> Source: Loki\n> Time: 2026-12-30 14:42:40 UTC\n> Message: \"Confirmation queue is falling behind: 48 jobs pending, the oldest is 35 s old\"\n\n> Evidence 4: order-processor error log [E39]\n> Source: Loki\n> Time: 2026-12-30 14:43:30 UTC\n> Message: \"Confirmation queue is falling behind: 104 jobs pending, the oldest is 76 s old\"\n\nSee also Evidence 1.\n\nRepeated errors state that the mail provider had not answered after 5000 milliseconds and that the confirmation was still being sent. This is the most likely root cause. That these waits explain the whole backlog is an assumption, and the reason for the slow answers is unknown.\n\n> Evidence 5: order-processor error log [E10, E22, E26, E28, E30 and 7 more]\n> Source: Loki\n> Time: 2026-12-30 14:42:00 to 2026-12-30 14:44:54 UTC, 15 collected lines\n> Message: \"The mail provider has not answered after 5000 ms; the confirmation is still being sent\"\n\nIn plain language:\nThe shop's outside email service was slow to respond when the shop tried to send order confirmations. Confirmations then piled up in a waiting line faster than they were sent, so customers received them late. This is the likely cause but it is not confirmed, and it is not yet clear why checking the confirmation status also became slow.\n\nAssessment of the likely cause:\nThe mail provider errors and the growing queue appear in the same period. Slow sends would reduce how many jobs are completed, which leads to late confirmations. Slower status checks could follow if status requests wait on the same busy resources in order-processor, but no evidence shows this. The send durations, the number of parallel senders and the job arrival rate are also unknown.\n\nNeed to verify:\n- Mail call durations show a rise at or before the start of the queue growth, with all senders occupied by waiting calls.\n- The queue drains when mail response times return to normal, without any other change.\n\nWould rule it out:\n- Mail call durations were already this long before the queue began to grow, with no change in arrival rate or sender count.\n- The provider's records show fast responses for the same requests.\n\nHypothesis: order-processor fails to process work promptly because its own resources or outbound connection are constrained. Confidence: low. (Evidence 8)\n\nNeed to verify:\n- Processor, memory, connection or worker metrics of order-processor show exhaustion during the window.\n- Network measurements show delay between order-processor and the mail provider that the provider does not see.\n\nNext checks:\n- Check mail provider response times: Compare the provider's status page and records with the mail call durations in order-processor, starting before 14:38 UTC. Ask the provider about delays or rate limiting. Success criterion: Both sides' timings show whether the delay arose at the provider or before the request reached it. (Evidence 5)\n- Trace status checks and inspect order-processor resources: Follow slow confirmation status requests through each service. Review worker, connection, processor and memory use of order-processor. Success criterion: The traces show where the time is spent and whether status requests wait on mail sending. (Evidence 8, Evidence 6)\n- Verify that delayed confirmations were delivered: Match orders from the period against queue records and provider delivery records. Do not resend until delivery status is known, to avoid duplicate messages. Success criterion: Every order in the period is classed as delivered, pending or failed. (Evidence 2)\n\nOther evidence named in this document:\n\n> Evidence 6: api-gateway error log [E2, E6, E14, E32, E40]\n> Source: Loki\n> Time: 2026-12-30 14:39:44 to 2026-12-30 14:44:33 UTC, 6 collected lines\n> Message: \"Response was not sent: the client closed the connection\"\n\n> Evidence 7: api-gateway latency [E7]\n> Source: Prometheus\n> Time: 2026-12-30 14:38:55 to 2026-12-30 14:44:55 UTC\n> Values: 409 ms to 2.12 s, highest at 2026-12-30 14:44:55 UTC\n\n> Evidence 8: order-processor latency [E3]\n> Source: Prometheus\n> Time: 2026-12-30 14:38:55 to 2026-12-30 14:44:55 UTC\n> Values: 23.9 ms to 4.19 s, highest at 2026-12-30 14:44:55 UTC",
+        "open_questions": "- Mail call durations and the time the delays began. Why it matters: This would show whether provider delay came before the queue growth and is large enough to explain it. Where to look: order-processor traces or metrics and mail provider records\n- Job arrival rate, completion rate and number of parallel senders. Why it matters: These show why the queue grew and whether capacity was a contributing limit. Where to look: Queue metrics and order-processor configuration\n- Which services and resources a confirmation status request uses. Why it matters: The link between slow mail sending and slow status checks is not shown. Where to look: Distributed traces (records of a request across services) and service design\n- Delivery state of each confirmation and number of affected customers. Why it matters: This would establish the scope and whether any confirmation never arrived. Where to look: Order data, queue records, mail provider delivery logs and support reports\n- Queue and latency data after 14:44:55 UTC. Why it matters: This would show whether and when the problem ended. Where to look: Prometheus and Loki\n- Releases or configuration changes near the incident. Why it matters: A change could explain slow sending or reduced capacity. Where to look: Deployment and configuration history\n\nLimits of this analysis:\n- The context was reduced: 8 of 56 collected evidence items were left out. The first mail delay message shown may not be the first that occurred.\n- Metrics are summaries of the window from 14:38:55 to 14:44:55 UTC. They do not show when a rise began or its shape.\n- Some log lines count similar messages that are not shown individually.\n- No evidence covers delivery results, resource use, traces or changes to the system.",
+        "result_version": 1,
+        "investigation_id": "01a2c76c-59cd-775b-ba06-20f5409b98bd",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "updated_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "approved_by_user_id": null
+      }
+    ]
+  }
+}

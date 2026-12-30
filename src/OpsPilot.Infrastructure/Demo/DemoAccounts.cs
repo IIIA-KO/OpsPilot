@@ -58,7 +58,8 @@ internal sealed class DemoAccounts : IDemoAccounts
         }
 
         // The validation of an integration refuses IP addresses only; an unlisted name would fail at the first query.
-        if (!this.IsListed(this._options.PrometheusUrl) || !this.IsListed(this._options.LokiUrl))
+        if (this._options.IsLive
+            && (!this.IsListed(this._options.PrometheusUrl) || !this.IsListed(this._options.LokiUrl)))
         {
             return DemoErrors.HostNotAllowed;
         }

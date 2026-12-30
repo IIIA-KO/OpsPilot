@@ -369,7 +369,7 @@ public sealed class EvidenceTests : DatabaseTest
 
     private Task<int> CleanAsync() =>
         this.Host.RunAsync((IEvidenceRepository x) =>
-            x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(-1), Token));
+            x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(-1), [], Token));
 
     private async Task<(Guid Id, Guid Loki)> CreateAsync(string name = "first")
     {

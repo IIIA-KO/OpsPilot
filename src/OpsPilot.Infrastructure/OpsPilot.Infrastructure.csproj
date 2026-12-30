@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Demo\Recordings\*.json" LogicalName="demo-recordings/%(Filename)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="OpsPilot.AI.Tests" />
     <InternalsVisibleTo Include="OpsPilot.Api.Tests" />
     <InternalsVisibleTo Include="OpsPilot.Infrastructure.Tests" />

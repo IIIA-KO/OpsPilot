@@ -10,13 +10,13 @@ internal sealed class StartDemoIncident : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        if (!app.IsDemo)
+        if (!app.IsLiveDemo)
         {
             return;
         }
 
         app.MapPost("workspaces/{workspaceId:guid}/demo/incidents/{incidentId}/start", HandleAsync)
-            .AllowInDemo()
+            .AllowInLiveDemo()
             .RequireRateLimiting(RateLimitingExtensions.DemoPolicy)
             .WithTags(Tags.Demo)
             .WithName("StartDemoIncident")

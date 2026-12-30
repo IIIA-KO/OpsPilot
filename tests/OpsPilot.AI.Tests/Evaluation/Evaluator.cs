@@ -174,7 +174,11 @@ internal sealed class Evaluator(Incident incident, IAIProvider provider, ILogger
 
     void IEvidenceRepository.Replace(EvidenceCollection collection, IEnumerable<EvidenceItem> items) => throw new NotSupportedException();
 
-    Task<int> IEvidenceRepository.RemoveOfFinishedInvestigationsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+    Task<int> IEvidenceRepository.RemoveOfFinishedInvestigationsAsync(
+        DateTimeOffset cutoff,
+        IReadOnlyCollection<Guid> except,
+        CancellationToken cancellationToken
+    ) =>
         throw new NotSupportedException();
 
     Task<bool> IWorkspaceAISettings.SetEvidenceRequestsEnabledAsync(Guid workspaceId, bool enabled, CancellationToken cancellationToken) =>

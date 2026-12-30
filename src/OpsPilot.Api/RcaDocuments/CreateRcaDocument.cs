@@ -14,7 +14,7 @@ internal sealed class CreateRcaDocument : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("workspaces/{workspaceId:guid}/investigations/{investigationId:guid}/rca-document", HandleAsync)
-            .AllowInDemo()
+            .AllowInLiveDemo()
             .RequireRateLimiting(RateLimitingExtensions.RcaDocumentPolicy)
             .WithTags(Tags.RcaDocuments)
             .WithName("CreateRcaDocument")

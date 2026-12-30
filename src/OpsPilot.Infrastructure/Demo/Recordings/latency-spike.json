@@ -1,0 +1,2246 @@
+{
+  "format": 1,
+  "incident": {
+    "id": "latency-spike",
+    "name": "Slow checkout",
+    "service": "payment-service",
+    "summary": "Placing an order takes much longer than usual.",
+    "symptoms": "Customers say that placing an order has become very slow. Most orders still go through, but a few end with an error.",
+    "whatHappens": "The external card provider that payment-service calls has become slow. Charges take several seconds and a few time out after 5 seconds, so orders-service and api-gateway are slow too. A good analysis finds the slow card provider behind payment-service, not a fault in orders-service or api-gateway.",
+    "durationSeconds": 300
+  },
+  "investigationId": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+  "model": "claude-sonnet-5-6",
+  "recordedAt": "2026-12-30T15:18:49.170764+00:00",
+  "tables": {
+    "investigations": [
+      {
+        "id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "title": "Problem reported in the sample shop at 2026-12-30 15:14 UTC",
+        "impact": null,
+        "status": "Completed",
+        "created_at": "2026-12-30T15:17:52.857102+00:00",
+        "started_at": "2026-12-30T15:17:53.778734+00:00",
+        "updated_at": "2026-12-30T15:18:49.17088+00:00",
+        "description": "Customers say that placing an order has become very slow. Most orders still go through, but a few end with an error.",
+        "completed_at": "2026-12-30T15:18:49.17088+00:00",
+        "failure_code": null,
+        "service_name": null,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "failure_message": null,
+        "incident_ended_at": "2026-12-30T15:17:32.501851+00:00",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "incident_started_at": "2026-12-30T15:11:32.501851+00:00",
+        "main_result_version": null,
+        "cancellation_requested_at": null
+      }
+    ],
+    "investigation_integrations": [
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04"
+      },
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04"
+      }
+    ],
+    "evidence_collections": [
+      {
+        "query": "label_replace((sum by (service) (rate(http_requests_total{status=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status_code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code!=\"\"}[300s]))), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c787-745e-7f82-a547-ba8f8d2e55dd",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T15:17:53.813299+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04"
+      },
+      {
+        "query": "label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_request_duration_seconds\", \"\", \"\") or on (service) label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_server_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_server_request_duration_seconds\", \"\", \"\")",
+        "job_id": "01a2c787-745e-7f82-a547-ba8f8d2e55dd",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T15:17:53.816877+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04"
+      },
+      {
+        "query": "label_replace(sum by (service) (rate(http_requests_total{}[300s])), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_request_duration_seconds_count{}[300s])), \"__name__\", \"http_request_duration_seconds_count\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_server_request_duration_seconds_count{}[300s])), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c787-745e-7f82-a547-ba8f8d2e55dd",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T15:17:53.808578+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04"
+      },
+      {
+        "query": "{service=~\".+\"} | regexp `(?i)\\b(?P<opspilot_word>error|exception|fatal|critical|panic)\\b` | level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or detected_level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or severity=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or (level=`` and severity=`` and detected_level=~`(unknown)?` and opspilot_word!=``) | drop opspilot_word",
+        "job_id": "01a2c787-745e-7f82-a547-ba8f8d2e55dd",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 31,
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "withheld_count": 0,
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "01a2c787-7815-74ed-84ab-e5447a01e84a",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T15:11:32.501+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T15:11:32Z, last 0.",
+        "created_at": "2026-12-30T15:17:53.813299+00:00",
+        "collected_at": "2026-12-30T15:17:53.813299+00:00",
+        "content_hash": "4a554a24a0a72f5628248e85c821addda3ca9ef98b1503b9a64881f502488d93",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:11:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7815-7ae2-ae35-5f58a9225bb1",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T15:11:32.501+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T15:11:32Z, last 0.",
+        "created_at": "2026-12-30T15:17:53.813299+00:00",
+        "collected_at": "2026-12-30T15:17:53.813299+00:00",
+        "content_hash": "ef04e681ab39e63aa7c7371c95fe54e877b8a5f10c51820a049f7b8e9822a83e",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:11:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7815-7cb8-9418-f43f47fca18a",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T15:11:32.501+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of inventory-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T15:11:32Z, last 0.",
+        "created_at": "2026-12-30T15:17:53.813299+00:00",
+        "collected_at": "2026-12-30T15:17:53.813299+00:00",
+        "content_hash": "d8a9570e17568a3c6a2186257eea28446adaaa30584cd7535c25e17fa1b72add",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:11:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-783e-709c-afd4-411615c1e7fe",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":28,\"traceId\":\"428d0717bcba65dc0a643cf0ac9a0b18\",\"spanId\":\"a26d6090e9254a4b\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:11:40.2096799+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":28,\"traceId\":\"428d0717bcba65dc0a643cf0ac9a0b18\",\"spanId",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "0c3329badd609204882d5148b908897f657bd8b2989b01596c6ae872ffe1cb5a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:11:40.209679+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-7810-79ba-93c7-30a7d622fb8e",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.796597,
+            "first": 0.796607,
+            "average": 0.799862,
+            "maximum": 0.803398,
+            "minimum": 0.796597,
+            "maximumAt": "2026-12-30T15:12:32.501+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of order-processor, requests/second: average 0.799862, maximum 0.803398 at 2026-12-30T15:12:32Z, last 0.796597.",
+        "created_at": "2026-12-30T15:17:53.808578+00:00",
+        "collected_at": "2026-12-30T15:17:53.808578+00:00",
+        "content_hash": "c9adcc5e65af3a1990be96bf1b2a382dcc671c8ebe657499c3effd72eb37a8a6",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:12:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7810-7378-bdb6-899d4c10d97d",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.79656,
+            "first": 2.79999,
+            "average": 2.79999,
+            "maximum": 2.80679,
+            "minimum": 2.79321,
+            "maximumAt": "2026-12-30T15:13:02.501+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.1,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of authentication-service, requests/second: average 2.79999, maximum 2.80679 at 2026-12-30T15:13:02Z, last 2.79656.",
+        "created_at": "2026-12-30T15:17:53.808578+00:00",
+        "collected_at": "2026-12-30T15:17:53.808578+00:00",
+        "content_hash": "8ab75d857ae4b09fb01ff7af207bd002d4ea14b434e72570ed43d3cea58f4320",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:13:02.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7810-75a6-a7dc-c977f1bf17b7",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.77622,
+            "first": 2.79999,
+            "average": 2.79213,
+            "maximum": 2.80679,
+            "minimum": 2.77622,
+            "maximumAt": "2026-12-30T15:13:02.501+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.8,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of orders-service, requests/second: average 2.79213, maximum 2.80679 at 2026-12-30T15:13:02Z, last 2.77622.",
+        "created_at": "2026-12-30T15:17:53.808578+00:00",
+        "collected_at": "2026-12-30T15:17:53.808578+00:00",
+        "content_hash": "c3d4d41eaed6347533e06242691498c3522bc12c2280757d9221b2beda414ff1",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:13:02.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7810-7b5b-80f2-7fa38e31ee97",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.41693,
+            "first": 1.44067,
+            "average": 1.43227,
+            "maximum": 1.44407,
+            "minimum": 1.41693,
+            "maximumAt": "2026-12-30T15:13:02.501+00:00",
+            "sampleCount": 25,
+            "changePercent": -1.6,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of payment-service, requests/second: average 1.43227, maximum 1.44407 at 2026-12-30T15:13:02Z, last 1.41693.",
+        "created_at": "2026-12-30T15:17:53.808578+00:00",
+        "collected_at": "2026-12-30T15:17:53.808578+00:00",
+        "content_hash": "ec310edd7d5d20c366c12202e5512116a398a853dcd5fc764e29c129811ff999",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:13:02.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-783e-77e1-bd57-97fb0d9dad1b",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":42,\"traceId\":\"bc242648c8fa080beb608c3375d175b7\",\"spanId\":\"bb709f1e04338077\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:13:07.3033648+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":42,\"traceId\":\"bc242648c8fa080beb608c3375d175b7\",\"spanId",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "573f5d5c32d6b218992258f5e6ce9e7cb00ab97a945cd03c8eb456597ad41933",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:13:07.303364+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-7818-7b46-a34a-4e50d2504257",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.02375,
+            "first": 0.02375,
+            "average": 0.02375,
+            "maximum": 0.02375,
+            "minimum": 0.02375,
+            "maximumAt": "2026-12-30T15:14:02.501+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T15:14:02Z, last 0.02375.",
+        "created_at": "2026-12-30T15:17:53.816877+00:00",
+        "collected_at": "2026-12-30T15:17:53.816877+00:00",
+        "content_hash": "73c45e1d8cb301d744b492c07f5b2d8d406a0b3c303d20064126e8443b5209ed",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:14:02.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-783e-77e8-a4ce-16cd1b6fae40",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":20,\"traceId\":\"9b55d01073694d96bbb7f9990f1300e3\",\"spanId\":\"eaabe9aae060abfe\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:14:12.7695147+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":20,\"traceId\":\"9b55d01073694d9",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "72abf864022a9ef2f968599af574ca2267f85b401b0dd527741bd1317ce67eaf",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:14:12.769514+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-7810-7a3f-ab7c-3f0cd8c0e1a3",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 3.97281,
+            "first": 3.9966,
+            "average": 3.99171,
+            "maximum": 4.0034,
+            "minimum": 3.97281,
+            "maximumAt": "2026-12-30T15:14:32.501+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.6,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of api-gateway, requests/second: average 3.99171, maximum 4.0034 at 2026-12-30T15:14:32Z, last 3.97281.",
+        "created_at": "2026-12-30T15:17:53.808578+00:00",
+        "collected_at": "2026-12-30T15:17:53.808578+00:00",
+        "content_hash": "6b0ed7e91e7f0a036c0eb758aae8de768babfe0657f0e6e79a2bc464a717dd98",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:14:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7818-7dda-9096-86abe74a6bca",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0394141,
+            "first": 0.0392262,
+            "average": 0.0396388,
+            "maximum": 0.0401449,
+            "minimum": 0.0390726,
+            "maximumAt": "2026-12-30T15:14:32.501+00:00",
+            "sampleCount": 25,
+            "changePercent": 0.5,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of inventory-service, seconds (95th percentile): average 0.0396388, maximum 0.0401449 at 2026-12-30T15:14:32Z, last 0.0394141.",
+        "created_at": "2026-12-30T15:17:53.816877+00:00",
+        "collected_at": "2026-12-30T15:17:53.816877+00:00",
+        "content_hash": "4d774d42f46c9da7830ed5095d53036fa1cf43e46b4a48c6fa6e959b7bb58a95",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:14:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 2397 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":2401,\"traceId\":\"667de4082b3db1b7c15ca834ac12ef0a\",\"spanId\":\"bd2097c51035c863\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":6}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:14:35.3914367+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 2397 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":2401,\"traceId\":\"667de4082b3db1b7c15ca834ac12ef0a\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "78bb3d06aac5d6201d6489511f190c2a49a1862d8a959ee79a9552559a06ea1b",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:14:35.391436+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7da8-8896-477befaf3a41",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3188 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3192,\"traceId\":\"9fb2abe710281b1ed794f5ecaeff7202\",\"spanId\":\"918f1d0d331ca953\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":11}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:14:45.4512996+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3188 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3192,\"traceId\":\"9fb2abe710281b1ed794f5ecaeff7202\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "1eb0ca06951e65bef807a9ab5b26ab6912f163c3002b9eebc3bdd76ab8943f26",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:14:45.451299+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-701b-ab30-74b4ef9b281b",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3633 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3637,\"traceId\":\"aa25d2389f117e0af6cd76e742e3e446\",\"spanId\":\"36b308e192ffcb63\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":15}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:14:56.4003062+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3633 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3637,\"traceId\":\"aa25d2389f117e0af6cd76e742e3e446\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "85fea174723900b10b307620fbe2b9eaa8eefcafe719d9077cf3a7d78704276c",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:14:56.400306+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5003,\"traceId\":\"30a5f8ffe21015d8c70057cf4912dd31\",\"spanId\":\"562fca4d11fee570\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\",\"similarSinceLast\":1}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:14:58.2800566+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5003,\"traceId\":\"30a5f8ffe21015d8c70057cf49",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "ff6c0589980f3ad61e1b69ff79fc5b22b68fa8173bf28caa5b24300384efdeba",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:14:58.280056+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7a05-9fec-9b73806844f1",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 4425 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4428,\"traceId\":\"e454991884fde7710e05c2a245cf6747\",\"spanId\":\"0a228129b6e6ae52\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":11}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:06.4881692+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 4425 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4428,\"traceId\":\"e454991884fde7710e05c2a245cf6747\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "1a330897d80e7d5bcefea0aa4dab41c9986f788d18e3766c1ac63587776c3fc7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:06.488169+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7207-a8d4-755c131596b1",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5003,\"traceId\":\"5a4f4c1448e985f2b9a49fe4c325eec2\",\"spanId\":\"4fd332bb9ace803b\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\",\"similarSinceLast\":2}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:16.0340357+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5003,\"traceId\":\"5a4f4c1448e985f2b9a49fe4c3",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "654abd48849ecc582bf0e100c1c57f8f00544211c7bd199ad2edadb4fb644315",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:16.034035+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7a52-98fb-1f80b8e32526",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3354 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3357,\"traceId\":\"08cb598522e1a6956e0cca38f570bf2e\",\"spanId\":\"303580ad0fc43696\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":12}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:17.9176053+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3354 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3357,\"traceId\":\"08cb598522e1a6956e0cca38f570bf2e\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "c6751f56f9c47b905f4dfcda4f7e9cfc1e9285f4dfb7ce9276df57f3c8751a88",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:17.917605+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7b7d-904a-b1abe76b4fbd",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":43,\"traceId\":\"f0762dd5e1c531a13bac414628a9129a\",\"spanId\":\"0a032907e38d47cf\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:27.2603635+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":43,\"traceId\":\"f0762dd5e1c531a13bac414628a9129a\",\"spanId",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "33f823ab950d520bc5ca61beeea72eb3cbb2316e34f9ec78bfac3f9b1f01a6a5",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:27.260363+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7460-892b-b67f9c55b061",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3798 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3801,\"traceId\":\"133e80d6b0ca09818e454a3388543171\",\"spanId\":\"d5586a816fa858a6\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":16}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:28.8526119+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3798 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3801,\"traceId\":\"133e80d6b0ca09818e454a3388543171\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "682cc67c5fc3ae6b5728127825c64c891b2454ca8cd98ed42e7993e44026f762",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:28.852611+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7976-aa0c-013a5c9d3408",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5003,\"traceId\":\"1878147e78bebb761de18bb052c6ea13\",\"spanId\":\"a7eae06c9e99692e\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\",\"similarSinceLast\":2}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:35.2940834+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5003,\"traceId\":\"1878147e78bebb761de18bb052",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "8dd9b50eb604ec7078387622fabb2d7c31a78388113c92a9eaeee64b591d0ad0",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:35.294083+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-712b-8519-26983ae0897b",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 4243 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4246,\"traceId\":\"1db2a7273fb36c6cad7ecb2e1c37a3b5\",\"spanId\":\"7a7c5556ce8b7ab6\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":13}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:39.8046182+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 4243 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4246,\"traceId\":\"1db2a7273fb36c6cad7ecb2e1c37a3b5\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "07c2153c77015fa4790ba94264f5c9fe9b1890b427db64155e6ecae28a5f047f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:39.804618+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7c61-b19a-3b6106f1d3a2",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3519 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3522,\"traceId\":\"71e40822349a320c06849e843be20b59\",\"spanId\":\"cfdae34ceb6cc3d9\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":14}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:50.2679111+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3519 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3522,\"traceId\":\"71e40822349a320c06849e843be20b59\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "fd12462fd2fc29ed9482b660f8ac3ab31c7afa3bd2abb836b45e39a69b8f2120",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:50.267911+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7ce3-9524-4ad4723f8460",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5002,\"traceId\":\"fd9dc2913f8d7bd06654c0e80c83bde5\",\"spanId\":\"c2e71aa2995dee6e\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\"}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:15:57.4972686+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5002,\"traceId\":\"fd9dc2913f8d7bd06654c0e80c",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "ad8f6bc512a09b0e89f768b8880b478ce5de9fa6d0dae9ac86c91bb7106869e3",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:15:57.497268+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7065-83c8-69f8a2a5d8fb",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3964 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3966,\"traceId\":\"7b582f73c28395f825bd1f7fcfc57d9c\",\"spanId\":\"74fecd214b50e5e9\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":14}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:01.2049175+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3964 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3966,\"traceId\":\"7b582f73c28395f825bd1f7fcfc57d9c\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "63f481a48b124e9e21aa2585a26b6499e05fdb5fa6b548644fdf682c29487f67",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:01.204917+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7c09-98b5-581c9bcf80e3",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 4408 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4411,\"traceId\":\"86cb56c4516cf8e345f6a07962a9f0e0\",\"spanId\":\"1922b8f6aa3307f9\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":14}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:12.1539239+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 4408 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4411,\"traceId\":\"86cb56c4516cf8e345f6a07962a9f0e0\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "8d289d14bf849c75772042b68f86c6619b773af354321aae52243de3d36b4e7c",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:12.153923+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-77ff-ac21-48f88de40e36",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":25,\"traceId\":\"1f835cc1e45d6f43472d85ad41a89442\",\"spanId\":\"7b17ae8fab20109a\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:14.4663536+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":25,\"traceId\":\"1f835cc1e45d6f4",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "3ab6843b5f666b89786c8f90116ba22500c953898d8d991cb847e18ec73ed093",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:14.466353+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-742f-b8ac-86a288a9eed8",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5005,\"traceId\":\"274816a6a466ebea58f708fe8696ce76\",\"spanId\":\"ba8c8210222c8939\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\"}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:15.2602477+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5005,\"traceId\":\"274816a6a466ebea58f708fe86",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "02c16ca67fbc0b067f7c8e3fe4a7deb8bddba32226f39ccf470fa1b693263999",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:15.260247+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-73e0-bc3c-3862b4190de9",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3337 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3340,\"traceId\":\"aa3c1630ef50b707a7fda712124a47cf\",\"spanId\":\"3f34ab790311913c\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":12}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:23.5943603+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3337 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3340,\"traceId\":\"aa3c1630ef50b707a7fda712124a47cf\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "4d5c36d12ec06ce1578f677f34ab80132efa4b4d5aeab18fbd060cc34fe7a24f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:23.59436+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-7810-72a7-a9bc-6f566785b248",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.83726,
+            "first": 1.84067,
+            "average": 1.83972,
+            "maximum": 1.84409,
+            "minimum": 1.83389,
+            "maximumAt": "2026-12-30T15:16:32.501+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of inventory-service, requests/second: average 1.83972, maximum 1.84409 at 2026-12-30T15:16:32Z, last 1.83726.",
+        "created_at": "2026-12-30T15:17:53.808578+00:00",
+        "collected_at": "2026-12-30T15:17:53.808578+00:00",
+        "content_hash": "ad216bd98a5dcbb94c322c43f35850ae4a23473f27ede7a3faf5b1e1d61a5177",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:16:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-783e-71ee-ae73-6b64c084312a",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5005,\"traceId\":\"9ab2a4666e3dbeb98468a16f8a6fd467\",\"spanId\":\"626a8da069fa4b18\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\",\"similarSinceLast\":2}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:33.7177612+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5005,\"traceId\":\"9ab2a4666e3dbeb98468a16f8a",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "36b46d0e142863acf4f4dd8485fa747d6cd72a3cb09d8fc4b8840cbf4f45bf86",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:33.717761+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-782c-963c-f7129ef54ee5",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3782 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3787,\"traceId\":\"b5a93d817d391af2c936280fa62db91b\",\"spanId\":\"e358894e63f4b54c\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":14}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:34.5153668+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3782 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3787,\"traceId\":\"b5a93d817d391af2c936280fa62db91b\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "27c565d2f0fde65a2e8d1f105a41c09ee727a53cb29d481d7073943222a97aee",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:34.515366+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7b73-9469-64bab625b451",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 4573 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4578,\"traceId\":\"efe404616324845adc6e75c5a81a3c0b\",\"spanId\":\"b8c71b9686db943c\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":13}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:44.6062298+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 4573 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":4578,\"traceId\":\"efe404616324845adc6e75c5a81a3c0b\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "c047ac51292d129f8b426967d0fa238f7f158ac4516042e53ad4fe6de166eb76",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:44.606229+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7c34-87a0-64bc19809535",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5004,\"traceId\":\"80d75279350c7e13cddad7a7432da83a\",\"spanId\":\"7d67c7d664bdd059\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\",\"similarSinceLast\":1}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:56.0299463+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5004,\"traceId\":\"80d75279350c7e13cddad7a743",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "856a851417c569ef684ba69e3bb046f34d769d1316445bbdf509326f25897789",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:56.029946+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7433-a3fd-ef39bed3c2cb",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3503 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3507,\"traceId\":\"1355c5ce0009437e3f757c5d58bb93fa\",\"spanId\":\"ddd90d19dfb91e7f\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":15}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:16:56.047666+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3503 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3507,\"traceId\":\"1355c5ce0009437e3f757c5d58bb93fa\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "2ee735c657d40943337f9cd2dd8a232d36c4c52335d02ce731d28e65105eaeed",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:16:56.047666+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-7818-7a43-97ff-c452ee31540d",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0241613,
+            "first": 0.02375,
+            "average": 0.0240401,
+            "maximum": 0.0242641,
+            "minimum": 0.02375,
+            "maximumAt": "2026-12-30T15:17:02.501+00:00",
+            "sampleCount": 25,
+            "changePercent": 1.7,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of order-processor, seconds (95th percentile): average 0.0240401, maximum 0.0242641 at 2026-12-30T15:17:02Z, last 0.0241613.",
+        "created_at": "2026-12-30T15:17:53.816877+00:00",
+        "collected_at": "2026-12-30T15:17:53.816877+00:00",
+        "content_hash": "9a23e34235180c04408dd9c98976d915b3f5c6187ae3f24d9c7972181be09320",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:17:02.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-783e-706a-a5cd-be31f4afebae",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3947 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3952,\"traceId\":\"1ec8ec1f8ff2a6695eaefc58ec9e063e\",\"spanId\":\"82fdf8ee3f9c408f\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":15}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:17:06.9626727+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3947 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3952,\"traceId\":\"1ec8ec1f8ff2a6695eaefc58ec9e063e\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "94a2d0c54cdbf3424429f49e8d011037400df07de6265c9fd34418e07a56b70e",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:17:06.962672+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-72a1-97ae-9a2d1330c200",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5004,\"traceId\":\"f33bdf3800e351e2fa4b711a4806ae33\",\"spanId\":\"2544c666ab8b9438\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\"}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:17:14.4994597+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5004,\"traceId\":\"f33bdf3800e351e2fa4b711a48",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "9ac57c6721e0dd364ba4b303ea3b2b28214b8634211886dcb8af02cb2613e1e5",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:17:14.499459+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7af8-a104-76da09ed0e41",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3223 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3228,\"traceId\":\"72fb4d1a83d96c0ab7b4cfae0b496ee2\",\"spanId\":\"d75b86e45c7e89b3\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":11}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:17:17.4679652+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3223 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3228,\"traceId\":\"72fb4d1a83d96c0ab7b4cfae0b496ee2\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "91a1d25fe94ce732d30a40275ea5683a718f6b5cda36b466ddd5ef07ae931e83",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:17:17.467965+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7522-87c6-66d92b8f83b2",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider answered after 3668 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3672,\"traceId\":\"7c6e736b12c2cff5d6ed50a99f2ce026\",\"spanId\":\"7c7f70b9bc61abc2\",\"errorCode\":\"CARD_PROVIDER_SLOW\",\"similarSinceLast\":15}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:17:28.3999716+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider answered after 3668 ms, above the 2000 ms limit\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":200,\"durationMs\":3672,\"traceId\":\"7c6e736b12c2cff5d6ed50a99f2ce026\",",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "05aa15048df601874de5f016a183373254543fb8dfafd9a048edfba218a37ebd",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:17:28.399971+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-783e-7bf7-9625-6af346210e08",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5004,\"traceId\":\"1de5344d65bcc2fceceeb830c219bec4\",\"spanId\":\"1de92ed3345a2f03\",\"errorCode\":\"CARD_PROVIDER_TIMEOUT\",\"exception\":\"System.TimeoutException: The request to card-provider timed out\",\"similarSinceLast\":1}",
+          "service": "payment-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T15:17:32.2424389+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "payment-service",
+            "environment": "demo",
+            "service_name": "payment-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from payment-service: {\"message\":\"Card provider did not answer within 5000 ms; the charge was abandoned\",\"operation\":\"ChargeCard\",\"route\":\"POST /charges\",\"status\":504,\"durationMs\":5004,\"traceId\":\"1de5344d65bcc2fceceeb830c2",
+        "created_at": "2026-12-30T15:17:53.854024+00:00",
+        "collected_at": "2026-12-30T15:17:53.854024+00:00",
+        "content_hash": "3f0782deb429635a9e6888d744d7a2e76a7bf62b74b9c5ec10db4b8d4c12b549",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T15:17:32.242438+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c787-7815-7274-8f07-d44b874902cc",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0542364,
+            "first": 0,
+            "average": 0.0136949,
+            "maximum": 0.0542364,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T15:17:32.501+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of orders-service, 5xx responses/second: average 0.0136949, maximum 0.0542364 at 2026-12-30T15:17:32Z, last 0.0542364.",
+        "created_at": "2026-12-30T15:17:53.813299+00:00",
+        "collected_at": "2026-12-30T15:17:53.813299+00:00",
+        "content_hash": "2ce78ccceecc46a81b2d63fe223de8370e3adb85070a81c99e013cb66919fca3",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:17:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7815-755e-9550-d1f7196f3167",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0542364,
+            "first": 0,
+            "average": 0.0136949,
+            "maximum": 0.0542364,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T15:17:32.501+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of payment-service, 5xx responses/second: average 0.0136949, maximum 0.0542364 at 2026-12-30T15:17:32Z, last 0.0542364.",
+        "created_at": "2026-12-30T15:17:53.813299+00:00",
+        "collected_at": "2026-12-30T15:17:53.813299+00:00",
+        "content_hash": "2c3a8d78c90afe42ffd1715ef66c4b625768cb26dfc5f76a06eef90cf5de772f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:17:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7815-78e8-8685-64cb652f0fc1",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0542364,
+            "first": 0,
+            "average": 0.0136949,
+            "maximum": 0.0542364,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T15:17:32.501+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of api-gateway, 5xx responses/second: average 0.0136949, maximum 0.0542364 at 2026-12-30T15:17:32Z, last 0.0542364.",
+        "created_at": "2026-12-30T15:17:53.813299+00:00",
+        "collected_at": "2026-12-30T15:17:53.813299+00:00",
+        "content_hash": "c44da88c2859ab614109ef3102cbf8e828184ba35dff0e0ae3941956c609ab83",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:17:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7818-72cf-a796-6f2a2ae3b151",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 4.49043,
+            "first": 0.415302,
+            "average": 1.68923,
+            "maximum": 4.49043,
+            "minimum": 0.411751,
+            "maximumAt": "2026-12-30T15:17:32.501+00:00",
+            "sampleCount": 25,
+            "changePercent": 981.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of api-gateway, seconds (95th percentile): average 1.68923, maximum 4.49043 at 2026-12-30T15:17:32Z, last 4.49043.",
+        "created_at": "2026-12-30T15:17:53.816877+00:00",
+        "collected_at": "2026-12-30T15:17:53.816877+00:00",
+        "content_hash": "f3dd7a127f4e9d705892f1ca3277acdcaf96b47b5a7fdccee4ac53e3171c7e8e",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:17:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7818-74b4-bb72-d786cb05351b",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 4.93905,
+            "first": 0.24159,
+            "average": 2.12202,
+            "maximum": 4.93905,
+            "minimum": 0.241543,
+            "maximumAt": "2026-12-30T15:17:32.501+00:00",
+            "sampleCount": 25,
+            "changePercent": 1944.4,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of payment-service, seconds (95th percentile): average 2.12202, maximum 4.93905 at 2026-12-30T15:17:32Z, last 4.93905.",
+        "created_at": "2026-12-30T15:17:53.816877+00:00",
+        "collected_at": "2026-12-30T15:17:53.816877+00:00",
+        "content_hash": "fac3aa151ca65dad6519bc94af646dfdc04f805a0fb09cbce93f50343e3b0542",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:17:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c787-7818-7954-9fe3-a9a1960b807f",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T15:17:32.501851+00:00",
+            "from": "2026-12-30T15:11:32.501851+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 4.70156,
+            "first": 0.429281,
+            "average": 1.93006,
+            "maximum": 4.70156,
+            "minimum": 0.426862,
+            "maximumAt": "2026-12-30T15:17:32.501+00:00",
+            "sampleCount": 25,
+            "changePercent": 995.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of orders-service, seconds (95th percentile): average 1.93006, maximum 4.70156 at 2026-12-30T15:17:32Z, last 4.70156.",
+        "created_at": "2026-12-30T15:17:53.816877+00:00",
+        "collected_at": "2026-12-30T15:17:53.816877+00:00",
+        "content_hash": "c9751d3c2740e980e007e5d4ff8c20df6db4623360a01abdf384fdca886ea8b6",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T15:17:32.501+00:00",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      }
+    ],
+    "analysis_requests": [
+      {
+        "id": "01a2c787-7bfa-74fd-8cbb-34ce0f8577e1",
+        "model": "claude-sonnet-5-6",
+        "job_id": "01a2c787-784f-7f31-809c-b286c8861453",
+        "context": "{\"investigation\":{\"id\":\"01a2c787-7459-7fbf-8b87-ffb689b72d04\",\"title\":\"Problem reported in the sample shop at 2026-12-30 15:14 UTC\",\"description\":\"Customers say that placing an order has become very slow. Most orders still go through, but a few end with an error.\",\"incidentWindow\":{\"from\":\"2026-12-30T15:11:32.501851+00:00\",\"to\":\"2026-12-30T15:17:32.501851+00:00\"}},\"evidence\":[{\"id\":\"E1\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:17:32.501+00:00\",\"summary\":\"ErrorRate of payment-service, 5xx responses/second: average 0.0136949, maximum 0.0542364 at 2026-12-30T15:17:32Z, last 0.0542364.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0542364,\"first\":0,\"average\":0.0136949,\"maximum\":0.0542364,\"minimum\":0,\"maximumAt\":\"2026-12-30T15:17:32.501\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E2\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:11:40.209679+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:28,\\u0022traceId\\u0022:\\u0022428d0717bcba65dc0a643cf0ac9a0b18\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:28,\\u0022traceId\\u0022:\\u0022428d0717bcba65dc0a643cf0ac9a0b18\\u0022,\\u0022spanId\\u0022:\\u0022a26d6090e9254a4b\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:11:40.2096799\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E3\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:17:32.501+00:00\",\"summary\":\"Latency of payment-service, seconds (95th percentile): average 2.12202, maximum 4.93905 at 2026-12-30T15:17:32Z, last 4.93905.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":4.93905,\"first\":0.24159,\"average\":2.12202,\"maximum\":4.93905,\"minimum\":0.241543,\"maximumAt\":\"2026-12-30T15:17:32.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":1944.4,\"ignoredSampleCount\":0}}},{\"id\":\"E4\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:14:32.501+00:00\",\"summary\":\"RequestRate of api-gateway, requests/second: average 3.99171, maximum 4.0034 at 2026-12-30T15:14:32Z, last 3.97281.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":3.97281,\"first\":3.9966,\"average\":3.99171,\"maximum\":4.0034,\"minimum\":3.97281,\"maximumAt\":\"2026-12-30T15:14:32.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.6,\"ignoredSampleCount\":0}}},{\"id\":\"E5\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:17:32.501+00:00\",\"summary\":\"ErrorRate of orders-service, 5xx responses/second: average 0.0136949, maximum 0.0542364 at 2026-12-30T15:17:32Z, last 0.0542364.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0542364,\"first\":0,\"average\":0.0136949,\"maximum\":0.0542364,\"minimum\":0,\"maximumAt\":\"2026-12-30T15:17:32.501\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E6\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:13:07.303364+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:42,\\u0022traceId\\u0022:\\u0022bc242648c8fa080beb608c3375d175b7\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:42,\\u0022traceId\\u0022:\\u0022bc242648c8fa080beb608c3375d175b7\\u0022,\\u0022spanId\\u0022:\\u0022bb709f1e04338077\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:13:07.3033648\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E7\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:17:32.501+00:00\",\"summary\":\"Latency of orders-service, seconds (95th percentile): average 1.93006, maximum 4.70156 at 2026-12-30T15:17:32Z, last 4.70156.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":4.70156,\"first\":0.429281,\"average\":1.93006,\"maximum\":4.70156,\"minimum\":0.426862,\"maximumAt\":\"2026-12-30T15:17:32.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":995.2,\"ignoredSampleCount\":0}}},{\"id\":\"E8\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:13:02.501+00:00\",\"summary\":\"RequestRate of authentication-service, requests/second: average 2.79999, maximum 2.80679 at 2026-12-30T15:13:02Z, last 2.79656.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.79656,\"first\":2.79999,\"average\":2.79999,\"maximum\":2.80679,\"minimum\":2.79321,\"maximumAt\":\"2026-12-30T15:13:02.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.1,\"ignoredSampleCount\":0}}},{\"id\":\"E9\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:17:32.501+00:00\",\"summary\":\"ErrorRate of api-gateway, 5xx responses/second: average 0.0136949, maximum 0.0542364 at 2026-12-30T15:17:32Z, last 0.0542364.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0542364,\"first\":0,\"average\":0.0136949,\"maximum\":0.0542364,\"minimum\":0,\"maximumAt\":\"2026-12-30T15:17:32.501\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E10\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:14:12.769514+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:20,\\u0022traceId\\u0022:\\u00229b55d01073694d9\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:20,\\u0022traceId\\u0022:\\u00229b55d01073694d96bbb7f9990f1300e3\\u0022,\\u0022spanId\\u0022:\\u0022eaabe9aae060abfe\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:14:12.7695147\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E11\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:17:32.501+00:00\",\"summary\":\"Latency of api-gateway, seconds (95th percentile): average 1.68923, maximum 4.49043 at 2026-12-30T15:17:32Z, last 4.49043.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":4.49043,\"first\":0.415302,\"average\":1.68923,\"maximum\":4.49043,\"minimum\":0.411751,\"maximumAt\":\"2026-12-30T15:17:32.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":981.2,\"ignoredSampleCount\":0}}},{\"id\":\"E12\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:13:02.501+00:00\",\"summary\":\"RequestRate of orders-service, requests/second: average 2.79213, maximum 2.80679 at 2026-12-30T15:13:02Z, last 2.77622.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.77622,\"first\":2.79999,\"average\":2.79213,\"maximum\":2.80679,\"minimum\":2.77622,\"maximumAt\":\"2026-12-30T15:13:02.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.8,\"ignoredSampleCount\":0}}},{\"id\":\"E13\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:11:32.501+00:00\",\"summary\":\"ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T15:11:32Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T15:11:32.501\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E14\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:14:35.391436+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 2397 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:2401,\\u0022traceId\\u0022:\\u0022667de4082b3db1b7c15ca834ac12ef0a\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 2397 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:2401,\\u0022traceId\\u0022:\\u0022667de4082b3db1b7c15ca834ac12ef0a\\u0022,\\u0022spanId\\u0022:\\u0022bd2097c51035c863\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:6}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:14:35.3914367\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E15\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:14:32.501+00:00\",\"summary\":\"Latency of inventory-service, seconds (95th percentile): average 0.0396388, maximum 0.0401449 at 2026-12-30T15:14:32Z, last 0.0394141.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0394141,\"first\":0.0392262,\"average\":0.0396388,\"maximum\":0.0401449,\"minimum\":0.0390726,\"maximumAt\":\"2026-12-30T15:14:32.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0.5,\"ignoredSampleCount\":0}}},{\"id\":\"E16\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:16:32.501+00:00\",\"summary\":\"RequestRate of inventory-service, requests/second: average 1.83972, maximum 1.84409 at 2026-12-30T15:16:32Z, last 1.83726.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.83726,\"first\":1.84067,\"average\":1.83972,\"maximum\":1.84409,\"minimum\":1.83389,\"maximumAt\":\"2026-12-30T15:16:32.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.2,\"ignoredSampleCount\":0}}},{\"id\":\"E17\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:11:32.501+00:00\",\"summary\":\"ErrorRate of inventory-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T15:11:32Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T15:11:32.501\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E18\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:14:45.451299+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3188 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3192,\\u0022traceId\\u0022:\\u00229fb2abe710281b1ed794f5ecaeff7202\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3188 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3192,\\u0022traceId\\u0022:\\u00229fb2abe710281b1ed794f5ecaeff7202\\u0022,\\u0022spanId\\u0022:\\u0022918f1d0d331ca953\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:11}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:14:45.4512996\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E19\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:17:02.501+00:00\",\"summary\":\"Latency of order-processor, seconds (95th percentile): average 0.0240401, maximum 0.0242641 at 2026-12-30T15:17:02Z, last 0.0241613.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0241613,\"first\":0.02375,\"average\":0.0240401,\"maximum\":0.0242641,\"minimum\":0.02375,\"maximumAt\":\"2026-12-30T15:17:02.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":1.7,\"ignoredSampleCount\":0}}},{\"id\":\"E20\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:13:02.501+00:00\",\"summary\":\"RequestRate of payment-service, requests/second: average 1.43227, maximum 1.44407 at 2026-12-30T15:13:02Z, last 1.41693.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.41693,\"first\":1.44067,\"average\":1.43227,\"maximum\":1.44407,\"minimum\":1.41693,\"maximumAt\":\"2026-12-30T15:13:02.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-1.6,\"ignoredSampleCount\":0}}},{\"id\":\"E21\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:11:32.501+00:00\",\"summary\":\"ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T15:11:32Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T15:11:32.501\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E22\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:14:56.400306+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3633 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3637,\\u0022traceId\\u0022:\\u0022aa25d2389f117e0af6cd76e742e3e446\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3633 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3637,\\u0022traceId\\u0022:\\u0022aa25d2389f117e0af6cd76e742e3e446\\u0022,\\u0022spanId\\u0022:\\u002236b308e192ffcb63\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:15}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:14:56.4003062\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E23\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:14:02.501+00:00\",\"summary\":\"Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T15:14:02Z, last 0.02375.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.02375,\"first\":0.02375,\"average\":0.02375,\"maximum\":0.02375,\"minimum\":0.02375,\"maximumAt\":\"2026-12-30T15:14:02.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E24\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T15:12:32.501+00:00\",\"summary\":\"RequestRate of order-processor, requests/second: average 0.799862, maximum 0.803398 at 2026-12-30T15:12:32Z, last 0.796597.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T15:17:32.501851\\u002B00:00\",\"from\":\"2026-12-30T15:11:32.501851\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.796597,\"first\":0.796607,\"average\":0.799862,\"maximum\":0.803398,\"minimum\":0.796597,\"maximumAt\":\"2026-12-30T15:12:32.501\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E25\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:14:58.280056+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5003,\\u0022traceId\\u0022:\\u002230a5f8ffe21015d8c70057cf49\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5003,\\u0022traceId\\u0022:\\u002230a5f8ffe21015d8c70057cf4912dd31\\u0022,\\u0022spanId\\u0022:\\u0022562fca4d11fee570\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022System.TimeoutException: The request to card-provider timed out\\u0022,\\u0022similarSinceLast\\u0022:1}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:14:58.2800566\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E26\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:06.488169+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 4425 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4428,\\u0022traceId\\u0022:\\u0022e454991884fde7710e05c2a245cf6747\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 4425 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4428,\\u0022traceId\\u0022:\\u0022e454991884fde7710e05c2a245cf6747\\u0022,\\u0022spanId\\u0022:\\u00220a228129b6e6ae52\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:11}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:06.4881692\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E27\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:16.034035+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5003,\\u0022traceId\\u0022:\\u00225a4f4c1448e985f2b9a49fe4c3\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5003,\\u0022traceId\\u0022:\\u00225a4f4c1448e985f2b9a49fe4c325eec2\\u0022,\\u0022spanId\\u0022:\\u00224fd332bb9ace803b\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022System.TimeoutException: The request to card-provider timed out\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:16.0340357\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E28\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:17.917605+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3354 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3357,\\u0022traceId\\u0022:\\u002208cb598522e1a6956e0cca38f570bf2e\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3354 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3357,\\u0022traceId\\u0022:\\u002208cb598522e1a6956e0cca38f570bf2e\\u0022,\\u0022spanId\\u0022:\\u0022303580ad0fc43696\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:12}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:17.9176053\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E29\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:27.260363+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:43,\\u0022traceId\\u0022:\\u0022f0762dd5e1c531a13bac414628a9129a\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:43,\\u0022traceId\\u0022:\\u0022f0762dd5e1c531a13bac414628a9129a\\u0022,\\u0022spanId\\u0022:\\u00220a032907e38d47cf\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:27.2603635\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E30\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:28.852611+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3798 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3801,\\u0022traceId\\u0022:\\u0022133e80d6b0ca09818e454a3388543171\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3798 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3801,\\u0022traceId\\u0022:\\u0022133e80d6b0ca09818e454a3388543171\\u0022,\\u0022spanId\\u0022:\\u0022d5586a816fa858a6\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:16}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:28.8526119\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E31\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:35.294083+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5003,\\u0022traceId\\u0022:\\u00221878147e78bebb761de18bb052\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5003,\\u0022traceId\\u0022:\\u00221878147e78bebb761de18bb052c6ea13\\u0022,\\u0022spanId\\u0022:\\u0022a7eae06c9e99692e\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022System.TimeoutException: The request to card-provider timed out\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:35.2940834\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E32\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:39.804618+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 4243 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4246,\\u0022traceId\\u0022:\\u00221db2a7273fb36c6cad7ecb2e1c37a3b5\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 4243 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4246,\\u0022traceId\\u0022:\\u00221db2a7273fb36c6cad7ecb2e1c37a3b5\\u0022,\\u0022spanId\\u0022:\\u00227a7c5556ce8b7ab6\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:13}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:39.8046182\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E33\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:50.267911+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3519 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3522,\\u0022traceId\\u0022:\\u002271e40822349a320c06849e843be20b59\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3519 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3522,\\u0022traceId\\u0022:\\u002271e40822349a320c06849e843be20b59\\u0022,\\u0022spanId\\u0022:\\u0022cfdae34ceb6cc3d9\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:14}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:50.2679111\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E34\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:15:57.497268+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5002,\\u0022traceId\\u0022:\\u0022fd9dc2913f8d7bd06654c0e80c\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5002,\\u0022traceId\\u0022:\\u0022fd9dc2913f8d7bd06654c0e80c83bde5\\u0022,\\u0022spanId\\u0022:\\u0022c2e71aa2995dee6e\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022System.TimeoutException: The request to card-provider timed out\\u0022}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:15:57.4972686\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E35\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:01.204917+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3964 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3966,\\u0022traceId\\u0022:\\u00227b582f73c28395f825bd1f7fcfc57d9c\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3964 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3966,\\u0022traceId\\u0022:\\u00227b582f73c28395f825bd1f7fcfc57d9c\\u0022,\\u0022spanId\\u0022:\\u002274fecd214b50e5e9\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:14}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:01.2049175\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E36\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:12.153923+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 4408 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4411,\\u0022traceId\\u0022:\\u002286cb56c4516cf8e345f6a07962a9f0e0\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 4408 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4411,\\u0022traceId\\u0022:\\u002286cb56c4516cf8e345f6a07962a9f0e0\\u0022,\\u0022spanId\\u0022:\\u00221922b8f6aa3307f9\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:14}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:12.1539239\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E37\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:14.466353+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:25,\\u0022traceId\\u0022:\\u00221f835cc1e45d6f4\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:25,\\u0022traceId\\u0022:\\u00221f835cc1e45d6f43472d85ad41a89442\\u0022,\\u0022spanId\\u0022:\\u00227b17ae8fab20109a\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:14.4663536\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E38\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:15.260247+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5005,\\u0022traceId\\u0022:\\u0022274816a6a466ebea58f708fe86\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5005,\\u0022traceId\\u0022:\\u0022274816a6a466ebea58f708fe8696ce76\\u0022,\\u0022spanId\\u0022:\\u0022ba8c8210222c8939\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022System.TimeoutException: The request to card-provider timed out\\u0022}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:15.2602477\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E39\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:23.59436+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3337 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3340,\\u0022traceId\\u0022:\\u0022aa3c1630ef50b707a7fda712124a47cf\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3337 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3340,\\u0022traceId\\u0022:\\u0022aa3c1630ef50b707a7fda712124a47cf\\u0022,\\u0022spanId\\u0022:\\u00223f34ab790311913c\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:12}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:23.5943603\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E40\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:33.717761+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5005,\\u0022traceId\\u0022:\\u00229ab2a4666e3dbeb98468a16f8a\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5005,\\u0022traceId\\u0022:\\u00229ab2a4666e3dbeb98468a16f8a6fd467\\u0022,\\u0022spanId\\u0022:\\u0022626a8da069fa4b18\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022System.TimeoutException: The request to card-provider timed out\\u0022,\\u0022similarSinceLast\\u0022:2}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:33.7177612\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E41\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:34.515366+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 3782 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3787,\\u0022traceId\\u0022:\\u0022b5a93d817d391af2c936280fa62db91b\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 3782 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:3787,\\u0022traceId\\u0022:\\u0022b5a93d817d391af2c936280fa62db91b\\u0022,\\u0022spanId\\u0022:\\u0022e358894e63f4b54c\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:14}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:34.5153668\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E42\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:44.606229+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider answered after 4573 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4578,\\u0022traceId\\u0022:\\u0022efe404616324845adc6e75c5a81a3c0b\\u0022,\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider answered after 4573 ms, above the 2000 ms limit\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:200,\\u0022durationMs\\u0022:4578,\\u0022traceId\\u0022:\\u0022efe404616324845adc6e75c5a81a3c0b\\u0022,\\u0022spanId\\u0022:\\u0022b8c71b9686db943c\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_SLOW\\u0022,\\u0022similarSinceLast\\u0022:13}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:44.6062298\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E43\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T15:16:56.029946+00:00\",\"summary\":\"Error from payment-service: {\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5004,\\u0022traceId\\u0022:\\u002280d75279350c7e13cddad7a743\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Card provider did not answer within 5000 ms; the charge was abandoned\\u0022,\\u0022operation\\u0022:\\u0022ChargeCard\\u0022,\\u0022route\\u0022:\\u0022POST /charges\\u0022,\\u0022status\\u0022:504,\\u0022durationMs\\u0022:5004,\\u0022traceId\\u0022:\\u002280d75279350c7e13cddad7a7432da83a\\u0022,\\u0022spanId\\u0022:\\u00227d67c7d664bdd059\\u0022,\\u0022errorCode\\u0022:\\u0022CARD_PROVIDER_TIMEOUT\\u0022,\\u0022exception\\u0022:\\u0022System.TimeoutException: The request to card-provider timed out\\u0022,\\u0022similarSinceLast\\u0022:1}\",\"service\":\"payment-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T15:16:56.0299463\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"payment-service\",\"environment\":\"demo\",\"service_name\":\"payment-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}}],\"collectionMetadata\":{\"totalEvidenceCount\":49,\"includedEvidenceCount\":43,\"sources\":[{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"RequestRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"ErrorRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"Latency\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"provider\":\"Loki\",\"signal\":\"ErrorLogs\",\"outcome\":\"Collected\",\"itemCount\":31}],\"limitations\":[\"The context was reduced: 6 of 49 evidence items were left out.\"]}}",
+        "purpose": "Analysis",
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T15:17:54.810204+00:00",
+        "evidence_ids": [
+          "01a2c787-7815-755e-9550-d1f7196f3167",
+          "01a2c787-783e-709c-afd4-411615c1e7fe",
+          "01a2c787-7818-74b4-bb72-d786cb05351b",
+          "01a2c787-7810-7a3f-ab7c-3f0cd8c0e1a3",
+          "01a2c787-7815-7274-8f07-d44b874902cc",
+          "01a2c787-783e-77e1-bd57-97fb0d9dad1b",
+          "01a2c787-7818-7954-9fe3-a9a1960b807f",
+          "01a2c787-7810-7378-bdb6-899d4c10d97d",
+          "01a2c787-7815-78e8-8685-64cb652f0fc1",
+          "01a2c787-783e-77e8-a4ce-16cd1b6fae40",
+          "01a2c787-7818-72cf-a796-6f2a2ae3b151",
+          "01a2c787-7810-75a6-a7dc-c977f1bf17b7",
+          "01a2c787-7815-74ed-84ab-e5447a01e84a",
+          "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+          "01a2c787-7818-7dda-9096-86abe74a6bca",
+          "01a2c787-7810-72a7-a9bc-6f566785b248",
+          "01a2c787-7815-7cb8-9418-f43f47fca18a",
+          "01a2c787-783e-7da8-8896-477befaf3a41",
+          "01a2c787-7818-7a43-97ff-c452ee31540d",
+          "01a2c787-7810-7b5b-80f2-7fa38e31ee97",
+          "01a2c787-7815-7ae2-ae35-5f58a9225bb1",
+          "01a2c787-783e-701b-ab30-74b4ef9b281b",
+          "01a2c787-7818-7b46-a34a-4e50d2504257",
+          "01a2c787-7810-79ba-93c7-30a7d622fb8e",
+          "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+          "01a2c787-783e-7a05-9fec-9b73806844f1",
+          "01a2c787-783e-7207-a8d4-755c131596b1",
+          "01a2c787-783e-7a52-98fb-1f80b8e32526",
+          "01a2c787-783e-7b7d-904a-b1abe76b4fbd",
+          "01a2c787-783e-7460-892b-b67f9c55b061",
+          "01a2c787-783e-7976-aa0c-013a5c9d3408",
+          "01a2c787-783e-712b-8519-26983ae0897b",
+          "01a2c787-783e-7c61-b19a-3b6106f1d3a2",
+          "01a2c787-783e-7ce3-9524-4ad4723f8460",
+          "01a2c787-783e-7065-83c8-69f8a2a5d8fb",
+          "01a2c787-783e-7c09-98b5-581c9bcf80e3",
+          "01a2c787-783e-77ff-ac21-48f88de40e36",
+          "01a2c787-783e-742f-b8ac-86a288a9eed8",
+          "01a2c787-783e-73e0-bc3c-3862b4190de9",
+          "01a2c787-783e-71ee-ae73-6b64c084312a",
+          "01a2c787-783e-782c-963c-f7129ef54ee5",
+          "01a2c787-783e-7b73-9469-64bab625b451",
+          "01a2c787-783e-7c34-87a0-64bc19809535"
+        ],
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "prompt_version": "investigation-analysis.v6",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04"
+      }
+    ],
+    "investigation_results": [
+      {
+        "id": "01a2c788-5052-78c7-afbc-6fe6fc7d59c0",
+        "model": "claude-sonnet-5-6",
+        "content": {
+          "impact": [
+            {
+              "description": "The 95th percentile response time of the api-gateway rose from 0.42 to as much as 4.49 seconds. That of the order service rose from 0.43 to as much as 4.70 seconds.",
+              "evidenceIds": [
+                "01a2c787-7818-72cf-a796-6f2a2ae3b151",
+                "01a2c787-7818-7954-9fe3-a9a1960b807f"
+              ]
+            },
+            {
+              "description": "Server errors reached 0.054 per second on the api-gateway, the order service and the payment service. For the payment service this is about 4% of its request rate at the end of the period.",
+              "evidenceIds": [
+                "01a2c787-7815-78e8-8685-64cb652f0fc1",
+                "01a2c787-7815-7274-8f07-d44b874902cc",
+                "01a2c787-7815-755e-9550-d1f7196f3167",
+                "01a2c787-7810-7b5b-80f2-7fa38e31ee97"
+              ]
+            },
+            {
+              "description": "Some card charges were abandoned after the card provider did not answer within 5000 ms. The number of affected orders and customers is not shown.",
+              "evidenceIds": [
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7207-a8d4-755c131596b1",
+                "01a2c787-783e-7976-aa0c-013a5c9d3408",
+                "01a2c787-783e-7c34-87a0-64bc19809535"
+              ]
+            }
+          ],
+          "summary": "The evidence shows the reported slowness: the 95th percentile response time (95% of requests were faster) of the order service rose from 0.43 to as much as 4.70 seconds, and some requests ended in server errors. The most likely cause is that the external card provider answered the payment service slowly, and sometimes not within 5000 ms. This is not proven, because no evidence directly links individual order requests to the payment calls, and the reason for the provider delay is unknown. The evidence does not show that the problem had ended by 2026-12-30T15:17:32Z.",
+          "findings": [
+            {
+              "title": "Response times rose on three services",
+              "importance": "High",
+              "description": "Comparing the first and last values of the period, the 95th percentile response time rose from 0.24 to 4.94 seconds on the payment service. It rose from 0.43 to 4.70 seconds on the order service and from 0.42 to 4.49 seconds on the api-gateway.",
+              "evidenceIds": [
+                "01a2c787-7818-74b4-bb72-d786cb05351b",
+                "01a2c787-7818-7954-9fe3-a9a1960b807f",
+                "01a2c787-7818-72cf-a796-6f2a2ae3b151"
+              ]
+            },
+            {
+              "title": "Matching server error rates",
+              "importance": "High",
+              "description": "The payment service, order service and api-gateway show the same server error figures: first value 0, average 0.0137, and maximum and last value 0.054 per second.",
+              "evidenceIds": [
+                "01a2c787-7815-755e-9550-d1f7196f3167",
+                "01a2c787-7815-7274-8f07-d44b874902cc",
+                "01a2c787-7815-78e8-8685-64cb652f0fc1"
+              ]
+            },
+            {
+              "title": "Slow answers from the card provider",
+              "importance": "High",
+              "description": "The payment service logged card provider answers above its 2000 ms limit. These charges still returned status 200 (success).",
+              "evidenceIds": [
+                "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+                "01a2c787-783e-7da8-8896-477befaf3a41",
+                "01a2c787-783e-7a05-9fec-9b73806844f1",
+                "01a2c787-783e-7c09-98b5-581c9bcf80e3",
+                "01a2c787-783e-7b73-9469-64bab625b451"
+              ]
+            },
+            {
+              "title": "Card charges abandoned after timeout",
+              "importance": "High",
+              "description": "The payment service logged charges with status 504 and a timeout exception after the card provider did not answer within 5000 ms.",
+              "evidenceIds": [
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7207-a8d4-755c131596b1",
+                "01a2c787-783e-7976-aa0c-013a5c9d3408",
+                "01a2c787-783e-7ce3-9524-4ad4723f8460",
+                "01a2c787-783e-742f-b8ac-86a288a9eed8",
+                "01a2c787-783e-71ee-ae73-6b64c084312a",
+                "01a2c787-783e-7c34-87a0-64bc19809535"
+              ]
+            },
+            {
+              "title": "Request volume stayed stable",
+              "importance": "Medium",
+              "description": "Request rates of the api-gateway, order service and payment service changed by less than 2% between the first and last values. The summaries show no surge in traffic.",
+              "evidenceIds": [
+                "01a2c787-7810-7a3f-ab7c-3f0cd8c0e1a3",
+                "01a2c787-7810-75a6-a7dc-c977f1bf17b7",
+                "01a2c787-7810-7b5b-80f2-7fa38e31ee97"
+              ]
+            },
+            {
+              "title": "Other services show no degradation",
+              "importance": "Medium",
+              "description": "The inventory service, authentication service and order processor kept 95th percentile response times of about 0.04 seconds or less. Their server error rates stayed at 0.",
+              "evidenceIds": [
+                "01a2c787-7818-7dda-9096-86abe74a6bca",
+                "01a2c787-7818-7b46-a34a-4e50d2504257",
+                "01a2c787-7818-7a43-97ff-c452ee31540d",
+                "01a2c787-7815-7cb8-9418-f43f47fca18a",
+                "01a2c787-7815-74ed-84ab-e5447a01e84a",
+                "01a2c787-7815-7ae2-ae35-5f58a9225bb1"
+              ]
+            },
+            {
+              "title": "Client disconnections on read requests",
+              "importance": "Low",
+              "description": "The api-gateway logged that clients closed the connection (status 499) while reading an order or its confirmation status. The collected requests lasted 20 to 43 ms, and the first was at 15:11:40Z. No link to slow order placement is visible.",
+              "evidenceIds": [
+                "01a2c787-783e-709c-afd4-411615c1e7fe",
+                "01a2c787-783e-77e1-bd57-97fb0d9dad1b",
+                "01a2c787-783e-77e8-a4ce-16cd1b6fae40",
+                "01a2c787-783e-7b7d-904a-b1abe76b4fbd",
+                "01a2c787-783e-77ff-ac21-48f88de40e36"
+              ]
+            }
+          ],
+          "timeline": [
+            {
+              "time": "2026-12-30T15:14:35+00:00",
+              "description": "First collected payment log line of a slow card provider answer (2397 ms, limit 2000 ms). Its counter field reports 6 similar events since the previous line. Further slow answers were logged until 15:16:44Z.",
+              "evidenceIds": [
+                "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+                "01a2c787-783e-7b73-9469-64bab625b451"
+              ]
+            },
+            {
+              "time": "2026-12-30T15:14:58+00:00",
+              "description": "First collected payment log line of a charge abandoned after 5000 ms without an answer, with status 504. Further such lines were logged until 15:16:56Z.",
+              "evidenceIds": [
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7207-a8d4-755c131596b1",
+                "01a2c787-783e-7c34-87a0-64bc19809535"
+              ]
+            },
+            {
+              "time": "2026-12-30T15:17:32+00:00",
+              "description": "Response times of the payment service, order service and api-gateway were at their maximum of the period: 4.94, 4.70 and 4.49 seconds.",
+              "evidenceIds": [
+                "01a2c787-7818-74b4-bb72-d786cb05351b",
+                "01a2c787-7818-7954-9fe3-a9a1960b807f",
+                "01a2c787-7818-72cf-a796-6f2a2ae3b151"
+              ]
+            },
+            {
+              "time": "2026-12-30T15:17:32+00:00",
+              "description": "Server error rates of the same three services were at their maximum of the period, 0.054 per second.",
+              "evidenceIds": [
+                "01a2c787-7815-755e-9550-d1f7196f3167",
+                "01a2c787-7815-7274-8f07-d44b874902cc",
+                "01a2c787-7815-78e8-8685-64cb652f0fc1"
+              ]
+            }
+          ],
+          "causeChain": [
+            {
+              "statement": "customers experienced slow order placement, with errors on some orders",
+              "evidenceIds": [
+                "01a2c787-7818-72cf-a796-6f2a2ae3b151",
+                "01a2c787-7818-7954-9fe3-a9a1960b807f",
+                "01a2c787-7815-78e8-8685-64cb652f0fc1",
+                "01a2c787-7815-7274-8f07-d44b874902cc"
+              ],
+              "explanation": "Response times of the api-gateway and the order service rose about tenfold, and both returned some server errors. These figures cover all requests of each service, not only order placement. The delay is assumed to come from the payment step behind them."
+            },
+            {
+              "statement": "the payment service took several seconds to handle some card charges",
+              "evidenceIds": [
+                "01a2c787-7818-74b4-bb72-d786cb05351b",
+                "01a2c787-7815-755e-9550-d1f7196f3167",
+                "01a2c787-7815-7274-8f07-d44b874902cc",
+                "01a2c787-7815-78e8-8685-64cb652f0fc1"
+              ],
+              "explanation": "The 95th percentile response time of the payment service rose from 0.24 to as much as 4.94 seconds. Its server error rate matched that of the order service and the api-gateway. That order requests wait for these charges is an assumption based on this match. The payment logs point to the card provider as the source of the delay."
+            },
+            {
+              "statement": "the external card provider answered slowly or not within 5000 ms",
+              "evidenceIds": [
+                "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+                "01a2c787-783e-7b73-9469-64bab625b451",
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7c34-87a0-64bc19809535"
+              ],
+              "explanation": "The payment service logged successful charges that took from about 2.4 to 4.6 seconds. It also logged charges abandoned with status 504 (timeout) after about 5 seconds. A delay at the card provider, or on the path to it, is the likely root cause. The evidence does not show which of the two it was, or why it happened."
+            }
+          ],
+          "hypotheses": [
+            {
+              "id": "hypothesis-1",
+              "title": "Slow external card provider",
+              "reasoning": "The payment service logs directly report slow and missing answers from the card provider. Its response time and errors rose, as did those of the order service and api-gateway. Other measured services stayed normal and traffic was stable. It is assumed that order placement waits for the card charge, which would make orders slow, and fail when the charge times out. No collected order service log or end-to-end request trace shows this link.",
+              "confidence": "Medium",
+              "description": "The card provider fails to answer charge requests promptly, so payment-service responds slowly or times out, for a reason not yet known.",
+              "wouldConfirm": [
+                "Request traces of slow or failed orders show most of the time spent in the card provider call.",
+                "The card provider's status page or records show delays in the same period."
+              ],
+              "wouldDisprove": [
+                "Request traces of slow or failed orders show the time spent outside the payment call."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+                "01a2c787-783e-701b-ab30-74b4ef9b281b",
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7c34-87a0-64bc19809535",
+                "01a2c787-7818-74b4-bb72-d786cb05351b",
+                "01a2c787-7818-7954-9fe3-a9a1960b807f",
+                "01a2c787-7818-72cf-a796-6f2a2ae3b151",
+                "01a2c787-7815-755e-9550-d1f7196f3167",
+                "01a2c787-7815-7274-8f07-d44b874902cc",
+                "01a2c787-7815-78e8-8685-64cb652f0fc1"
+              ],
+              "contradictingEvidenceIds": []
+            },
+            {
+              "id": "hypothesis-2",
+              "title": "Delay on the payment service side of the provider call",
+              "reasoning": "The logged durations are measured by the payment service, so they cannot separate a slow provider from a delay before the request reaches it. This would slow and fail orders in the same way. No collected evidence shows a network or connection problem, so this is only an alternative that remains open.",
+              "confidence": "Low",
+              "description": "payment-service fails to complete card provider calls promptly because of a problem in its network path or outbound connection handling.",
+              "wouldConfirm": [
+                "The provider reports normal processing times for the same requests while the payment service measured long durations.",
+                "Payment service metrics show waiting for outbound connections or network errors."
+              ],
+              "wouldDisprove": [
+                "Provider records show processing times that match the durations measured by the payment service."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c787-7818-74b4-bb72-d786cb05351b",
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000"
+              ],
+              "contradictingEvidenceIds": []
+            }
+          ],
+          "limitations": [
+            "The collected context was reduced: 6 of 49 evidence items were left out.",
+            "Metrics are summaries of the period, so the shape and start time of the increases are not known.",
+            "Response time and error figures cover whole services and are not split by order placement.",
+            "The collected log lines come from the payment service and api-gateway only. This does not show that other services had no problems.",
+            "The log lines carry counters of similar events, so they appear to be a sample of the events."
+          ],
+          "correlations": [
+            {
+              "title": "Same error rate on three services",
+              "confidence": "Medium",
+              "description": "The payment service, order service and api-gateway have matching server error figures. This is consistent with one failure passing through them, but does not prove it.",
+              "evidenceIds": [
+                "01a2c787-7815-755e-9550-d1f7196f3167",
+                "01a2c787-7815-7274-8f07-d44b874902cc",
+                "01a2c787-7815-78e8-8685-64cb652f0fc1"
+              ],
+              "relationship": "SharedAttribute"
+            },
+            {
+              "title": "Provider timeouts and high response times",
+              "confidence": "Medium",
+              "description": "Card provider timeouts were logged in the minutes before the response times of the payment and order services reached their maximum at the end of the period.",
+              "evidenceIds": [
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7c34-87a0-64bc19809535",
+                "01a2c787-7818-74b4-bb72-d786cb05351b",
+                "01a2c787-7818-7954-9fe3-a9a1960b807f"
+              ],
+              "relationship": "TemporalCorrelation"
+            }
+          ],
+          "evidenceNames": {
+            "E1": "01a2c787-7815-755e-9550-d1f7196f3167",
+            "E2": "01a2c787-783e-709c-afd4-411615c1e7fe",
+            "E3": "01a2c787-7818-74b4-bb72-d786cb05351b",
+            "E4": "01a2c787-7810-7a3f-ab7c-3f0cd8c0e1a3",
+            "E5": "01a2c787-7815-7274-8f07-d44b874902cc",
+            "E6": "01a2c787-783e-77e1-bd57-97fb0d9dad1b",
+            "E7": "01a2c787-7818-7954-9fe3-a9a1960b807f",
+            "E8": "01a2c787-7810-7378-bdb6-899d4c10d97d",
+            "E9": "01a2c787-7815-78e8-8685-64cb652f0fc1",
+            "E10": "01a2c787-783e-77e8-a4ce-16cd1b6fae40",
+            "E11": "01a2c787-7818-72cf-a796-6f2a2ae3b151",
+            "E12": "01a2c787-7810-75a6-a7dc-c977f1bf17b7",
+            "E13": "01a2c787-7815-74ed-84ab-e5447a01e84a",
+            "E14": "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+            "E15": "01a2c787-7818-7dda-9096-86abe74a6bca",
+            "E16": "01a2c787-7810-72a7-a9bc-6f566785b248",
+            "E17": "01a2c787-7815-7cb8-9418-f43f47fca18a",
+            "E18": "01a2c787-783e-7da8-8896-477befaf3a41",
+            "E19": "01a2c787-7818-7a43-97ff-c452ee31540d",
+            "E20": "01a2c787-7810-7b5b-80f2-7fa38e31ee97",
+            "E21": "01a2c787-7815-7ae2-ae35-5f58a9225bb1",
+            "E22": "01a2c787-783e-701b-ab30-74b4ef9b281b",
+            "E23": "01a2c787-7818-7b46-a34a-4e50d2504257",
+            "E24": "01a2c787-7810-79ba-93c7-30a7d622fb8e",
+            "E25": "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+            "E26": "01a2c787-783e-7a05-9fec-9b73806844f1",
+            "E27": "01a2c787-783e-7207-a8d4-755c131596b1",
+            "E28": "01a2c787-783e-7a52-98fb-1f80b8e32526",
+            "E29": "01a2c787-783e-7b7d-904a-b1abe76b4fbd",
+            "E30": "01a2c787-783e-7460-892b-b67f9c55b061",
+            "E31": "01a2c787-783e-7976-aa0c-013a5c9d3408",
+            "E32": "01a2c787-783e-712b-8519-26983ae0897b",
+            "E33": "01a2c787-783e-7c61-b19a-3b6106f1d3a2",
+            "E34": "01a2c787-783e-7ce3-9524-4ad4723f8460",
+            "E35": "01a2c787-783e-7065-83c8-69f8a2a5d8fb",
+            "E36": "01a2c787-783e-7c09-98b5-581c9bcf80e3",
+            "E37": "01a2c787-783e-77ff-ac21-48f88de40e36",
+            "E38": "01a2c787-783e-742f-b8ac-86a288a9eed8",
+            "E39": "01a2c787-783e-73e0-bc3c-3862b4190de9",
+            "E40": "01a2c787-783e-71ee-ae73-6b64c084312a",
+            "E41": "01a2c787-783e-782c-963c-f7129ef54ee5",
+            "E42": "01a2c787-783e-7b73-9469-64bab625b451",
+            "E43": "01a2c787-783e-7c34-87a0-64bc19809535"
+          },
+          "schemaVersion": "1.2",
+          "plainExplanation": "Placing an order most likely became slow because the outside company that processes card payments was taking several seconds to answer. When it did not answer within 5 seconds, the shop's payment component gave up on the charge, which probably caused the failed orders. This is a likely explanation and not a confirmed one, and it is not yet known why the card payments were slow.",
+          "problemStatement": "Customers of the sample shop reported that placing an order had become very slow and that a few orders ended with an error. Between 2026-12-30T15:11:32Z and 15:17:32Z, the 95th percentile response time of the api-gateway, the entry point for requests, rose from 0.42 to as much as 4.49 seconds. Server errors (status codes 5xx) reached 0.054 per second at the end of that period. Scope: unconfirmed.",
+          "confidenceChanges": [],
+          "overallConfidence": {
+            "level": "Medium",
+            "explanation": "The payment service logs directly show slow and unanswered card provider calls, and the metrics fit this explanation. The link from these calls to order placement and the reason for the provider delay are not shown."
+          },
+          "missingInformation": [
+            {
+              "description": "Order service logs and end-to-end request traces for order placement.",
+              "whyItMatters": "They would show whether slow and failed orders were waiting for the card charge.",
+              "suggestedSource": "Log store and tracing system"
+            },
+            {
+              "description": "Number of order attempts, slow orders and failed orders, and the number of affected customers.",
+              "whyItMatters": "The scope of the incident cannot be stated without them.",
+              "suggestedSource": "Order database and per-route request metrics"
+            },
+            {
+              "description": "Card provider status and processing times, and network measurements between the payment service and the provider.",
+              "whyItMatters": "They would separate a provider delay from a delay on the shop's side.",
+              "suggestedSource": "Card provider support and network monitoring"
+            },
+            {
+              "description": "Start and end time of the delays, using metrics and logs over a longer period.",
+              "whyItMatters": "The collected data does not show when the slowness began or whether it ended.",
+              "suggestedSource": "Prometheus and Loki"
+            },
+            {
+              "description": "Recent changes to the payment service, its settings or its network, and existing timeouts, call limits and alerts.",
+              "whyItMatters": "They could explain why the delay occurred, why it reached customers and whether anyone was warned.",
+              "suggestedSource": "Deployment history, configuration and alerting system"
+            }
+          ],
+          "recommendedActions": [
+            {
+              "area": "Process",
+              "type": "Diagnostic",
+              "title": "Trace slow and failed orders",
+              "priority": "High",
+              "validation": "Each sampled trace shows whether the order request waited for the card charge and for how long.",
+              "description": "Follow the trace identifiers of the timeout log lines through the api-gateway and order service. Check how much of each order request is spent in the card charge.",
+              "evidenceIds": [
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7c34-87a0-64bc19809535",
+                "01a2c787-7818-7954-9fe3-a9a1960b807f"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2"
+              ]
+            },
+            {
+              "area": "Process",
+              "type": "Investigation",
+              "title": "Check with the card provider",
+              "priority": "High",
+              "validation": "The comparison shows whether the time was spent at the provider or on the way to it.",
+              "description": "Review the provider's status information and ask for its processing times for the affected charges. Compare them with the durations measured by the payment service.",
+              "evidenceIds": [
+                "01a2c787-783e-701b-ab30-74b4ef9b281b",
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7b73-9469-64bab625b451"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2"
+              ]
+            },
+            {
+              "area": "Data",
+              "type": "Investigation",
+              "title": "Reconcile abandoned charges",
+              "priority": "High",
+              "validation": "Every abandoned charge has a matching and consistent state at the provider and in the shop.",
+              "description": "Compare the charges abandoned after timeout with the provider's records and the order states. A charge may have been completed by the provider after the shop stopped waiting; the evidence does not show whether this happened. Do not retry these charges before this check, as that risks charging a customer twice.",
+              "evidenceIds": [
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000",
+                "01a2c787-783e-7207-a8d4-755c131596b1",
+                "01a2c787-783e-7976-aa0c-013a5c9d3408",
+                "01a2c787-783e-7c34-87a0-64bc19809535"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Process",
+              "type": "Mitigation",
+              "title": "Escalate and limit the effect of provider delays",
+              "priority": "High",
+              "validation": "Payment response times return toward 0.24 seconds and timeout log lines stop.",
+              "description": "Report the delays to the card provider. If an approved fallback provider or payment route exists, consider switching to it, after checking the risk of duplicate charges. A shorter timeout is not advised without analysis, because charges that succeeded after more than 4 seconds would then fail.",
+              "evidenceIds": [
+                "01a2c787-783e-7c09-98b5-581c9bcf80e3",
+                "01a2c787-783e-7b73-9469-64bab625b451",
+                "01a2c787-783e-7c34-87a0-64bc19809535"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Guard",
+              "type": "Prevention",
+              "title": "Alert on card provider delays and timeouts",
+              "priority": "Medium",
+              "validation": "A test with a delayed provider response raises the alert.",
+              "description": "Check whether an alert exists for card call duration and timeouts. If not, add one.",
+              "evidenceIds": [
+                "01a2c787-7818-74b4-bb72-d786cb05351b",
+                "01a2c787-783e-755a-b6d1-2b0e48e7f29f",
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2"
+              ]
+            },
+            {
+              "area": "Code",
+              "type": "Prevention",
+              "title": "Separate order acceptance from slow payment processing",
+              "priority": "Medium",
+              "validation": "In a test with a slow provider, order requests stay fast and each order is charged at most once.",
+              "description": "Evaluate a pending payment state, with the charge completed in the background and protected against duplicates. Add a limit that stops calls to a failing provider for a short time. These change customer behaviour and payment handling, so they need design review and testing.",
+              "evidenceIds": [
+                "01a2c787-7818-7954-9fe3-a9a1960b807f",
+                "01a2c787-783e-70b7-9fbd-1e53f6ab6000"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            }
+          ],
+          "severityAssessment": {
+            "level": "High",
+            "explanation": "Response times rose about tenfold on the services that customers reach when ordering, and some requests failed. Charges were abandoned after timeouts, and the last collected timeout is shortly before the end of the period. The number of affected customers and orders is unknown."
+          }
+        },
+        "version": 1,
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T15:18:49.170764+00:00",
+        "duration_ms": 54375,
+        "input_tokens": 30364,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "output_tokens": 7652,
+        "prompt_version": "investigation-analysis.v6",
+        "schema_version": "1.2",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "total_evidence_count": 49,
+        "included_evidence_count": 43
+      }
+    ],
+    "rca_documents": [
+      {
+        "id": "01a2c788-ed3e-788c-931a-b9d108aa7f47",
+        "impact": "Severity: high. Response times rose about tenfold on the services that customers reach when ordering, and some requests failed. Charges were abandoned after timeouts, and the last collected timeout is shortly before the end of the period. The number of affected customers and orders is unknown.\n\n- The 95th percentile response time of the api-gateway rose from 0.42 to as much as 4.49 seconds. That of the order service rose from 0.43 to as much as 4.70 seconds. (Evidence 1, Evidence 2)\n- Server errors reached 0.054 per second on the api-gateway, the order service and the payment service. For the payment service this is about 4% of its request rate at the end of the period. (Evidence 3, Evidence 6, Evidence 5)\n- Some card charges were abandoned after the card provider did not answer within 5000 ms. The number of affected orders and customers is not shown. (Evidence 9)",
+        "status": "Draft",
+        "actions": "Proposed. Nothing in this list has been done yet.\n\n- Escalate and limit the effect of provider delays: Report the delays to the card provider. If an approved fallback provider or payment route exists, consider switching to it, after checking the risk of duplicate charges. A shorter timeout is not advised without analysis, because charges that succeeded after more than 4 seconds would then fail. Success criterion: Payment response times return toward 0.24 seconds and timeout log lines stop. (Evidence 10, Evidence 8, Evidence 9)",
+        "problem": "Customers of the sample shop reported that placing an order had become very slow and that a few orders ended with an error. Between 2026-12-30T15:11:32Z and 15:17:32Z, the 95th percentile response time of the api-gateway, the entry point for requests, rose from 0.42 to as much as 4.49 seconds. Server errors (status codes 5xx) reached 0.054 per second at the end of that period. Scope: unconfirmed.",
+        "revision": 1,
+        "resources": "- Logs from Loki\n- Metrics from Prometheus",
+        "created_at": "2026-12-30T15:19:29.342947+00:00",
+        "updated_at": "2026-12-30T15:19:29.342947+00:00",
+        "approved_at": null,
+        "cause_chain": "Chain of causes, from the problem to the root cause:\n- customers experienced slow order placement, with errors on some orders (Evidence 1, Evidence 2, Evidence 3) because\n- the payment service took several seconds to handle some card charges (Evidence 4, Evidence 5, Evidence 6) because\n- 2026-12-30 15:14:35 UTC: the external card provider answered slowly or not within 5000 ms (Evidence 7, Evidence 8, Evidence 9).\n\nRoot cause (likely, medium confidence, not confirmed yet):\nThe card provider fails to answer charge requests promptly, so payment-service responds slowly or times out, for a reason not yet known.",
+        "remediations": "Proposed. Nothing in this list has been done yet.\n\nGuards and alerts:\n- Alert on card provider delays and timeouts: Check whether an alert exists for card call duration and timeouts. If not, add one. Success criterion: A test with a delayed provider response raises the alert. (Evidence 4, Evidence 7, Evidence 9)\n\nCode fixes:\n- Separate order acceptance from slow payment processing: Evaluate a pending payment state, with the charge completed in the background and protected against duplicates. Add a limit that stops calls to a failing provider for a short time. These change customer behaviour and payment handling, so they need design review and testing. Success criterion: In a test with a slow provider, order requests stay fast and each order is charged at most once. (Evidence 2, Evidence 9)\n\nDeployment sequence:\n1. Alert on card provider delays and timeouts\n2. Separate order acceptance from slow payment processing",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "investigation": "2026-12-30, analysis of the collected evidence\n\nResponse times of the api-gateway and the order service rose about tenfold, and both returned some server errors. These figures cover all requests of each service, not only order placement. The delay is assumed to come from the payment step behind them.\n\n> Evidence 1: api-gateway latency [E11]\n> Source: Prometheus\n> Time: 2026-12-30 15:11:32 to 2026-12-30 15:17:32 UTC\n> Values: 412 ms to 4.49 s, highest at 2026-12-30 15:17:32 UTC\n\n> Evidence 2: orders-service latency [E7]\n> Source: Prometheus\n> Time: 2026-12-30 15:11:32 to 2026-12-30 15:17:32 UTC\n> Values: 427 ms to 4.7 s, highest at 2026-12-30 15:17:32 UTC\n\n> Evidence 3: api-gateway error rate [E9]\n> Source: Prometheus\n> Time: 2026-12-30 15:11:32 to 2026-12-30 15:17:32 UTC\n> Values: 0 per second to 0.0542 per second, highest at 2026-12-30 15:17:32 UTC\n\nThe 95th percentile response time of the payment service rose from 0.24 to as much as 4.94 seconds. Its server error rate matched that of the order service and the api-gateway. That order requests wait for these charges is an assumption based on this match. The payment logs point to the card provider as the source of the delay.\n\n> Evidence 4: payment-service latency [E3]\n> Source: Prometheus\n> Time: 2026-12-30 15:11:32 to 2026-12-30 15:17:32 UTC\n> Values: 242 ms to 4.94 s, highest at 2026-12-30 15:17:32 UTC\n\n> Evidence 5: payment-service error rate [E1]\n> Source: Prometheus\n> Time: 2026-12-30 15:11:32 to 2026-12-30 15:17:32 UTC\n> Values: 0 per second to 0.0542 per second, highest at 2026-12-30 15:17:32 UTC\n\n> Evidence 6: orders-service error rate [E5]\n> Source: Prometheus\n> Time: 2026-12-30 15:11:32 to 2026-12-30 15:17:32 UTC\n> Values: 0 per second to 0.0542 per second, highest at 2026-12-30 15:17:32 UTC\n\nThe payment service logged successful charges that took from about 2.4 to 4.6 seconds. It also logged charges abandoned with status 504 (timeout) after about 5 seconds. A delay at the card provider, or on the path to it, is the likely root cause. The evidence does not show which of the two it was, or why it happened.\n\n> Evidence 7: payment-service error log [E14]\n> Source: Loki\n> Time: 2026-12-30 15:14:35 UTC\n> Message: \"Card provider answered after 2397 ms, above the 2000 ms limit\"\n\n> Evidence 8: payment-service error log [E42]\n> Source: Loki\n> Time: 2026-12-30 15:16:44 UTC\n> Message: \"Card provider answered after 4573 ms, above the 2000 ms limit\"\n\n> Evidence 9: payment-service error log [E25, E27, E31, E34, E38 and 2 more]\n> Source: Loki\n> Time: 2026-12-30 15:14:58 to 2026-12-30 15:17:32 UTC, 9 collected lines\n> Message: \"Card provider did not answer within 5000 ms; the charge was abandoned\"\n\nIn plain language:\nPlacing an order most likely became slow because the outside company that processes card payments was taking several seconds to answer. When it did not answer within 5 seconds, the shop's payment component gave up on the charge, which probably caused the failed orders. This is a likely explanation and not a confirmed one, and it is not yet known why the card payments were slow.\n\nAssessment of the likely cause:\nThe payment service logs directly report slow and missing answers from the card provider. Its response time and errors rose, as did those of the order service and api-gateway. Other measured services stayed normal and traffic was stable. It is assumed that order placement waits for the card charge, which would make orders slow, and fail when the charge times out. No collected order service log or end-to-end request trace shows this link.\n\nNeed to verify:\n- Request traces of slow or failed orders show most of the time spent in the card provider call.\n- The card provider's status page or records show delays in the same period.\n\nWould rule it out:\n- Request traces of slow or failed orders show the time spent outside the payment call.\n\nHypothesis: payment-service fails to complete card provider calls promptly because of a problem in its network path or outbound connection handling. Confidence: low. (Evidence 4, Evidence 9)\n\nNeed to verify:\n- The provider reports normal processing times for the same requests while the payment service measured long durations.\n- Payment service metrics show waiting for outbound connections or network errors.\n\nNext checks:\n- Trace slow and failed orders: Follow the trace identifiers of the timeout log lines through the api-gateway and order service. Check how much of each order request is spent in the card charge. Success criterion: Each sampled trace shows whether the order request waited for the card charge and for how long. (Evidence 9, Evidence 2)\n- Check with the card provider: Review the provider's status information and ask for its processing times for the affected charges. Compare them with the durations measured by the payment service. Success criterion: The comparison shows whether the time was spent at the provider or on the way to it. (Evidence 11, Evidence 9, Evidence 8)\n- Reconcile abandoned charges: Compare the charges abandoned after timeout with the provider's records and the order states. A charge may have been completed by the provider after the shop stopped waiting; the evidence does not show whether this happened. Do not retry these charges before this check, as that risks charging a customer twice. Success criterion: Every abandoned charge has a matching and consistent state at the provider and in the shop. (Evidence 9)\n\nOther evidence named in this document:\n\n> Evidence 10: payment-service error log [E36]\n> Source: Loki\n> Time: 2026-12-30 15:16:12 UTC\n> Message: \"Card provider answered after 4408 ms, above the 2000 ms limit\"\n\n> Evidence 11: payment-service error log [E22]\n> Source: Loki\n> Time: 2026-12-30 15:14:56 UTC\n> Message: \"Card provider answered after 3633 ms, above the 2000 ms limit\"",
+        "open_questions": "- Order service logs and end-to-end request traces for order placement. Why it matters: They would show whether slow and failed orders were waiting for the card charge. Where to look: Log store and tracing system\n- Number of order attempts, slow orders and failed orders, and the number of affected customers. Why it matters: The scope of the incident cannot be stated without them. Where to look: Order database and per-route request metrics\n- Card provider status and processing times, and network measurements between the payment service and the provider. Why it matters: They would separate a provider delay from a delay on the shop's side. Where to look: Card provider support and network monitoring\n- Start and end time of the delays, using metrics and logs over a longer period. Why it matters: The collected data does not show when the slowness began or whether it ended. Where to look: Prometheus and Loki\n- Recent changes to the payment service, its settings or its network, and existing timeouts, call limits and alerts. Why it matters: They could explain why the delay occurred, why it reached customers and whether anyone was warned. Where to look: Deployment history, configuration and alerting system\n\nLimits of this analysis:\n- The collected context was reduced: 6 of 49 evidence items were left out.\n- Metrics are summaries of the period, so the shape and start time of the increases are not known.\n- Response time and error figures cover whole services and are not split by order placement.\n- The collected log lines come from the payment service and api-gateway only. This does not show that other services had no problems.\n- The log lines carry counters of similar events, so they appear to be a sample of the events.",
+        "result_version": 1,
+        "investigation_id": "01a2c787-7459-7fbf-8b87-ffb689b72d04",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "updated_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "approved_by_user_id": null
+      }
+    ]
+  }
+}

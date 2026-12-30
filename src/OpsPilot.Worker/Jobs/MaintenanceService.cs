@@ -10,6 +10,7 @@ internal sealed partial class MaintenanceService : BackgroundService
     private readonly WorkerTimings _timings;
     private readonly RetentionOptions _retention;
     private readonly DemoOptions _demo;
+    private readonly IDemoRecordings _recordings;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MaintenanceService> _logger;
 
@@ -18,6 +19,7 @@ internal sealed partial class MaintenanceService : BackgroundService
         WorkerTimings timings,
         IOptions<RetentionOptions> retention,
         DemoOptions demo,
+        IDemoRecordings recordings,
         TimeProvider timeProvider,
         ILogger<MaintenanceService> logger
     )
@@ -26,6 +28,7 @@ internal sealed partial class MaintenanceService : BackgroundService
         this._timings = timings;
         this._retention = retention.Value;
         this._demo = demo;
+        this._recordings = recordings;
         this._timeProvider = timeProvider;
         this._logger = logger;
     }
@@ -63,6 +66,8 @@ internal sealed partial class MaintenanceService : BackgroundService
                 "evidence cleanup",
                 (evidence, now) => evidence.RemoveOfFinishedInvestigationsAsync(
                     now.AddDays(-this._retention.EvidenceDays),
+                    // Recordings keep their old dates and stay for good.
+                    this._demo.IsRecorded ? [.. this._recordings.List.Select(x => x.InvestigationId)] : [],
                     stoppingToken
                 ),
                 stoppingToken
@@ -73,7 +78,7 @@ internal sealed partial class MaintenanceService : BackgroundService
                 stoppingToken
             );
 
-            if (this._demo.Enabled)
+            if (this._demo.IsLive)
             {
                 await this.RunAsync<IDemoStore>(
                     "demo investigation cleanup",

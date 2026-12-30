@@ -9,12 +9,22 @@ public sealed class GetDemoHandler
     private readonly DemoAccess _access;
     private readonly IDemoIncidents _incidents;
     private readonly DemoRunInvestigations _runs;
+    private readonly IDemoRecordings _recordings;
+    private readonly DemoOptions _options;
 
-    public GetDemoHandler(DemoAccess access, IDemoIncidents incidents, DemoRunInvestigations runs)
+    public GetDemoHandler(
+        DemoAccess access,
+        IDemoIncidents incidents,
+        DemoRunInvestigations runs,
+        IDemoRecordings recordings,
+        DemoOptions options
+    )
     {
         this._access = access;
         this._incidents = incidents;
         this._runs = runs;
+        this._recordings = recordings;
+        this._options = options;
     }
 
     public async Task<Result<DemoView>> HandleAsync(Guid workspaceId, CancellationToken cancellationToken)
@@ -27,6 +37,19 @@ public sealed class GetDemoHandler
         if (access is Error accessError)
         {
             return accessError;
+        }
+
+        if (this._options.IsRecorded)
+        {
+            IReadOnlyList<DemoRecording> recordings = this._recordings.List;
+
+            return new DemoView(
+                DemoMode.Recorded,
+                new DemoState([.. recordings.Select(x => x.Incident)], null, null, [], []),
+                recordings,
+                null,
+                0
+            );
         }
 
         Result<DemoState> read = await this._incidents.GetStateAsync(cancellationToken);

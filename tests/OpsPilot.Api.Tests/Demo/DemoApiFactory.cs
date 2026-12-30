@@ -131,6 +131,16 @@ internal sealed class DemoApiFactory : DatabaseApiFactory
                 url
             );
         }
+
+        if (services.GetRequiredService<DemoOptions>().IsRecorded)
+        {
+            Result<int> imported = await store.ExclusivelyAsync(
+                () => scope.ServiceProvider.GetRequiredService<IDemoRecordingStore>().ImportAsync(Token),
+                result => result is { Value: int },
+                Token
+            );
+            Assert.IsType<int>(imported.Value);
+        }
     }
 
     public async Task<Browser> VisitorAsync()
@@ -148,6 +158,7 @@ internal sealed class DemoApiFactory : DatabaseApiFactory
     {
         Dictionary<string, string?> settings = base.Settings();
         settings["Demo:Enabled"] = "true";
+        settings["Demo:Mode"] = "Live";
         settings["Demo:IncidentServiceUrl"] = this._telemetry?.Address.ToString() ?? "http://demo-telemetry:8080";
         settings["Security:IntegrationEndpoints:AllowedHosts:0"] = "prometheus";
         settings["Security:IntegrationEndpoints:AllowedHosts:1"] = "loki";

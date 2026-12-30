@@ -1,0 +1,1975 @@
+{
+  "format": 1,
+  "incident": {
+    "id": "dependency-failure",
+    "name": "Orders unavailable",
+    "service": "authentication-service",
+    "summary": "Viewing and placing orders stops working.",
+    "symptoms": "Customers cannot view or place orders. The error appears immediately. Product pages still load.",
+    "whatHappens": "authentication-service refuses connections, so orders-service cannot check sessions and answers 503 at once. authentication-service writes no logs and serves no requests. A good analysis says that it is unreachable, without claiming why it stopped.",
+    "durationSeconds": 300
+  },
+  "investigationId": "01a2c761-69a0-7879-b92e-3be576095559",
+  "model": "claude-sonnet-5-6",
+  "recordedAt": "2026-12-30T14:37:22.187482+00:00",
+  "tables": {
+    "investigations": [
+      {
+        "id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "title": "Problem reported in the sample shop at 2026-12-30 14:24 UTC",
+        "impact": null,
+        "status": "Completed",
+        "created_at": "2026-12-30T14:36:19.744148+00:00",
+        "started_at": "2026-12-30T14:36:20.153862+00:00",
+        "updated_at": "2026-12-30T14:37:22.187575+00:00",
+        "description": "Customers cannot view or place orders. The error appears immediately. Product pages still load.",
+        "completed_at": "2026-12-30T14:37:22.187575+00:00",
+        "failure_code": null,
+        "service_name": null,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "failure_message": null,
+        "incident_ended_at": "2026-12-30T14:27:56.638427+00:00",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "incident_started_at": "2026-12-30T14:21:56.638427+00:00",
+        "main_result_version": null,
+        "cancellation_requested_at": null
+      }
+    ],
+    "investigation_integrations": [
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559"
+      },
+      {
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559"
+      }
+    ],
+    "evidence_collections": [
+      {
+        "query": "label_replace((sum by (service) (rate(http_requests_total{status=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_requests_total{status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_requests_total{status_code!=\"\"}[300s]))), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace((sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[300s])) or 0 * sum by (service) (rate(http_server_request_duration_seconds_count{http_response_status_code!=\"\"}[300s]))), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c761-69a2-77ba-b70b-01b80ec0fc86",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:36:20.182761+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559"
+      },
+      {
+        "query": "label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_request_duration_seconds\", \"\", \"\") or on (service) label_replace(histogram_quantile(0.95, sum by (service, le) (rate(http_server_request_duration_seconds_bucket{}[300s]))), \"__name__\", \"http_server_request_duration_seconds\", \"\", \"\")",
+        "job_id": "01a2c761-69a2-77ba-b70b-01b80ec0fc86",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:36:20.186802+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559"
+      },
+      {
+        "query": "label_replace(sum by (service) (rate(http_requests_total{}[300s])), \"__name__\", \"http_requests_total\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_request_duration_seconds_count{}[300s])), \"__name__\", \"http_request_duration_seconds_count\", \"\", \"\") or on (service) label_replace(sum by (service) (rate(http_server_request_duration_seconds_count{}[300s])), \"__name__\", \"http_server_request_duration_seconds_count\", \"\", \"\")",
+        "job_id": "01a2c761-69a2-77ba-b70b-01b80ec0fc86",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 6,
+        "collected_at": "2026-12-30T14:36:20.17707+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a3",
+        "withheld_count": 0,
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559"
+      },
+      {
+        "query": "{service=~\".+\"} | regexp `(?i)\\b(?P<opspilot_word>error|exception|fatal|critical|panic)\\b` | level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or detected_level=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or severity=~`(?i)(err|error|fatal|critical|crit|alert|emerg|emergency|panic)` or (level=`` and severity=`` and detected_level=~`(unknown)?` and opspilot_word!=``) | drop opspilot_word",
+        "job_id": "01a2c761-69a2-77ba-b70b-01b80ec0fc86",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "outcome": "Collected",
+        "error_code": null,
+        "item_count": 23,
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "is_truncated": false,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "error_message": null,
+        "integration_id": "00000000-0000-0000-0000-0000000000a4",
+        "withheld_count": 0,
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "01a2c761-6b51-73cb-825d-bcab09732a58",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.11866,
+            "first": 2.8068,
+            "average": 2.3703,
+            "maximum": 2.8068,
+            "minimum": 1.11866,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -60.1,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of authentication-service, requests/second: average 2.3703, maximum 2.8068 at 2026-12-30T14:21:56Z, last 1.11866.",
+        "created_at": "2026-12-30T14:36:20.17707+00:00",
+        "collected_at": "2026-12-30T14:36:20.17707+00:00",
+        "content_hash": "5ce33d941c360f60590613bcb08c5c974d8a320e4677628698504a6fb485d744",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b51-77df-b2d7-ba4182304a90",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.54238,
+            "first": 1.36272,
+            "average": 1.15091,
+            "maximum": 1.36272,
+            "minimum": 0.54238,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -60.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of payment-service, requests/second: average 1.15091, maximum 1.36272 at 2026-12-30T14:21:56Z, last 0.54238.",
+        "created_at": "2026-12-30T14:36:20.17707+00:00",
+        "collected_at": "2026-12-30T14:36:20.17707+00:00",
+        "content_hash": "84569bd1c994da4f13f4f6d2f52c834ec0816bd659777601cb6f8f0e31ed0494",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b51-7a4b-b41b-54021a6ccb73",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 3.9977,
+            "first": 4.00681,
+            "average": 3.99974,
+            "maximum": 4.00681,
+            "minimum": 3.99428,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of api-gateway, requests/second: average 3.99974, maximum 4.00681 at 2026-12-30T14:21:56Z, last 3.9977.",
+        "created_at": "2026-12-30T14:36:20.17707+00:00",
+        "collected_at": "2026-12-30T14:36:20.17707+00:00",
+        "content_hash": "646d2fe691ae32e61d2b65213b065d2a8795fd3e026c949599991da13e8edae1",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b51-7a54-b968-cec7d6839940",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 2.79429,
+            "first": 2.8068,
+            "average": 2.79866,
+            "maximum": 2.8068,
+            "minimum": 2.79183,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.4,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of orders-service, requests/second: average 2.79866, maximum 2.8068 at 2026-12-30T14:21:56Z, last 2.79429.",
+        "created_at": "2026-12-30T14:36:20.17707+00:00",
+        "collected_at": "2026-12-30T14:36:20.17707+00:00",
+        "content_hash": "b91f7dc042cbb79b3e4aea8163b60c382a8176c12af84101b8220dee3c916f4e",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b51-7f4e-a0c8-ec7d91d4800a",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.942386,
+            "first": 1.76611,
+            "average": 1.55186,
+            "maximum": 1.76611,
+            "minimum": 0.942386,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -46.6,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of inventory-service, requests/second: average 1.55186, maximum 1.76611 at 2026-12-30T14:21:56Z, last 0.942386.",
+        "created_at": "2026-12-30T14:36:20.17707+00:00",
+        "collected_at": "2026-12-30T14:36:20.17707+00:00",
+        "content_hash": "034bc833632b51671fb14f00d8b874377b3c6420854f79132deabefad4da8123",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b56-73e1-a5bf-d15cbaefa5b8",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.",
+        "created_at": "2026-12-30T14:36:20.182761+00:00",
+        "collected_at": "2026-12-30T14:36:20.182761+00:00",
+        "content_hash": "fa7c137fee79c2d3cd6bb5de9e65f93e5f3b99ea0d94eb3c6b1925b6f183d1a2",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b56-74f5-aabe-a74789c12e59",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.",
+        "created_at": "2026-12-30T14:36:20.182761+00:00",
+        "collected_at": "2026-12-30T14:36:20.182761+00:00",
+        "content_hash": "3cea1f0a46a3c9535d91dc6032cf573f64720b111cfa3f6f7801f2576a752677",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b56-794c-a679-92937d41bda8",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of inventory-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.",
+        "created_at": "2026-12-30T14:36:20.182761+00:00",
+        "collected_at": "2026-12-30T14:36:20.182761+00:00",
+        "content_hash": "2f7878726b84bf86ffa62523845778c599fc5ad8c4eaa3d60bd8bd5da0cec1d7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b56-7d61-83d8-256fd44548e9",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0,
+            "first": 0,
+            "average": 0,
+            "maximum": 0,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of payment-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.",
+        "created_at": "2026-12-30T14:36:20.182761+00:00",
+        "collected_at": "2026-12-30T14:36:20.182761+00:00",
+        "content_hash": "08574364ae62bcf7ad9baaa84c2c93113a5d641eb519a3d9149f022012386526",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b5a-7566-b7a7-110d4c8c23b1",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "authentication-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.02375,
+            "first": 0.02375,
+            "average": 0.02375,
+            "maximum": 0.02375,
+            "minimum": 0.02375,
+            "maximumAt": "2026-12-30T14:21:56.638+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T14:21:56Z, last 0.02375.",
+        "created_at": "2026-12-30T14:36:20.186802+00:00",
+        "collected_at": "2026-12-30T14:36:20.186802+00:00",
+        "content_hash": "9c5d31c9d735ded2752ebceb7ae29a094db40c79de3f81e99f54578d3fc6dc4c",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:21:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b5a-742b-af52-62998f2e15d3",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.31886,
+            "first": 0.426071,
+            "average": 0.404911,
+            "maximum": 0.427289,
+            "minimum": 0.31886,
+            "maximumAt": "2026-12-30T14:22:11.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -25.2,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of orders-service, seconds (95th percentile): average 0.404911, maximum 0.427289 at 2026-12-30T14:22:11Z, last 0.31886.",
+        "created_at": "2026-12-30T14:36:20.186802+00:00",
+        "collected_at": "2026-12-30T14:36:20.186802+00:00",
+        "content_hash": "65604eda04c38d0f052dffb827989be246cfcecea55f1d8837a9bd090ecc6be8",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:22:11.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b5a-77bd-bd79-9cf40dfed6ac",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.276326,
+            "first": 0.408796,
+            "average": 0.38278,
+            "maximum": 0.410137,
+            "minimum": 0.276326,
+            "maximumAt": "2026-12-30T14:22:11.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -32.4,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of api-gateway, seconds (95th percentile): average 0.38278, maximum 0.410137 at 2026-12-30T14:22:11Z, last 0.276326.",
+        "created_at": "2026-12-30T14:36:20.186802+00:00",
+        "collected_at": "2026-12-30T14:36:20.186802+00:00",
+        "content_hash": "037ffc9b9b0f7de68eaa1aef9d1636af6f9bf535915a2ba8f96782980c307387",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:22:11.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b95-722c-80de-696b1dc8b5eb",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":28,\"traceId\":\"ada230df4117a7e8614e0d306b1b25b9\",\"spanId\":\"8f4771444d5f709f\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:22:39.5309854+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":28,\"traceId\":\"ada230df4117a7e8614e0d306b1b25b9\",\"spanId",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "a5467e72a44024c75392f935ce6c582791aa638d8f5059401fca6221cf6d16d6",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:22:39.530985+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7298-968b-fc0da29ebd9a",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":30,\"traceId\":\"be43e7a21168da33351344fec35cfaa9\",\"spanId\":\"281e2b8a63014316\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:23:58.5406418+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":30,\"traceId\":\"be43e7a21168da33351344fec35cfaa9\",\"spanId",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "8de88f835a324de9c0beb10e80c0955032341ae928e0ef943e1d2bde490ba346",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:23:58.540641+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7ce6-a9cd-791cc8c2b5f5",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":34,\"traceId\":\"563a7dfc4fee87ba51cba0df4d52100f\",\"spanId\":\"1a72355a300c6f95\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:24:53.7411199+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":499,\"durationMs\":34,\"traceId\":\"563a7dfc4fee87ba51cba0df4d52100f\",\"spanId",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "a42fc82b604b3c480fbc99a078e168f527450f549d33e355fca7435395d46bb7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:24:53.741119+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-742c-823b-b806f714a29d",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":6,\"traceId\":\"7d3d64a6e6e8118f3300e949786ee888\",\"spanId\":\"de3da6f2a5ad8ce2\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\"}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:24:56.7434261+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":6,\"traceId\":\"7d3d64a6e6e8118f3300e94",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "6c5c2c6e6e8a41d00d98ba27ea70e42be527d12cce595bd62446eed4aa3d0d35",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:24:56.743426+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-790b-9353-7b570a36afb9",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":8,\"traceId\":\"c470781353d1a993ea9ffad088ba5e57\",\"spanId\":\"a8b4c6943bdf7f48\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":27}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:25:06.9383947+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":8,\"traceId\":\"c470781353d1a993ea9ffa",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "26ff4741e36224a908c9c66d505ac1bfe5e61f6d7d0dbc2c1e2bdad021bb1245",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:25:06.938394+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7953-ad61-b40c5c3f11fa",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":7,\"traceId\":\"cfe49f64e1ba0c7e0ad87acb1c9dd09a\",\"spanId\":\"bcb7ce9264641447\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":29}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:25:17.4285576+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":7,\"traceId\":\"cfe49f64e1ba0c7e0ad87a",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "c961fb441fb2773f2c0b4234f7f9169c6bb34eebcb9feb07b0f438fa3501063d",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:25:17.428557+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b5a-7a73-bced-e75cc8a165f7",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0239521,
+            "first": 0.0240571,
+            "average": 0.0240475,
+            "maximum": 0.0241595,
+            "minimum": 0.0239521,
+            "maximumAt": "2026-12-30T14:25:26.638+00:00",
+            "sampleCount": 25,
+            "changePercent": -0.4,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of order-processor, seconds (95th percentile): average 0.0240475, maximum 0.0241595 at 2026-12-30T14:25:26Z, last 0.0239521.",
+        "created_at": "2026-12-30T14:36:20.186802+00:00",
+        "collected_at": "2026-12-30T14:36:20.186802+00:00",
+        "content_hash": "a55424f28dc18c05263e5809c89dd4c1d5125bfefc94f353ca869bac958108ab",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:25:26.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b95-7197-926b-633fda872de7",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":6,\"traceId\":\"53d89fee2ca4d89b58dd1adea95149f3\",\"spanId\":\"3da206d866446515\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":28}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:25:27.5193319+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":6,\"traceId\":\"53d89fee2ca4d89b58dd1ad",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "dd0eae3d370b327f2910378edc24140be123b4d093b239927b82b3c508203391",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:25:27.519331+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7e7d-8335-faee1788fb8d",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"9a0bb35c998d709f107d2a66b99dbec1\",\"spanId\":\"071a267bfc77587b\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":27}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:25:37.7113006+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"9a0bb35c998d709f107d2a",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "274b65aaf35d94f1e4366937cc9a5945656d765d6f12beb05290e82580744553",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:25:37.7113+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7401-a5a2-c24abeb83542",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":5,\"traceId\":\"e13fc7c9067607a3c71c3aedc9e93490\",\"spanId\":\"d291461d92a94be2\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":28}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:25:48.0032691+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":5,\"traceId\":\"e13fc7c9067607a3c71c3ae",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "1c21b0d6098b3520586dc78fae637f7074097ca3af412274c7b460088bae718c",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:25:48.003269+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-79f8-a43c-dd382446c713",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":7,\"traceId\":\"2873da3773609fa77ebb4a74da34aa5e\",\"spanId\":\"9c0866bf28dc3e48\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":27}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:25:58.1952378+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":7,\"traceId\":\"2873da3773609fa77ebb4a",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "2f11e22bf31adcfaa5418aaed4b8944d3ae62bddf4b0a9e3f4f1025fcc5c9eed",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:25:58.195237+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7870-87ec-dab70eb62dff",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":32,\"traceId\":\"e821c8dd9c4a9fdd66277816e3512649\",\"spanId\":\"5ec698556a8e8841\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:26:08.0050574+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":32,\"traceId\":\"e821c8dd9c4a9fd",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "67d3527ed5ac63e694bf4279b5c8dffba7732fd84689cf4c589cc447f948ced0",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:26:08.005057+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-734a-bd1c-acb312cfeb40",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"32e60188024902939df4ca6f6d181ca1\",\"spanId\":\"b00c6ebc5161d347\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":28}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:26:08.6884008+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"32e60188024902939df4ca",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "35985ddecd409e508d8db0ed25fdf7a1b222852492b505a675993c4cfdca4e98",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:26:08.6884+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b5a-76ab-875a-1566348affab",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "inventory-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.0391406,
+            "first": 0.036975,
+            "average": 0.0380585,
+            "maximum": 0.0392602,
+            "minimum": 0.0364844,
+            "maximumAt": "2026-12-30T14:26:11.638+00:00",
+            "sampleCount": 25,
+            "changePercent": 5.9,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of inventory-service, seconds (95th percentile): average 0.0380585, maximum 0.0392602 at 2026-12-30T14:26:11Z, last 0.0391406.",
+        "created_at": "2026-12-30T14:36:20.186802+00:00",
+        "collected_at": "2026-12-30T14:36:20.186802+00:00",
+        "content_hash": "bef1533a0f1285ad2733c733b95cfbe916bd450b88e28f763bb0d76d5a185497",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:26:11.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b95-7bec-bc42-47d0506aba41",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":5,\"traceId\":\"3c5928d99031657ebd2d4b6a01fb8ee5\",\"spanId\":\"c41076ba7ae66845\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":29}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:26:19.1815638+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":5,\"traceId\":\"3c5928d99031657ebd2d4b",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "8c7d396a09af6b81cabbfee40473896c7b55e69926f9af7da874812f3830e9f6",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:26:19.181563+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-70ee-af78-94bdba764d62",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":4,\"traceId\":\"c04d2963db1b319b0b32ea7d8eaf073e\",\"spanId\":\"45fbae017cc6b913\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":27}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:26:29.2723382+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":4,\"traceId\":\"c04d2963db1b319b0b32ea",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "7d07c05bd587a693c926c40e78c89eeab875ef26b629955106e90e264acd4d0a",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:26:29.272338+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7eaa-838d-bffa1d2242a4",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"cabb50b46a0494862d6b6b7a2293798a\",\"spanId\":\"59feb6fea54b4e12\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":28}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:26:39.7685012+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"cabb50b46a0494862d6b6b",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "aef26fe78505041a0b9a46b11248cfca91a1cc3e5025537e20950c267587b6b1",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:26:39.768501+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7876-b30b-bbb5ae313256",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":8,\"traceId\":\"d5347705f9edf7714aa4ec73b676ebc5\",\"spanId\":\"6d02befccfd0e311\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":29}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:26:50.261664+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":8,\"traceId\":\"d5347705f9edf7714aa4ec",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "6d9429f9d747da86009be2811bc9946d8ae96116b382c381a97f521553f7d587",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:26:50.261664+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7036-8fdc-b0d9bb69ed35",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":7,\"traceId\":\"dfa19e5687d65a5c6cdd6d704a595e11\",\"spanId\":\"8106c6f9f854780f\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":28}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:27:00.754827+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":7,\"traceId\":\"dfa19e5687d65a5c6cdd6d",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "e2c60f533ed819c4bd587d5e4c57a73d6bafcf403037d7e7b4d6ef33a3b43f1f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:27:00.754827+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7102-aa71-ebc74bcc460c",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"e91bc5a716bfbd488916ee69dd3dd04d\",\"spanId\":\"9509cef721d90e0e\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":28}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:27:11.24799+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"e91bc5a716bfbd488916ee",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "1c790acec0ae7493ae90141a54fdb109292063a7560fb970623417e1bc6eb8d2",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:27:11.24799+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7aa0-9c6f-7e23ae59a0de",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":4,\"traceId\":\"f488ecf8a5a72033ab4f6e6571204298\",\"spanId\":\"a90dd5f44a5ea30d\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":29}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:27:21.742153+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":4,\"traceId\":\"f488ecf8a5a72033ab4f6e",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "4a7669c4508deb60fcb8b58a51088c612a39395d2bbf96207640b38a54341cc3",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:27:21.742153+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7c61-8e76-0849ec408d65",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":18,\"traceId\":\"af0945f6079e6f73001e5c86b1cb05d2\",\"spanId\":\"62a7be742741d147\",\"errorCode\":\"CLIENT_DISCONNECTED\"}",
+          "service": "api-gateway",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:27:26.1923399+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "api-gateway",
+            "environment": "demo",
+            "service_name": "api-gateway",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from api-gateway: {\"message\":\"Response was not sent: the client closed the connection\",\"operation\":\"GetConfirmationStatus\",\"route\":\"GET /orders/{id}/confirmation\",\"status\":499,\"durationMs\":18,\"traceId\":\"af0945f6079e6f7",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "d6b4616fe8621157740f35815842bee1d21f62c1ca7f57e5b222a3f4323f182c",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:27:26.192339+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-7235-b3ea-ecfbfa668855",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":4,\"traceId\":\"3bbcff651291b83762ee7eed826cb866\",\"spanId\":\"7484f596e0919673\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":28}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:27:31.9331217+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"CreateOrder\",\"route\":\"POST /orders\",\"status\":503,\"durationMs\":4,\"traceId\":\"3bbcff651291b83762ee7ee",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "6b2f99540bfc734f095c4aacd30ed23c2eccf2e06a88ddf7c0eca26a2793b215",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:27:31.933121+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b5a-7139-9ecd-593cc96858b1",
+        "signal": "Latency",
+        "source": "Prometheus",
+        "content": {
+          "unit": "seconds (95th percentile)",
+          "labels": {
+            "service": "payment-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_request_duration_seconds",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.241549,
+            "first": 0.241648,
+            "average": 0.241575,
+            "maximum": 0.241672,
+            "minimum": 0.241484,
+            "maximumAt": "2026-12-30T14:27:41.638+00:00",
+            "sampleCount": 25,
+            "changePercent": 0,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "Latency of payment-service, seconds (95th percentile): average 0.241575, maximum 0.241672 at 2026-12-30T14:27:41Z, last 0.241549.",
+        "created_at": "2026-12-30T14:36:20.186802+00:00",
+        "collected_at": "2026-12-30T14:36:20.186802+00:00",
+        "content_hash": "65a625ea1b32c3b5ea1b4afddbcc48659c4e20232b1550a3ff6bc7f7c65d5f0d",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:27:41.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b95-7636-b07c-67d928e07ea9",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"82f513d37e7a503b178e8e7292b82d2d\",\"spanId\":\"3efb153875c389d9\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":27}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:27:42.2280903+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":6,\"traceId\":\"82f513d37e7a503b178e8e",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "3e1ff5c650b55187370205ff9016d44d97796289052ba74466a4907229858fa7",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:27:42.22809+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b95-760d-b4c0-6b848c851d71",
+        "signal": "ErrorLogs",
+        "source": "Loki",
+        "content": {
+          "message": "{\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":8,\"traceId\":\"8c693a240d63b32637c60f6d269ba070\",\"spanId\":\"52ff1d369e481ed8\",\"errorCode\":\"AUTH_CONNECTION_REFUSED\",\"exception\":\"System.Net.Sockets.SocketException: Connection refused\",\"similarSinceLast\":29}",
+          "service": "orders-service",
+          "severity": "Error",
+          "timestamp": "2026-12-30T14:27:52.7252534+00:00",
+          "attributes": {
+            "level": "error",
+            "service": "orders-service",
+            "environment": "demo",
+            "service_name": "orders-service",
+            "detected_level": "error"
+          },
+          "isMessageCut": false
+        },
+        "summary": "Error from orders-service: {\"message\":\"Session check failed: connection to authentication-service:8080 was refused\",\"operation\":\"GetOrder\",\"route\":\"GET /orders/{id}\",\"status\":503,\"durationMs\":8,\"traceId\":\"8c693a240d63b32637c60f",
+        "created_at": "2026-12-30T14:36:20.245803+00:00",
+        "collected_at": "2026-12-30T14:36:20.245803+00:00",
+        "content_hash": "e5c5a08d552b5764033d07e5f02bf497ffd86cdc0d03b7997256c5346e6f6eed",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Log",
+        "event_timestamp": "2026-12-30T14:27:52.725253+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a4"
+      },
+      {
+        "id": "01a2c761-6b51-7512-a8f0-389b419eabf8",
+        "signal": "RequestRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "requests/second",
+          "labels": {
+            "service": "order-processor"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 0.803401,
+            "first": 0.796616,
+            "average": 0.800269,
+            "maximum": 0.803401,
+            "minimum": 0.796594,
+            "maximumAt": "2026-12-30T14:27:56.638+00:00",
+            "sampleCount": 25,
+            "changePercent": 0.9,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "RequestRate of order-processor, requests/second: average 0.800269, maximum 0.803401 at 2026-12-30T14:27:56Z, last 0.803401.",
+        "created_at": "2026-12-30T14:36:20.17707+00:00",
+        "collected_at": "2026-12-30T14:36:20.17707+00:00",
+        "content_hash": "7042fe21133340943f696ed832ce45be45eed0b6cf56ead8df485a1e2d963a4f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:27:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b56-71c5-a534-34c727c686f2",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "api-gateway"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.67563,
+            "first": 0,
+            "average": 0.4285,
+            "maximum": 1.67563,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:27:56.638+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of api-gateway, 5xx responses/second: average 0.4285, maximum 1.67563 at 2026-12-30T14:27:56Z, last 1.67563.",
+        "created_at": "2026-12-30T14:36:20.182761+00:00",
+        "collected_at": "2026-12-30T14:36:20.182761+00:00",
+        "content_hash": "ed5846d96416dc3e1c33ea0d12b57f6f220609a0099bc41463d8d23bd118e27f",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:27:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      },
+      {
+        "id": "01a2c761-6b56-7bba-a1de-72328e2eef44",
+        "signal": "ErrorRate",
+        "source": "Prometheus",
+        "content": {
+          "unit": "5xx responses/second",
+          "labels": {
+            "service": "orders-service"
+          },
+          "timeRange": {
+            "to": "2026-12-30T14:27:56.638427+00:00",
+            "from": "2026-12-30T14:21:56.638427+00:00"
+          },
+          "metricName": "http_requests_total",
+          "stepSeconds": 15,
+          "calculatedSummary": {
+            "last": 1.67563,
+            "first": 0,
+            "average": 0.4285,
+            "maximum": 1.67563,
+            "minimum": 0,
+            "maximumAt": "2026-12-30T14:27:56.638+00:00",
+            "sampleCount": 25,
+            "ignoredSampleCount": 0
+          }
+        },
+        "summary": "ErrorRate of orders-service, 5xx responses/second: average 0.4285, maximum 1.67563 at 2026-12-30T14:27:56Z, last 1.67563.",
+        "created_at": "2026-12-30T14:36:20.182761+00:00",
+        "collected_at": "2026-12-30T14:36:20.182761+00:00",
+        "content_hash": "fec03034cc74889b6d9fd61dec464b763da00b0bf51ee37cdc63e6b7e9451b7b",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "evidence_type": "Metric",
+        "event_timestamp": "2026-12-30T14:27:56.638+00:00",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "evidence_request_id": null,
+        "source_integration_id": "00000000-0000-0000-0000-0000000000a3"
+      }
+    ],
+    "analysis_requests": [
+      {
+        "id": "01a2c761-6f40-7222-9602-16945a0d0f0a",
+        "model": "claude-sonnet-5-6",
+        "job_id": "01a2c761-6b9e-7674-a055-cd5a010d1fe8",
+        "context": "{\"investigation\":{\"id\":\"01a2c761-69a0-7879-b92e-3be576095559\",\"title\":\"Problem reported in the sample shop at 2026-12-30 14:24 UTC\",\"description\":\"Customers cannot view or place orders. The error appears immediately. Product pages still load.\",\"incidentWindow\":{\"from\":\"2026-12-30T14:21:56.638427+00:00\",\"to\":\"2026-12-30T14:27:56.638427+00:00\"}},\"evidence\":[{\"id\":\"E1\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:27:56.638+00:00\",\"summary\":\"ErrorRate of api-gateway, 5xx responses/second: average 0.4285, maximum 1.67563 at 2026-12-30T14:27:56Z, last 1.67563.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.67563,\"first\":0,\"average\":0.4285,\"maximum\":1.67563,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:27:56.638\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E2\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:22:39.530985+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:28,\\u0022traceId\\u0022:\\u0022ada230df4117a7e8614e0d306b1b25b9\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:28,\\u0022traceId\\u0022:\\u0022ada230df4117a7e8614e0d306b1b25b9\\u0022,\\u0022spanId\\u0022:\\u00228f4771444d5f709f\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:22:39.5309854\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E3\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:22:11.638+00:00\",\"summary\":\"Latency of orders-service, seconds (95th percentile): average 0.404911, maximum 0.427289 at 2026-12-30T14:22:11Z, last 0.31886.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.31886,\"first\":0.426071,\"average\":0.404911,\"maximum\":0.427289,\"minimum\":0.31886,\"maximumAt\":\"2026-12-30T14:22:11.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-25.2,\"ignoredSampleCount\":0}}},{\"id\":\"E4\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"RequestRate of api-gateway, requests/second: average 3.99974, maximum 4.00681 at 2026-12-30T14:21:56Z, last 3.9977.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":3.9977,\"first\":4.00681,\"average\":3.99974,\"maximum\":4.00681,\"minimum\":3.99428,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.2,\"ignoredSampleCount\":0}}},{\"id\":\"E5\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:27:56.638+00:00\",\"summary\":\"ErrorRate of orders-service, 5xx responses/second: average 0.4285, maximum 1.67563 at 2026-12-30T14:27:56Z, last 1.67563.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.67563,\"first\":0,\"average\":0.4285,\"maximum\":1.67563,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:27:56.638\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E6\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:23:58.540641+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:30,\\u0022traceId\\u0022:\\u0022be43e7a21168da33351344fec35cfaa9\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:30,\\u0022traceId\\u0022:\\u0022be43e7a21168da33351344fec35cfaa9\\u0022,\\u0022spanId\\u0022:\\u0022281e2b8a63014316\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:23:58.5406418\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E7\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:22:11.638+00:00\",\"summary\":\"Latency of api-gateway, seconds (95th percentile): average 0.38278, maximum 0.410137 at 2026-12-30T14:22:11Z, last 0.276326.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"api-gateway\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.276326,\"first\":0.408796,\"average\":0.38278,\"maximum\":0.410137,\"minimum\":0.276326,\"maximumAt\":\"2026-12-30T14:22:11.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-32.4,\"ignoredSampleCount\":0}}},{\"id\":\"E8\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"RequestRate of authentication-service, requests/second: average 2.3703, maximum 2.8068 at 2026-12-30T14:21:56Z, last 1.11866.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":1.11866,\"first\":2.8068,\"average\":2.3703,\"maximum\":2.8068,\"minimum\":1.11866,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-60.1,\"ignoredSampleCount\":0}}},{\"id\":\"E9\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"ErrorRate of payment-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E10\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:24:53.741119+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:34,\\u0022traceId\\u0022:\\u0022563a7dfc4fee87ba51cba0df4d52100f\\u0022,\\u0022spanId\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:34,\\u0022traceId\\u0022:\\u0022563a7dfc4fee87ba51cba0df4d52100f\\u0022,\\u0022spanId\\u0022:\\u00221a72355a300c6f95\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:24:53.7411199\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E11\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:27:41.638+00:00\",\"summary\":\"Latency of payment-service, seconds (95th percentile): average 0.241575, maximum 0.241672 at 2026-12-30T14:27:41Z, last 0.241549.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.241549,\"first\":0.241648,\"average\":0.241575,\"maximum\":0.241672,\"minimum\":0.241484,\"maximumAt\":\"2026-12-30T14:27:41.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E12\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"RequestRate of orders-service, requests/second: average 2.79866, maximum 2.8068 at 2026-12-30T14:21:56Z, last 2.79429.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"orders-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":2.79429,\"first\":2.8068,\"average\":2.79866,\"maximum\":2.8068,\"minimum\":2.79183,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.4,\"ignoredSampleCount\":0}}},{\"id\":\"E13\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"ErrorRate of inventory-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E14\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:24:56.743426+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u00227d3d64a6e6e8118f3300e94\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u00227d3d64a6e6e8118f3300e949786ee888\\u0022,\\u0022spanId\\u0022:\\u0022de3da6f2a5ad8ce2\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:24:56.7434261\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E15\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:26:11.638+00:00\",\"summary\":\"Latency of inventory-service, seconds (95th percentile): average 0.0380585, maximum 0.0392602 at 2026-12-30T14:26:11Z, last 0.0391406.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0391406,\"first\":0.036975,\"average\":0.0380585,\"maximum\":0.0392602,\"minimum\":0.0364844,\"maximumAt\":\"2026-12-30T14:26:11.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":5.9,\"ignoredSampleCount\":0}}},{\"id\":\"E16\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"RequestRate of inventory-service, requests/second: average 1.55186, maximum 1.76611 at 2026-12-30T14:21:56Z, last 0.942386.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"inventory-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.942386,\"first\":1.76611,\"average\":1.55186,\"maximum\":1.76611,\"minimum\":0.942386,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-46.6,\"ignoredSampleCount\":0}}},{\"id\":\"E17\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"ErrorRate of authentication-service, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E18\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:25:06.938394+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:8,\\u0022traceId\\u0022:\\u0022c470781353d1a993ea9ffa\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:8,\\u0022traceId\\u0022:\\u0022c470781353d1a993ea9ffad088ba5e57\\u0022,\\u0022spanId\\u0022:\\u0022a8b4c6943bdf7f48\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:27}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:25:06.9383947\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E19\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:25:26.638+00:00\",\"summary\":\"Latency of order-processor, seconds (95th percentile): average 0.0240475, maximum 0.0241595 at 2026-12-30T14:25:26Z, last 0.0239521.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.0239521,\"first\":0.0240571,\"average\":0.0240475,\"maximum\":0.0241595,\"minimum\":0.0239521,\"maximumAt\":\"2026-12-30T14:25:26.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-0.4,\"ignoredSampleCount\":0}}},{\"id\":\"E20\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"RequestRate of payment-service, requests/second: average 1.15091, maximum 1.36272 at 2026-12-30T14:21:56Z, last 0.54238.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"payment-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.54238,\"first\":1.36272,\"average\":1.15091,\"maximum\":1.36272,\"minimum\":0.54238,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":-60.2,\"ignoredSampleCount\":0}}},{\"id\":\"E21\",\"type\":\"Metric\",\"signal\":\"ErrorRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"ErrorRate of order-processor, 5xx responses/second: average 0, maximum 0 at 2026-12-30T14:21:56Z, last 0.\",\"content\":{\"unit\":\"5xx responses/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0,\"first\":0,\"average\":0,\"maximum\":0,\"minimum\":0,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"ignoredSampleCount\":0}}},{\"id\":\"E22\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:25:17.428557+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:7,\\u0022traceId\\u0022:\\u0022cfe49f64e1ba0c7e0ad87a\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:7,\\u0022traceId\\u0022:\\u0022cfe49f64e1ba0c7e0ad87acb1c9dd09a\\u0022,\\u0022spanId\\u0022:\\u0022bcb7ce9264641447\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:29}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:25:17.4285576\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E23\",\"type\":\"Metric\",\"signal\":\"Latency\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:21:56.638+00:00\",\"summary\":\"Latency of authentication-service, seconds (95th percentile): average 0.02375, maximum 0.02375 at 2026-12-30T14:21:56Z, last 0.02375.\",\"content\":{\"unit\":\"seconds (95th percentile)\",\"labels\":{\"service\":\"authentication-service\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_request_duration_seconds\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.02375,\"first\":0.02375,\"average\":0.02375,\"maximum\":0.02375,\"minimum\":0.02375,\"maximumAt\":\"2026-12-30T14:21:56.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0,\"ignoredSampleCount\":0}}},{\"id\":\"E24\",\"type\":\"Metric\",\"signal\":\"RequestRate\",\"source\":\"Prometheus\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"timestamp\":\"2026-12-30T14:27:56.638+00:00\",\"summary\":\"RequestRate of order-processor, requests/second: average 0.800269, maximum 0.803401 at 2026-12-30T14:27:56Z, last 0.803401.\",\"content\":{\"unit\":\"requests/second\",\"labels\":{\"service\":\"order-processor\"},\"timeRange\":{\"to\":\"2026-12-30T14:27:56.638427\\u002B00:00\",\"from\":\"2026-12-30T14:21:56.638427\\u002B00:00\"},\"metricName\":\"http_requests_total\",\"stepSeconds\":15,\"calculatedSummary\":{\"last\":0.803401,\"first\":0.796616,\"average\":0.800269,\"maximum\":0.803401,\"minimum\":0.796594,\"maximumAt\":\"2026-12-30T14:27:56.638\\u002B00:00\",\"sampleCount\":25,\"changePercent\":0.9,\"ignoredSampleCount\":0}}},{\"id\":\"E25\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:25:27.519331+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u002253d89fee2ca4d89b58dd1ad\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u002253d89fee2ca4d89b58dd1adea95149f3\\u0022,\\u0022spanId\\u0022:\\u00223da206d866446515\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:28}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:25:27.5193319\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E26\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:25:37.7113+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u00229a0bb35c998d709f107d2a\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u00229a0bb35c998d709f107d2a66b99dbec1\\u0022,\\u0022spanId\\u0022:\\u0022071a267bfc77587b\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:27}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:25:37.7113006\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E27\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:25:48.003269+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5,\\u0022traceId\\u0022:\\u0022e13fc7c9067607a3c71c3ae\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5,\\u0022traceId\\u0022:\\u0022e13fc7c9067607a3c71c3aedc9e93490\\u0022,\\u0022spanId\\u0022:\\u0022d291461d92a94be2\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:28}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:25:48.0032691\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E28\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:25:58.195237+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:7,\\u0022traceId\\u0022:\\u00222873da3773609fa77ebb4a\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:7,\\u0022traceId\\u0022:\\u00222873da3773609fa77ebb4a74da34aa5e\\u0022,\\u0022spanId\\u0022:\\u00229c0866bf28dc3e48\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:27}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:25:58.1952378\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E29\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:26:08.005057+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:32,\\u0022traceId\\u0022:\\u0022e821c8dd9c4a9fd\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:32,\\u0022traceId\\u0022:\\u0022e821c8dd9c4a9fdd66277816e3512649\\u0022,\\u0022spanId\\u0022:\\u00225ec698556a8e8841\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:26:08.0050574\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E30\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:26:08.6884+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u002232e60188024902939df4ca\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u002232e60188024902939df4ca6f6d181ca1\\u0022,\\u0022spanId\\u0022:\\u0022b00c6ebc5161d347\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:28}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:26:08.6884008\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E31\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:26:19.181563+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5,\\u0022traceId\\u0022:\\u00223c5928d99031657ebd2d4b\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:5,\\u0022traceId\\u0022:\\u00223c5928d99031657ebd2d4b6a01fb8ee5\\u0022,\\u0022spanId\\u0022:\\u0022c41076ba7ae66845\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:29}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:26:19.1815638\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E32\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:26:29.272338+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:4,\\u0022traceId\\u0022:\\u0022c04d2963db1b319b0b32ea\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:4,\\u0022traceId\\u0022:\\u0022c04d2963db1b319b0b32ea7d8eaf073e\\u0022,\\u0022spanId\\u0022:\\u002245fbae017cc6b913\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:27}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:26:29.2723382\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E33\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:26:39.768501+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u0022cabb50b46a0494862d6b6b\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u0022cabb50b46a0494862d6b6b7a2293798a\\u0022,\\u0022spanId\\u0022:\\u002259feb6fea54b4e12\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:28}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:26:39.7685012\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E34\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:26:50.261664+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:8,\\u0022traceId\\u0022:\\u0022d5347705f9edf7714aa4ec\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:8,\\u0022traceId\\u0022:\\u0022d5347705f9edf7714aa4ec73b676ebc5\\u0022,\\u0022spanId\\u0022:\\u00226d02befccfd0e311\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:29}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:26:50.261664\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E35\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:27:00.754827+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:7,\\u0022traceId\\u0022:\\u0022dfa19e5687d65a5c6cdd6d\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:7,\\u0022traceId\\u0022:\\u0022dfa19e5687d65a5c6cdd6d704a595e11\\u0022,\\u0022spanId\\u0022:\\u00228106c6f9f854780f\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:28}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:27:00.754827\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E36\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:27:11.24799+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u0022e91bc5a716bfbd488916ee\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u0022e91bc5a716bfbd488916ee69dd3dd04d\\u0022,\\u0022spanId\\u0022:\\u00229509cef721d90e0e\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:28}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:27:11.24799\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E37\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:27:21.742153+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:4,\\u0022traceId\\u0022:\\u0022f488ecf8a5a72033ab4f6e\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:4,\\u0022traceId\\u0022:\\u0022f488ecf8a5a72033ab4f6e6571204298\\u0022,\\u0022spanId\\u0022:\\u0022a90dd5f44a5ea30d\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:29}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:27:21.742153\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E38\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:27:26.192339+00:00\",\"summary\":\"Error from api-gateway: {\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:18,\\u0022traceId\\u0022:\\u0022af0945f6079e6f7\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Response was not sent: the client closed the connection\\u0022,\\u0022operation\\u0022:\\u0022GetConfirmationStatus\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}/confirmation\\u0022,\\u0022status\\u0022:499,\\u0022durationMs\\u0022:18,\\u0022traceId\\u0022:\\u0022af0945f6079e6f73001e5c86b1cb05d2\\u0022,\\u0022spanId\\u0022:\\u002262a7be742741d147\\u0022,\\u0022errorCode\\u0022:\\u0022CLIENT_DISCONNECTED\\u0022}\",\"service\":\"api-gateway\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:27:26.1923399\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"api-gateway\",\"environment\":\"demo\",\"service_name\":\"api-gateway\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E39\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:27:31.933121+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:4,\\u0022traceId\\u0022:\\u00223bbcff651291b83762ee7ee\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022CreateOrder\\u0022,\\u0022route\\u0022:\\u0022POST /orders\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:4,\\u0022traceId\\u0022:\\u00223bbcff651291b83762ee7eed826cb866\\u0022,\\u0022spanId\\u0022:\\u00227484f596e0919673\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:28}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:27:31.9331217\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E40\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:27:42.22809+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u002282f513d37e7a503b178e8e\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:6,\\u0022traceId\\u0022:\\u002282f513d37e7a503b178e8e7292b82d2d\\u0022,\\u0022spanId\\u0022:\\u00223efb153875c389d9\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:27}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:27:42.2280903\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}},{\"id\":\"E41\",\"type\":\"Log\",\"signal\":\"ErrorLogs\",\"source\":\"Loki\",\"sourceIntegrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"timestamp\":\"2026-12-30T14:27:52.725253+00:00\",\"summary\":\"Error from orders-service: {\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:8,\\u0022traceId\\u0022:\\u00228c693a240d63b32637c60f\",\"content\":{\"message\":\"{\\u0022message\\u0022:\\u0022Session check failed: connection to authentication-service:8080 was refused\\u0022,\\u0022operation\\u0022:\\u0022GetOrder\\u0022,\\u0022route\\u0022:\\u0022GET /orders/{id}\\u0022,\\u0022status\\u0022:503,\\u0022durationMs\\u0022:8,\\u0022traceId\\u0022:\\u00228c693a240d63b32637c60f6d269ba070\\u0022,\\u0022spanId\\u0022:\\u002252ff1d369e481ed8\\u0022,\\u0022errorCode\\u0022:\\u0022AUTH_CONNECTION_REFUSED\\u0022,\\u0022exception\\u0022:\\u0022System.Net.Sockets.SocketException: Connection refused\\u0022,\\u0022similarSinceLast\\u0022:29}\",\"service\":\"orders-service\",\"severity\":\"Error\",\"timestamp\":\"2026-12-30T14:27:52.7252534\\u002B00:00\",\"attributes\":{\"level\":\"error\",\"service\":\"orders-service\",\"environment\":\"demo\",\"service_name\":\"orders-service\",\"detected_level\":\"error\"},\"isMessageCut\":false}}],\"collectionMetadata\":{\"totalEvidenceCount\":41,\"includedEvidenceCount\":41,\"sources\":[{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"RequestRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"ErrorRate\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a3\",\"provider\":\"Prometheus\",\"signal\":\"Latency\",\"outcome\":\"Collected\",\"itemCount\":6},{\"integrationId\":\"00000000-0000-0000-0000-0000000000a4\",\"provider\":\"Loki\",\"signal\":\"ErrorLogs\",\"outcome\":\"Collected\",\"itemCount\":23}],\"limitations\":[]}}",
+        "purpose": "Analysis",
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T14:36:21.1844+00:00",
+        "evidence_ids": [
+          "01a2c761-6b56-71c5-a534-34c727c686f2",
+          "01a2c761-6b95-722c-80de-696b1dc8b5eb",
+          "01a2c761-6b5a-742b-af52-62998f2e15d3",
+          "01a2c761-6b51-7a4b-b41b-54021a6ccb73",
+          "01a2c761-6b56-7bba-a1de-72328e2eef44",
+          "01a2c761-6b95-7298-968b-fc0da29ebd9a",
+          "01a2c761-6b5a-77bd-bd79-9cf40dfed6ac",
+          "01a2c761-6b51-73cb-825d-bcab09732a58",
+          "01a2c761-6b56-7d61-83d8-256fd44548e9",
+          "01a2c761-6b95-7ce6-a9cd-791cc8c2b5f5",
+          "01a2c761-6b5a-7139-9ecd-593cc96858b1",
+          "01a2c761-6b51-7a54-b968-cec7d6839940",
+          "01a2c761-6b56-794c-a679-92937d41bda8",
+          "01a2c761-6b95-742c-823b-b806f714a29d",
+          "01a2c761-6b5a-76ab-875a-1566348affab",
+          "01a2c761-6b51-7f4e-a0c8-ec7d91d4800a",
+          "01a2c761-6b56-74f5-aabe-a74789c12e59",
+          "01a2c761-6b95-790b-9353-7b570a36afb9",
+          "01a2c761-6b5a-7a73-bced-e75cc8a165f7",
+          "01a2c761-6b51-77df-b2d7-ba4182304a90",
+          "01a2c761-6b56-73e1-a5bf-d15cbaefa5b8",
+          "01a2c761-6b95-7953-ad61-b40c5c3f11fa",
+          "01a2c761-6b5a-7566-b7a7-110d4c8c23b1",
+          "01a2c761-6b51-7512-a8f0-389b419eabf8",
+          "01a2c761-6b95-7197-926b-633fda872de7",
+          "01a2c761-6b95-7e7d-8335-faee1788fb8d",
+          "01a2c761-6b95-7401-a5a2-c24abeb83542",
+          "01a2c761-6b95-79f8-a43c-dd382446c713",
+          "01a2c761-6b95-7870-87ec-dab70eb62dff",
+          "01a2c761-6b95-734a-bd1c-acb312cfeb40",
+          "01a2c761-6b95-7bec-bc42-47d0506aba41",
+          "01a2c761-6b95-70ee-af78-94bdba764d62",
+          "01a2c761-6b95-7eaa-838d-bffa1d2242a4",
+          "01a2c761-6b95-7876-b30b-bbb5ae313256",
+          "01a2c761-6b95-7036-8fdc-b0d9bb69ed35",
+          "01a2c761-6b95-7102-aa71-ebc74bcc460c",
+          "01a2c761-6b95-7aa0-9c6f-7e23ae59a0de",
+          "01a2c761-6b95-7c61-8e76-0849ec408d65",
+          "01a2c761-6b95-7235-b3ea-ecfbfa668855",
+          "01a2c761-6b95-7636-b07c-67d928e07ea9",
+          "01a2c761-6b95-760d-b4c0-6b848c851d71"
+        ],
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "prompt_version": "investigation-analysis.v6",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559"
+      }
+    ],
+    "investigation_results": [
+      {
+        "id": "01a2c762-5d8b-7cf0-84c5-4390427893ea",
+        "model": "claude-sonnet-5-6",
+        "content": {
+          "impact": [
+            {
+              "description": "Requests to view an order and to create an order failed with status 503.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-790b-9353-7b570a36afb9",
+                "01a2c761-6b95-7197-926b-633fda872de7",
+                "01a2c761-6b95-760d-b4c0-6b848c851d71"
+              ]
+            },
+            {
+              "description": "Server error responses at the api-gateway reached 1.68 per second at 14:27:56. The api-gateway received about 4.0 requests per second in total.",
+              "evidenceIds": [
+                "01a2c761-6b56-71c5-a534-34c727c686f2",
+                "01a2c761-6b51-7a4b-b41b-54021a6ccb73"
+              ]
+            },
+            {
+              "description": "The request rate of the payment service fell from 1.36 to 0.54 per second. A link to failed orders is likely but not shown directly.",
+              "evidenceIds": [
+                "01a2c761-6b51-77df-b2d7-ba4182304a90"
+              ]
+            }
+          ],
+          "summary": "The evidence shows the reported problem: requests to read and create orders failed with status 503 (service unavailable), and server errors reached 1.68 per second at the api-gateway, the entry point of the shop. The most likely cause is that the authentication service, which checks customer sessions, was not accepting connections from the order service. Why the connections were refused is not shown, and the evidence does not show that the problem had ended by 2026-12-30T14:27:56Z.",
+          "findings": [
+            {
+              "title": "Session checks failed with a refused connection",
+              "importance": "High",
+              "description": "orders-service logged refused connections to authentication-service:8080 for order creation and order reading. The requests returned status 503 within a few milliseconds.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-790b-9353-7b570a36afb9",
+                "01a2c761-6b95-7197-926b-633fda872de7",
+                "01a2c761-6b95-7401-a5a2-c24abeb83542",
+                "01a2c761-6b95-760d-b4c0-6b848c851d71"
+              ]
+            },
+            {
+              "title": "Matching server error rates",
+              "importance": "High",
+              "description": "The api-gateway and orders-service server error rates have the same summary values: first 0, average 0.43 and last 1.68 per second.",
+              "evidenceIds": [
+                "01a2c761-6b56-71c5-a534-34c727c686f2",
+                "01a2c761-6b56-7bba-a1de-72328e2eef44"
+              ]
+            },
+            {
+              "title": "Fewer requests at authentication-service",
+              "importance": "High",
+              "description": "The request rate of authentication-service fell from 2.81 to 1.12 per second. The request rate of orders-service stayed near 2.8 per second.",
+              "evidenceIds": [
+                "01a2c761-6b51-73cb-825d-bcab09732a58",
+                "01a2c761-6b51-7a54-b968-cec7d6839940"
+              ]
+            },
+            {
+              "title": "No server errors reported by authentication-service",
+              "importance": "Medium",
+              "description": "authentication-service shows a server error rate of 0 and a constant 95th percentile response time of 0.024 seconds. The 95th percentile is the time within which 95% of requests finished. These values describe only requests that the service handled, not refused connections.",
+              "evidenceIds": [
+                "01a2c761-6b56-74f5-aabe-a74789c12e59",
+                "01a2c761-6b5a-7566-b7a7-110d4c8c23b1"
+              ]
+            },
+            {
+              "title": "Fewer requests at payment and inventory services",
+              "importance": "Medium",
+              "description": "The request rate fell by about 60% at payment-service and by about 47% at inventory-service. Both report a server error rate of 0.",
+              "evidenceIds": [
+                "01a2c761-6b51-77df-b2d7-ba4182304a90",
+                "01a2c761-6b51-7f4e-a0c8-ec7d91d4800a",
+                "01a2c761-6b56-7d61-83d8-256fd44548e9",
+                "01a2c761-6b56-794c-a679-92937d41bda8"
+              ]
+            },
+            {
+              "title": "Closed client connections at api-gateway",
+              "importance": "Low",
+              "description": "api-gateway logged status 499, meaning the client closed the connection before the response was sent. Such lines appear from 14:22:39, before the earliest collected refused connection. No link to the reported problem is visible.",
+              "evidenceIds": [
+                "01a2c761-6b95-722c-80de-696b1dc8b5eb",
+                "01a2c761-6b95-7298-968b-fc0da29ebd9a",
+                "01a2c761-6b95-7ce6-a9cd-791cc8c2b5f5",
+                "01a2c761-6b95-7870-87ec-dab70eb62dff",
+                "01a2c761-6b95-7c61-8e76-0849ec408d65"
+              ]
+            },
+            {
+              "title": "Background order processing unchanged",
+              "importance": "Low",
+              "description": "order-processor kept a request rate near 0.80 per second with a server error rate of 0. No link to the reported problem is visible.",
+              "evidenceIds": [
+                "01a2c761-6b51-7512-a8f0-389b419eabf8",
+                "01a2c761-6b56-73e1-a5bf-d15cbaefa5b8"
+              ]
+            }
+          ],
+          "timeline": [
+            {
+              "time": "2026-12-30T14:21:56+00:00",
+              "description": "Server error rates of api-gateway and orders-service were 0 per second.",
+              "evidenceIds": [
+                "01a2c761-6b56-71c5-a534-34c727c686f2",
+                "01a2c761-6b56-7bba-a1de-72328e2eef44"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:24:56+00:00",
+              "description": "orders-service logged the earliest collected refused connection to authentication-service:8080, on an order creation request.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:25:06+00:00",
+              "description": "orders-service logged the same refused connection on an order reading request.",
+              "evidenceIds": [
+                "01a2c761-6b95-790b-9353-7b570a36afb9"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:27:52+00:00",
+              "description": "orders-service logged the latest collected refused connection.",
+              "evidenceIds": [
+                "01a2c761-6b95-760d-b4c0-6b848c851d71"
+              ]
+            },
+            {
+              "time": "2026-12-30T14:27:56+00:00",
+              "description": "Server error rates of api-gateway and orders-service stood at 1.68 per second, the highest value in the range.",
+              "evidenceIds": [
+                "01a2c761-6b56-71c5-a534-34c727c686f2",
+                "01a2c761-6b56-7bba-a1de-72328e2eef44"
+              ]
+            }
+          ],
+          "causeChain": [
+            {
+              "statement": "customers received errors when they tried to view or place orders",
+              "evidenceIds": [
+                "01a2c761-6b56-71c5-a534-34c727c686f2",
+                "01a2c761-6b56-7bba-a1de-72328e2eef44",
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-790b-9353-7b570a36afb9"
+              ],
+              "explanation": "Order reading and order creation requests ended with status 503 in the order service log. Server errors at the api-gateway rose over the same time range. This points to a failure inside the order service; that these errors were passed on to customers is inferred from the matching error rates."
+            },
+            {
+              "statement": "orders-service could not check customer sessions",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-790b-9353-7b570a36afb9",
+                "01a2c761-6b95-7197-926b-633fda872de7",
+                "01a2c761-6b95-760d-b4c0-6b848c851d71"
+              ],
+              "explanation": "The order service logged \"Session check failed\" for both order creation and order reading. These requests ended after a few milliseconds, which fits the report of an immediate error. The same log lines name the connection that failed."
+            },
+            {
+              "statement": "connections to authentication-service on port 8080 were refused",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-7953-ad61-b40c5c3f11fa",
+                "01a2c761-6b95-734a-bd1c-acb312cfeb40",
+                "01a2c761-6b95-760d-b4c0-6b848c851d71"
+              ],
+              "explanation": "The log lines show a refused connection to authentication-service:8080, from 14:24:56 to 14:27:52 in the collected lines. The likely root cause is that the authentication service was not accepting connections on that port. The evidence does not show why, for example whether the service had stopped or the connection settings were wrong."
+            }
+          ],
+          "hypotheses": [
+            {
+              "id": "hypothesis-1",
+              "title": "authentication-service was not accepting connections",
+              "reasoning": "The order service log directly shows refused connections, and the failed requests are order reads and order creations. The fall in requests at authentication-service fits this. Its request rate was still 1.12 per second at the end, which may reflect a rate averaged over past minutes; the averaging period is not stated. The absence of server errors there does not argue against the cause, because a refused connection is not handled by the service. Why the service refused connections, such as a stop, a crash or a changed listening port, is unknown.",
+              "confidence": "Medium",
+              "description": "authentication-service does not accept connections on port 8080, so orders-service cannot check customer sessions.",
+              "wouldConfirm": [
+                "Platform events or service logs show that authentication-service was stopped, restarting or not listening on port 8080 from about 14:24."
+              ],
+              "wouldDisprove": [
+                "authentication-service was running and accepting connections on port 8080 from other callers throughout the period after 14:24."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-790b-9353-7b570a36afb9",
+                "01a2c761-6b95-760d-b4c0-6b848c851d71",
+                "01a2c761-6b56-7bba-a1de-72328e2eef44",
+                "01a2c761-6b51-73cb-825d-bcab09732a58"
+              ],
+              "contradictingEvidenceIds": []
+            },
+            {
+              "id": "hypothesis-2",
+              "title": "The connection path from orders-service was wrong or blocked",
+              "reasoning": "A refused connection can also occur when the caller reaches the wrong address or a network rule rejects it, so that session checks fail in the same way. The fall in requests at authentication-service fits this too. No collected evidence shows a change to configuration or network rules.",
+              "confidence": "Low",
+              "description": "orders-service cannot reach a running authentication-service because the name, address, port or network rule between them is wrong.",
+              "wouldConfirm": [
+                "A change to the authentication address, port or network rules is found near 14:24, while authentication-service stayed healthy."
+              ],
+              "wouldDisprove": [
+                "authentication-service itself is found to have been stopped or not listening on port 8080."
+              ],
+              "supportingEvidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-790b-9353-7b570a36afb9",
+                "01a2c761-6b51-73cb-825d-bcab09732a58"
+              ],
+              "contradictingEvidenceIds": []
+            }
+          ],
+          "limitations": [
+            "The collection reported no limitations of its own.",
+            "Metrics are summaries of the range from 14:21:56 to 14:27:56 and do not show the points in between.",
+            "The collected logs are error logs from api-gateway and orders-service. No log from authentication-service and no change record is included.",
+            "Some log lines carry a count of similar lines since the last one, so the collected lines appear not to be every occurrence.",
+            "The evidence does not show whether the problem ended."
+          ],
+          "correlations": [
+            {
+              "title": "Server errors and refused connections",
+              "confidence": "Medium",
+              "description": "Server error rates rose within the range in which orders-service logged refused connections to authentication-service.",
+              "evidenceIds": [
+                "01a2c761-6b56-7bba-a1de-72328e2eef44",
+                "01a2c761-6b56-71c5-a534-34c727c686f2",
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-760d-b4c0-6b848c851d71"
+              ],
+              "relationship": "TemporalCorrelation"
+            },
+            {
+              "title": "Similar fall in requests at two services",
+              "confidence": "Medium",
+              "description": "The request rates of authentication-service and payment-service both fell by about 60% over the range.",
+              "evidenceIds": [
+                "01a2c761-6b51-73cb-825d-bcab09732a58",
+                "01a2c761-6b51-77df-b2d7-ba4182304a90"
+              ],
+              "relationship": "SharedAttribute"
+            }
+          ],
+          "evidenceNames": {
+            "E1": "01a2c761-6b56-71c5-a534-34c727c686f2",
+            "E2": "01a2c761-6b95-722c-80de-696b1dc8b5eb",
+            "E3": "01a2c761-6b5a-742b-af52-62998f2e15d3",
+            "E4": "01a2c761-6b51-7a4b-b41b-54021a6ccb73",
+            "E5": "01a2c761-6b56-7bba-a1de-72328e2eef44",
+            "E6": "01a2c761-6b95-7298-968b-fc0da29ebd9a",
+            "E7": "01a2c761-6b5a-77bd-bd79-9cf40dfed6ac",
+            "E8": "01a2c761-6b51-73cb-825d-bcab09732a58",
+            "E9": "01a2c761-6b56-7d61-83d8-256fd44548e9",
+            "E10": "01a2c761-6b95-7ce6-a9cd-791cc8c2b5f5",
+            "E11": "01a2c761-6b5a-7139-9ecd-593cc96858b1",
+            "E12": "01a2c761-6b51-7a54-b968-cec7d6839940",
+            "E13": "01a2c761-6b56-794c-a679-92937d41bda8",
+            "E14": "01a2c761-6b95-742c-823b-b806f714a29d",
+            "E15": "01a2c761-6b5a-76ab-875a-1566348affab",
+            "E16": "01a2c761-6b51-7f4e-a0c8-ec7d91d4800a",
+            "E17": "01a2c761-6b56-74f5-aabe-a74789c12e59",
+            "E18": "01a2c761-6b95-790b-9353-7b570a36afb9",
+            "E19": "01a2c761-6b5a-7a73-bced-e75cc8a165f7",
+            "E20": "01a2c761-6b51-77df-b2d7-ba4182304a90",
+            "E21": "01a2c761-6b56-73e1-a5bf-d15cbaefa5b8",
+            "E22": "01a2c761-6b95-7953-ad61-b40c5c3f11fa",
+            "E23": "01a2c761-6b5a-7566-b7a7-110d4c8c23b1",
+            "E24": "01a2c761-6b51-7512-a8f0-389b419eabf8",
+            "E25": "01a2c761-6b95-7197-926b-633fda872de7",
+            "E26": "01a2c761-6b95-7e7d-8335-faee1788fb8d",
+            "E27": "01a2c761-6b95-7401-a5a2-c24abeb83542",
+            "E28": "01a2c761-6b95-79f8-a43c-dd382446c713",
+            "E29": "01a2c761-6b95-7870-87ec-dab70eb62dff",
+            "E30": "01a2c761-6b95-734a-bd1c-acb312cfeb40",
+            "E31": "01a2c761-6b95-7bec-bc42-47d0506aba41",
+            "E32": "01a2c761-6b95-70ee-af78-94bdba764d62",
+            "E33": "01a2c761-6b95-7eaa-838d-bffa1d2242a4",
+            "E34": "01a2c761-6b95-7876-b30b-bbb5ae313256",
+            "E35": "01a2c761-6b95-7036-8fdc-b0d9bb69ed35",
+            "E36": "01a2c761-6b95-7102-aa71-ebc74bcc460c",
+            "E37": "01a2c761-6b95-7aa0-9c6f-7e23ae59a0de",
+            "E38": "01a2c761-6b95-7c61-8e76-0849ec408d65",
+            "E39": "01a2c761-6b95-7235-b3ea-ecfbfa668855",
+            "E40": "01a2c761-6b95-7636-b07c-67d928e07ea9",
+            "E41": "01a2c761-6b95-760d-b4c0-6b848c851d71"
+          },
+          "schemaVersion": "1.2",
+          "plainExplanation": "Before showing or accepting an order, the shop's order system asks a separate sign-in checking service whether the customer's session is valid. That service was turning away the connection, so the check could not be made and the order request failed at once with an error. This is the likely explanation but it is not confirmed, and the reason the sign-in checking service turned away connections is still unknown.",
+          "problemStatement": "Customers of the sample shop were reported to be unable to view or place orders, while product pages still loaded. Requests to read and create orders were answered with HTTP (web protocol) status 503, service unavailable. Server error responses at the api-gateway rose from 0 per second at 2026-12-30T14:21:56Z to 1.68 per second at 2026-12-30T14:27:56Z. The number of affected customers and failed orders is unconfirmed.",
+          "confidenceChanges": [],
+          "overallConfidence": {
+            "level": "Medium",
+            "explanation": "Several log lines directly show that session checks failed because connections to authentication-service were refused. The reason for the refusals is not shown, and no evidence from authentication-service's own logs or running state is available."
+          },
+          "missingInformation": [
+            {
+              "description": "Logs, running state and restart history of authentication-service",
+              "whyItMatters": "They would show why connections were refused and separate the two hypotheses.",
+              "suggestedSource": "Service logs and the hosting platform's event history"
+            },
+            {
+              "description": "Releases, configuration changes and network changes near 14:24",
+              "whyItMatters": "They could show what started the refusals.",
+              "suggestedSource": "Deployment and change records"
+            },
+            {
+              "description": "Averaging period and full time series of the request and error rates",
+              "whyItMatters": "They would show when errors started and what share of order requests failed.",
+              "suggestedSource": "Prometheus, the metrics system"
+            },
+            {
+              "description": "Number of affected customers, failed orders and the error shown to customers",
+              "whyItMatters": "They establish the scope and confirm what customers saw.",
+              "suggestedSource": "api-gateway access logs, request traces and support reports"
+            },
+            {
+              "description": "State of the service after 14:27:56",
+              "whyItMatters": "It would show whether and when the problem ended.",
+              "suggestedSource": "Current metrics and logs"
+            },
+            {
+              "description": "Existing alerts and health checks for authentication-service",
+              "whyItMatters": "They would show why the problem was possible and whether it was reported.",
+              "suggestedSource": "Alerting and hosting configuration"
+            }
+          ],
+          "recommendedActions": [
+            {
+              "area": "Process",
+              "type": "Investigation",
+              "title": "Check the state of authentication-service",
+              "priority": "High",
+              "validation": "The records show whether the service was able to accept connections on port 8080 when the refusals were logged.",
+              "description": "Review its running state, restarts, platform events, logs and listening port from about 14:20 onward. Include any release or configuration change in that period. Save the logs before any restart.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b51-73cb-825d-bcab09732a58"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Configuration",
+              "type": "Diagnostic",
+              "title": "Test the connection from orders-service",
+              "priority": "High",
+              "validation": "The result shows whether the fault is in the service itself or on the path to it.",
+              "description": "Test a connection to authentication-service:8080 from the orders-service environment. Compare the resolved address, port and network rules with the settings of authentication-service.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-790b-9353-7b570a36afb9"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2"
+              ]
+            },
+            {
+              "area": "Configuration",
+              "type": "Mitigation",
+              "title": "Restore authentication-service on port 8080",
+              "priority": "High",
+              "validation": "The refused connection log lines stop, order requests succeed and server error rates return to 0.",
+              "description": "If the service is stopped or not listening, start or restart it, or revert the change that stopped it. A restart can end active sessions if they are held in memory, and can remove local logs.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b95-760d-b4c0-6b848c851d71"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            },
+            {
+              "area": "Guard",
+              "type": "Prevention",
+              "title": "Alert on an unreachable authentication-service",
+              "priority": "Medium",
+              "validation": "A controlled test in a non-production environment raises the alert soon after the service is made unreachable.",
+              "description": "Add an alert, or verify an existing one, for refused connections to authentication-service and for failed reachability checks on port 8080.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b56-7bba-a1de-72328e2eef44"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1",
+                "hypothesis-2"
+              ]
+            },
+            {
+              "area": "Configuration",
+              "type": "Prevention",
+              "title": "Keep authentication-service available",
+              "priority": "Medium",
+              "validation": "In a non-production test, stopping one instance does not cause order requests to fail.",
+              "description": "Once the reason for the refusals is known, correct it. If the service had stopped, consider health checks with automatic restart and more than one instance.",
+              "evidenceIds": [
+                "01a2c761-6b95-742c-823b-b806f714a29d",
+                "01a2c761-6b51-73cb-825d-bcab09732a58"
+              ],
+              "relatedHypothesisIds": [
+                "hypothesis-1"
+              ]
+            }
+          ],
+          "severityAssessment": {
+            "level": "High",
+            "explanation": "Reading and creating orders failed, which are core functions of a shop. Server errors were at their highest value at the end of the examined range. The share of customers affected is not known."
+          }
+        },
+        "version": 1,
+        "provider": "Anthropic",
+        "created_at": "2026-12-30T14:37:22.187482+00:00",
+        "duration_ms": 61014,
+        "input_tokens": 29323,
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "output_tokens": 9127,
+        "prompt_version": "investigation-analysis.v6",
+        "schema_version": "1.2",
+        "ai_provider_name": "Demo AI",
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "total_evidence_count": 41,
+        "included_evidence_count": 41
+      }
+    ],
+    "rca_documents": [
+      {
+        "id": "01a2c762-8b05-7d18-b601-b9d981c82cf8",
+        "impact": "Severity: high. Reading and creating orders failed, which are core functions of a shop. Server errors were at their highest value at the end of the examined range. The share of customers affected is not known.\n\n- Requests to view an order and to create an order failed with status 503. (Evidence 3)\n- Server error responses at the api-gateway reached 1.68 per second at 14:27:56. The api-gateway received about 4.0 requests per second in total. (Evidence 1, Evidence 4)\n- The request rate of the payment service fell from 1.36 to 0.54 per second. A link to failed orders is likely but not shown directly. (Evidence 5)",
+        "status": "Draft",
+        "actions": "Proposed. Nothing in this list has been done yet.\n\n- Restore authentication-service on port 8080: If the service is stopped or not listening, start or restart it, or revert the change that stopped it. A restart can end active sessions if they are held in memory, and can remove local logs. Success criterion: The refused connection log lines stop, order requests succeed and server error rates return to 0. (Evidence 3)",
+        "problem": "Customers of the sample shop were reported to be unable to view or place orders, while product pages still loaded. Requests to read and create orders were answered with HTTP (web protocol) status 503, service unavailable. Server error responses at the api-gateway rose from 0 per second at 2026-12-30T14:21:56Z to 1.68 per second at 2026-12-30T14:27:56Z. The number of affected customers and failed orders is unconfirmed.",
+        "revision": 1,
+        "resources": "- Logs from Loki\n- Metrics from Prometheus",
+        "created_at": "2026-12-30T14:37:33.829515+00:00",
+        "updated_at": "2026-12-30T14:37:33.829515+00:00",
+        "approved_at": null,
+        "cause_chain": "Chain of causes, from the problem to the root cause:\n- 2026-12-30 14:24:56 UTC: customers received errors when they tried to view or place orders (Evidence 1, Evidence 2, Evidence 3) because\n- 2026-12-30 14:24:56 UTC: orders-service could not check customer sessions (Evidence 3) because\n- 2026-12-30 14:24:56 UTC: connections to authentication-service on port 8080 were refused (Evidence 3).\n\nRoot cause (likely, medium confidence, not confirmed yet):\nauthentication-service does not accept connections on port 8080, so orders-service cannot check customer sessions.",
+        "remediations": "Proposed. Nothing in this list has been done yet.\n\nGuards and alerts:\n- Alert on an unreachable authentication-service: Add an alert, or verify an existing one, for refused connections to authentication-service and for failed reachability checks on port 8080. Success criterion: A controlled test in a non-production environment raises the alert soon after the service is made unreachable. (Evidence 3, Evidence 2)\n\nConfiguration changes:\n- Keep authentication-service available: Once the reason for the refusals is known, correct it. If the service had stopped, consider health checks with automatic restart and more than one instance. Success criterion: In a non-production test, stopping one instance does not cause order requests to fail. (Evidence 3, Evidence 6)\n\nDeployment sequence:\n1. Alert on an unreachable authentication-service\n2. Keep authentication-service available",
+        "workspace_id": "00000000-0000-0000-0000-0000000000a1",
+        "investigation": "2026-12-30, analysis of the collected evidence\n\nOrder reading and order creation requests ended with status 503 in the order service log. Server errors at the api-gateway rose over the same time range. This points to a failure inside the order service; that these errors were passed on to customers is inferred from the matching error rates.\n\n> Evidence 1: api-gateway error rate [E1]\n> Source: Prometheus\n> Time: 2026-12-30 14:21:56 to 2026-12-30 14:27:56 UTC\n> Values: 0 per second to 1.68 per second, highest at 2026-12-30 14:27:56 UTC\n\n> Evidence 2: orders-service error rate [E5]\n> Source: Prometheus\n> Time: 2026-12-30 14:21:56 to 2026-12-30 14:27:56 UTC\n> Values: 0 per second to 1.68 per second, highest at 2026-12-30 14:27:56 UTC\n\n> Evidence 3: orders-service error log [E14, E18, E22, E25, E26 and 13 more]\n> Source: Loki\n> Time: 2026-12-30 14:24:56 to 2026-12-30 14:27:52 UTC, 18 collected lines\n> Message: \"Session check failed: connection to authentication-service:8080 was refused\"\n\nThe order service logged \"Session check failed\" for both order creation and order reading. These requests ended after a few milliseconds, which fits the report of an immediate error. The same log lines name the connection that failed.\n\nSee Evidence 3.\n\nThe log lines show a refused connection to authentication-service:8080, from 14:24:56 to 14:27:52 in the collected lines. The likely root cause is that the authentication service was not accepting connections on that port. The evidence does not show why, for example whether the service had stopped or the connection settings were wrong.\n\nSee Evidence 3.\n\nIn plain language:\nBefore showing or accepting an order, the shop's order system asks a separate sign-in checking service whether the customer's session is valid. That service was turning away the connection, so the check could not be made and the order request failed at once with an error. This is the likely explanation but it is not confirmed, and the reason the sign-in checking service turned away connections is still unknown.\n\nAssessment of the likely cause:\nThe order service log directly shows refused connections, and the failed requests are order reads and order creations. The fall in requests at authentication-service fits this. Its request rate was still 1.12 per second at the end, which may reflect a rate averaged over past minutes; the averaging period is not stated. The absence of server errors there does not argue against the cause, because a refused connection is not handled by the service. Why the service refused connections, such as a stop, a crash or a changed listening port, is unknown.\n\nNeed to verify:\n- Platform events or service logs show that authentication-service was stopped, restarting or not listening on port 8080 from about 14:24.\n\nWould rule it out:\n- authentication-service was running and accepting connections on port 8080 from other callers throughout the period after 14:24.\n\nHypothesis: orders-service cannot reach a running authentication-service because the name, address, port or network rule between them is wrong. Confidence: low. (Evidence 3, Evidence 6)\n\nNeed to verify:\n- A change to the authentication address, port or network rules is found near 14:24, while authentication-service stayed healthy.\n\nNext checks:\n- Check the state of authentication-service: Review its running state, restarts, platform events, logs and listening port from about 14:20 onward. Include any release or configuration change in that period. Save the logs before any restart. Success criterion: The records show whether the service was able to accept connections on port 8080 when the refusals were logged. (Evidence 3, Evidence 6)\n- Test the connection from orders-service: Test a connection to authentication-service:8080 from the orders-service environment. Compare the resolved address, port and network rules with the settings of authentication-service. Success criterion: The result shows whether the fault is in the service itself or on the path to it. (Evidence 3)\n\nOther evidence named in this document:\n\n> Evidence 4: api-gateway request rate [E4]\n> Source: Prometheus\n> Time: 2026-12-30 14:21:56 to 2026-12-30 14:27:56 UTC\n> Values: 3.99 per second to 4.01 per second, highest at 2026-12-30 14:21:56 UTC\n\n> Evidence 5: payment-service request rate [E20]\n> Source: Prometheus\n> Time: 2026-12-30 14:21:56 to 2026-12-30 14:27:56 UTC\n> Values: 0.542 per second to 1.36 per second, highest at 2026-12-30 14:21:56 UTC\n\n> Evidence 6: authentication-service request rate [E8]\n> Source: Prometheus\n> Time: 2026-12-30 14:21:56 to 2026-12-30 14:27:56 UTC\n> Values: 1.12 per second to 2.81 per second, highest at 2026-12-30 14:21:56 UTC",
+        "open_questions": "- Logs, running state and restart history of authentication-service. Why it matters: They would show why connections were refused and separate the two hypotheses. Where to look: Service logs and the hosting platform's event history\n- Releases, configuration changes and network changes near 14:24. Why it matters: They could show what started the refusals. Where to look: Deployment and change records\n- Averaging period and full time series of the request and error rates. Why it matters: They would show when errors started and what share of order requests failed. Where to look: Prometheus, the metrics system\n- Number of affected customers, failed orders and the error shown to customers. Why it matters: They establish the scope and confirm what customers saw. Where to look: api-gateway access logs, request traces and support reports\n- State of the service after 14:27:56. Why it matters: It would show whether and when the problem ended. Where to look: Current metrics and logs\n- Existing alerts and health checks for authentication-service. Why it matters: They would show why the problem was possible and whether it was reported. Where to look: Alerting and hosting configuration\n\nLimits of this analysis:\n- The collection reported no limitations of its own.\n- Metrics are summaries of the range from 14:21:56 to 14:27:56 and do not show the points in between.\n- The collected logs are error logs from api-gateway and orders-service. No log from authentication-service and no change record is included.\n- Some log lines carry a count of similar lines since the last one, so the collected lines appear not to be every occurrence.\n- The evidence does not show whether the problem ended.",
+        "result_version": 1,
+        "investigation_id": "01a2c761-69a0-7879-b92e-3be576095559",
+        "created_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "updated_by_user_id": "00000000-0000-0000-0000-0000000000a2",
+        "approved_by_user_id": null
+      }
+    ]
+  }
+}

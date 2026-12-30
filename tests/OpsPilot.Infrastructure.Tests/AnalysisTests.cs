@@ -431,7 +431,7 @@ public sealed class AnalysisTests : DatabaseTest
 
     private Task<int> CleanAsync() =>
         this.Host.RunAsync((IEvidenceRepository x) =>
-            x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(1), Token));
+            x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(1), [], Token));
 
     private Task<int> EvidenceCountAsync(Guid id) =>
         this.Host.QueryAsync(x => x.Evidence.CountAsync(y => y.InvestigationId == id, Token));

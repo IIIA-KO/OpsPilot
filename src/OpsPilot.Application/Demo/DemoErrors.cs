@@ -25,6 +25,29 @@ public static class DemoErrors
         "Security:IntegrationEndpoints:AllowedHosts must list the hosts of Demo:PrometheusUrl and Demo:LokiUrl."
     );
 
+    public static readonly Error LiveDatabase = Error.Conflict(
+        "Demo.LiveDatabase",
+        "The database belongs to a live demo. A demo with recordings needs a database of its own."
+    );
+
+    public static readonly Error NoAIWithRecordings = Error.Conflict(
+        "Demo.NoAIWithRecordings",
+        "This demo shows recordings and never calls an AI. Set Demo:Mode to Live first."
+    );
+
+    public static readonly Error NotLive =
+        Error.Conflict("Demo.NotLive", "Demo:Mode is not Live. Only a live demo can record.");
+
+    public static readonly Error NothingToRecord = Error.Conflict(
+        "Demo.NothingToRecord",
+        "The incident has no finished investigation with one analysis and an RCA document."
+    );
+
+    public static readonly Error OtherAccount = Error.Conflict(
+        "Demo.OtherAccount",
+        "The investigation or its RCA document names an account that is not the demo visitor's."
+    );
+
     public static readonly Error Unavailable =
         Error.Unavailable("Demo.Unavailable", "The sample system is not available right now.");
 

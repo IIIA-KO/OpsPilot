@@ -204,6 +204,7 @@ public sealed class DemoCommandTests : IAsyncLifetime
         {
             ["ConnectionStrings:DefaultConnection"] = this._database!.ConnectionString,
             ["Demo:Enabled"] = "true",
+            ["Demo:Mode"] = "Live",
             ["Security:IntegrationEndpoints:AllowedHosts:0"] = "prometheus",
             ["Security:IntegrationEndpoints:AllowedHosts:1"] = "loki",
             ["Security:CredentialEncryption:Key"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)i).ToArray()),

@@ -78,6 +78,12 @@ public sealed class DemoRunInvestigations
             ? null
             : await this.FindAsync(workspaceId, current.Id, cancellationToken);
 
-        return new DemoView(state with { Run = current }, investigation?.Id, await this.LeftTodayAsync(workspaceId, cancellationToken));
+        return new DemoView(
+            DemoMode.Live,
+            state with { Run = current },
+            [],
+            investigation?.Id,
+            await this.LeftTodayAsync(workspaceId, cancellationToken)
+        );
     }
 }

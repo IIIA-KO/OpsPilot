@@ -12,13 +12,13 @@ internal sealed class InvestigateDemoRun : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        if (!app.IsDemo)
+        if (!app.IsLiveDemo)
         {
             return;
         }
 
         app.MapPost("workspaces/{workspaceId:guid}/demo/runs/{runId:guid}/investigate", HandleAsync)
-            .AllowInDemo()
+            .AllowInLiveDemo()
             .RequireRateLimiting(RateLimitingExtensions.DemoPolicy)
             .WithTags(Tags.Demo)
             .WithName("InvestigateDemoRun")

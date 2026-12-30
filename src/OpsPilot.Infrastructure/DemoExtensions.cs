@@ -29,6 +29,7 @@ public static class DemoExtensions
                         && Address(options.LokiUrl) is not null,
                     $"{Section}:IncidentServiceUrl, {Section}:PrometheusUrl and {Section}:LokiUrl must be absolute http or https addresses without user names, query or fragment."
                 )
+                .Validate(options => Enum.IsDefined(options.Mode), $"{Section}:Mode must be Recorded or Live.")
                 .Validate(
                     options => !options.Enabled || options.MaximumInvestigationsPerDay is >= 1 and <= 1000
                         && options.KeepInvestigationsHours is >= 1 and <= 24
@@ -51,6 +52,8 @@ public static class DemoExtensions
                 .ValidateOnStart();
             services.TryAddSingleton(provider => provider.GetRequiredService<IOptions<DemoOptions>>().Value);
             services.TryAddScoped<IDemoStore, DemoStore>();
+            services.TryAddSingleton<DemoRecordings>();
+            services.TryAddSingleton<IDemoRecordings>(provider => provider.GetRequiredService<DemoRecordings>());
 
             return services;
         }
@@ -65,6 +68,7 @@ public static class DemoExtensions
         public IServiceCollection AddDemoPreparation()
         {
             services.TryAddScoped<IDemoAccounts, DemoAccounts>();
+            services.TryAddScoped<IDemoRecordingStore, DemoRecordingStore>();
 
             return services;
         }

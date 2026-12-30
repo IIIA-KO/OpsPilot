@@ -436,7 +436,7 @@ public sealed class AIProviderTests : DatabaseTest
 
     private Task<int> CleanAsync() =>
         this.Host.RunAsync((IEvidenceRepository x) =>
-            x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(1), Token));
+            x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(1), [], Token));
 
     private async Task AssertFailedAsync(Guid id, Error error) =>
         Assert.Equal(error.Code, (await this.Host.InvestigationAsync(id)).Failure?.Code);

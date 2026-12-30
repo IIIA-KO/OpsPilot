@@ -586,7 +586,7 @@ public sealed class EvidenceRequestTests : DatabaseTest
         this._asks.Enqueue(_ => Ask(Request(), Request(signal: "Traces")));
         await this.AnalyzeAsync();
 
-        await this.Host.RunAsync((IEvidenceRepository x) => x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(1), Token));
+        await this.Host.RunAsync((IEvidenceRepository x) => x.RemoveOfFinishedInvestigationsAsync(TestHost.Start.AddDays(1), [], Token));
 
         Assert.Empty(await this.RequestsAsync(id));
         Assert.Empty(await this.ItemsAsync(id));

@@ -42,13 +42,41 @@ internal static class DemoCommands
 
                 return ensured switch
                 {
-                    DemoWorkspaceOwner owner => await AddIntegrationsAsync(provider, options, owner, cancellationToken),
+                    DemoWorkspaceOwner owner => await FillAsync(provider, options, owner, cancellationToken),
                     Error error => error,
                 };
             },
             result => result is { Value: Success },
             cancellationToken
         );
+    }
+
+    public static async Task<Result<string>> RecordAsync(
+        IServiceProvider services,
+        string incidentId,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!services.GetRequiredService<IOptions<DemoOptions>>().Value.IsLive)
+        {
+            return DemoErrors.NotLive;
+        }
+
+        Result<DemoState> read = await services.GetRequiredService<IDemoIncidents>().GetStateAsync(cancellationToken);
+        if (read is not DemoState state)
+        {
+            return (Error)read.Value!;
+        }
+
+        if (state.Incidents.FirstOrDefault(x => x.Id == incidentId) is not { } incident)
+        {
+            return DemoErrors.IncidentNotFound;
+        }
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<IDemoRecordingStore>()
+            .ExportAsync(incident, cancellationToken);
     }
 
     public static async Task<Result> SetAIAsync(
@@ -60,9 +88,10 @@ internal static class DemoCommands
         CancellationToken cancellationToken
     )
     {
-        if (!services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled)
+        DemoOptions options = services.GetRequiredService<IOptions<DemoOptions>>().Value;
+        if (!options.IsLive)
         {
-            return DisabledError;
+            return options.Enabled ? DemoErrors.NoAIWithRecordings : DisabledError;
         }
 
         await using AsyncServiceScope scope = services.CreateAsyncScope();
@@ -92,6 +121,24 @@ internal static class DemoCommands
 
     private static Error DisabledError =>
         Error.Conflict("Demo.Disabled", "Demo:Enabled is false. This command is only for a demo installation.");
+
+    private static async Task<Result> FillAsync(
+        IServiceProvider services,
+        DemoOptions options,
+        DemoWorkspaceOwner owner,
+        CancellationToken cancellationToken
+    )
+    {
+        Result added = await AddIntegrationsAsync(services, options, owner, cancellationToken);
+        if (added is Error || !options.IsRecorded)
+        {
+            return added;
+        }
+
+        Result<int> imported = await services.GetRequiredService<IDemoRecordingStore>().ImportAsync(cancellationToken);
+
+        return imported.Value is Error error ? error : new Success();
+    }
 
     private static async Task<Result> AddIntegrationsAsync(
         IServiceProvider services,

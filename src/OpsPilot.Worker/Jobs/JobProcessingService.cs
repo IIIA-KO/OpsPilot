@@ -1,4 +1,5 @@
 using OpsPilot.Application.Abstractions;
+using OpsPilot.Application.Demo;
 using OpsPilot.Application.Jobs;
 
 namespace OpsPilot.Worker.Jobs;
@@ -8,6 +9,7 @@ internal sealed partial class JobProcessingService : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly JobRunner _runner;
     private readonly JobOptions _options;
+    private readonly DemoOptions _demo;
     private readonly WorkerTimings _timings;
     private readonly JobLoopHeartbeat _heartbeat;
     private readonly TimeProvider _timeProvider;
@@ -17,6 +19,7 @@ internal sealed partial class JobProcessingService : BackgroundService
         IServiceScopeFactory scopeFactory,
         JobRunner runner,
         JobOptions options,
+        DemoOptions demo,
         WorkerTimings timings,
         JobLoopHeartbeat heartbeat,
         TimeProvider timeProvider,
@@ -26,6 +29,7 @@ internal sealed partial class JobProcessingService : BackgroundService
         this._scopeFactory = scopeFactory;
         this._runner = runner;
         this._options = options;
+        this._demo = demo;
         this._timings = timings;
         this._heartbeat = heartbeat;
         this._timeProvider = timeProvider;
@@ -92,6 +96,12 @@ internal sealed partial class JobProcessingService : BackgroundService
 
     private async Task<ClaimedJob?> ClaimAsync(DateTimeOffset now, CancellationToken stoppingToken)
     {
+        // A job left in the database would reach the telemetry sources or a paid AI, which recordings never do.
+        if (this._demo.IsRecorded)
+        {
+            return null;
+        }
+
         // Not the stopping token itself: a claim cancelled after its commit would strand the job until the lease ends.
         using var claim = new CancellationTokenSource(Timeout.InfiniteTimeSpan, this._timeProvider);
         await using CancellationTokenRegistration stop =

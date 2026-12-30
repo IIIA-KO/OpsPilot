@@ -189,7 +189,11 @@ internal sealed class EvidenceHarness : IMetricsProvider, ILogsProvider, IEviden
 
     public void Replace(EvidenceCollection collection, IEnumerable<EvidenceItem> items) => throw new NotSupportedException();
 
-    public Task<int> RemoveOfFinishedInvestigationsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+    public Task<int> RemoveOfFinishedInvestigationsAsync(
+        DateTimeOffset cutoff,
+        IReadOnlyCollection<Guid> except,
+        CancellationToken cancellationToken
+    ) =>
         throw new NotSupportedException();
 
     public Task<JobWriteResult> WriteAsync(

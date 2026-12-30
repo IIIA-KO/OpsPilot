@@ -168,7 +168,7 @@ public sealed class DemoEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         JsonElement demo = await ApiJson.ReadAsync(response);
         Assert.Equal(
-            ["incidents", "run", "nextStartAt", "services", "errorLogs", "investigationsLeftToday"],
+            ["mode", "incidents", "run", "nextStartAt", "services", "errorLogs", "investigationsLeftToday"],
             demo.EnumerateObject().Select(x => x.Name)
         );
         Assert.Equal(
@@ -176,7 +176,7 @@ public sealed class DemoEndpointTests
             demo.GetProperty("run").EnumerateObject().Select(x => x.Name)
         );
         Assert.Equal(JsonValueKind.Null, demo.GetProperty("run").GetProperty("investigationId").ValueKind);
-        Assert.Equal(40, demo.GetProperty("investigationsLeftToday").GetInt32());
+        Assert.Equal(10, demo.GetProperty("investigationsLeftToday").GetInt32());
     }
 
     [Fact]

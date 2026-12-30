@@ -123,8 +123,13 @@ internal sealed class EvidenceRepository : IEvidenceRepository
     }
 
     // The row locks make a retry of an old investigation wait, so that it never finds only half of its evidence.
-    public async Task<int> RemoveOfFinishedInvestigationsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    public async Task<int> RemoveOfFinishedInvestigationsAsync(
+        DateTimeOffset cutoff,
+        IReadOnlyCollection<Guid> except,
+        CancellationToken cancellationToken
+    )
     {
+        Guid[] kept = [.. except];
         await using IDbContextTransaction transaction =
             await this._context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -133,6 +138,7 @@ internal sealed class EvidenceRepository : IEvidenceRepository
             FROM investigations AS i
             WHERE i.status IN ('Completed', 'Failed', 'Cancelled')
                 AND i.updated_at < {cutoff}
+                AND i.id <> ALL({kept})
                 AND NOT EXISTS (
                     SELECT 1 FROM background_jobs AS j
                     WHERE j.investigation_id = i.id AND j.status IN ('Pending', 'Processing'))
