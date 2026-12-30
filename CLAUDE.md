@@ -55,6 +55,7 @@ Read only the documents a task needs. Detailed rules live in the documents; do n
 | Testing | `docs/TESTING.md` |
 | Results of the AI evaluation | `docs/AI_EVALUATION.md` |
 | Coding conventions | `docs/DEVELOPMENT_GUIDE.md` |
+| Build and run from source | `docs/LOCAL_DEVELOPMENT.md` |
 | Frontend structure and behaviour | `docs/FRONTEND_DESIGN.md` |
 | Agent workflow and behaviour | `docs/AI_AGENT_GUIDE.md` |
 | Known conflicts and open decisions | `docs/OPEN_DECISIONS.md` |
