@@ -117,6 +117,8 @@ pnpm e2e                                           # checks the built pages in C
 
 ## Containers
 
+`./setup.sh` starts everything on your computer with the sample shop and prints the setup code for the first account. `./setup.sh help` lists its other commands. The same by hand:
+
 ```bash
 cp .env.example .env                      # first time only; then set POSTGRES_PASSWORD in .env
 mkdir -p secrets && chmod 700 secrets && openssl rand -base64 32 > secrets/credential_encryption_key   # first time only
