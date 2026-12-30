@@ -26,7 +26,7 @@ scope when new instances are found.
 symptom. Distinguish what the system *did* from what the data *shows* was true afterwards.
 No "because", "due to", "which caused" — that analysis belongs in Investigation. Every
 bullet carries an inline citation:
-`(code: File.cs lines 273-297)` · `(log: CWWBE0067E)` · `(query: 2,258 rows)`
+`(code: File.cs lines 273-297)` · `(log: ERR-1042)` · `(query: 2,258 rows)`
 Ends with exactly one sentence:
 `[Component] fails to [behavior] because [mechanism] under [condition], persisting due to [missing guard/validation].`
 Over 12 bullets: consolidate steps of the same operation, or move detail to Investigation.
@@ -76,5 +76,5 @@ a defect. Proven ones read `confirmed by [citation]`.
 - Snippets 3-10 lines, no boilerplate. Query result on the line after the query as plain
   text: `Result: 2,258 rows`.
 - Headings: `##` sections, `###` Investigation dates, `####` sub-topics.
-- Identifiers in backticks: `PENDING_ACTION`, `STATUS='D'`, `CWWBE0067E`.
+- Identifiers in backticks: `PENDING_ACTION`, `STATUS='D'`, `ERR-1042`.
 - No tables, no emoji inside the document.
