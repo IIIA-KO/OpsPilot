@@ -217,7 +217,7 @@ internal sealed partial class RcaSeed
         }
 
         parts.AddRange(draft.OtherPossibleCauses.Select(x => Paragraphs([
-            $"Hypothesis: {this.Text(x.Description)} Confidence: {Lower(x.Confidence)}.{this._citations.InBrackets(x.SupportingEvidenceIds)}",
+            $"Hypothesis: {this.Sentence(x.Description)} Confidence: {Lower(x.Confidence)}.{this._citations.InBrackets(x.SupportingEvidenceIds)}",
             this.Titled("Need to verify:", x.WouldConfirm.Select(this.Text)),
         ])));
         parts.Add(this.Titled("Next checks:", draft.NextSteps.Select(this.Action)));
@@ -233,12 +233,19 @@ internal sealed partial class RcaSeed
     private string OpenQuestions(RcaDraft draft) =>
         Paragraphs([
             this.List(draft.OpenQuestions.Select(x =>
-                $"{this.Text(x.Description)} Why it matters: {this.Text(x.WhyItMatters)} Where to look: {this.Text(x.SuggestedSource)}")),
+                $"{this.Sentence(x.Description)} Why it matters: {this.Sentence(x.WhyItMatters)} Where to look: {this.Text(x.SuggestedSource)}")),
             this.Titled("Limits of this analysis:", draft.Limitations.Select(this.Text)),
         ]);
 
     private string Action(RecommendedAction action) =>
-        $"{this.Text(action.Title)}: {this.Text(action.Description)} Success criterion: {this.Text(action.Validation)}{this._citations.InBrackets(action.EvidenceIds)}";
+        $"{this.Text(action.Title)}: {this.Sentence(action.Description)} Success criterion: {this.Text(action.Validation)}{this._citations.InBrackets(action.EvidenceIds)}";
+
+    private string Sentence(string text)
+    {
+        string line = this.Text(text);
+
+        return line.Length == 0 || ".!?…:".Contains(line[^1]) ? line : $"{line}.";
+    }
 
     private string Text(string text)
     {

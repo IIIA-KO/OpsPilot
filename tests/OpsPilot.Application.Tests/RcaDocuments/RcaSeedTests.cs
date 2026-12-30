@@ -338,6 +338,22 @@ public sealed class RcaSeedTests
         Assert.Contains("more entries were left out", sections.Remediations, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Why the provider was slow", "Why the provider was slow.")]
+    [InlineData("Why was the provider slow?", "Why was the provider slow?")]
+    public void From_ShouldEndEachSentence_BeforeTheNextLabel(string question, string expected)
+    {
+        AnalysisReport report = Report([]) with
+        {
+            MissingInformation = [new MissingInformation(question, "It shows the cause", "The provider's status page")],
+        };
+
+        Assert.StartsWith(
+            $"- {expected} Why it matters: It shows the cause. Where to look: The provider's status page",
+            Seed(report, []).OpenQuestions,
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public void From_ShouldCallAWeakCauseAHypothesis()
     {
