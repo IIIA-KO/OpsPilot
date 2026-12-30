@@ -1,10 +1,16 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace OpsPilot.DemoTelemetry;
 
 internal sealed class LokiWriter
 {
+    private static readonly JsonSerializerOptions LineFormat = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
     private readonly HttpClient _client;
 
     public LokiWriter(HttpClient client)
@@ -12,16 +18,17 @@ internal sealed class LokiWriter
         this._client = client;
     }
 
-    public async Task WriteAsync(IReadOnlyCollection<DemoRequest> requests, CancellationToken cancellationToken)
+    public async Task WriteAsync(IReadOnlyCollection<LogLine> lines, CancellationToken cancellationToken)
     {
-        var streams = requests
-            .GroupBy(x => (x.Service, Level: x.Status >= 500 ? "error" : "info"))
+        var streams = lines
+            .GroupBy(x => (x.Service, x.Level))
             .Select(group => new
             {
                 stream = new { service = group.Key.Service, level = group.Key.Level, environment = "demo" },
                 values = group.Select(x => new[]
                 {
-                    (x.Time.ToUnixTimeMilliseconds() * 1_000_000).ToString(CultureInfo.InvariantCulture),
+                    ((x.Time - DateTimeOffset.UnixEpoch).Ticks * TimeSpan.NanosecondsPerTick)
+                        .ToString(CultureInfo.InvariantCulture),
                     Line(x),
                 }),
             });
@@ -31,14 +38,21 @@ internal sealed class LokiWriter
         response.EnsureSuccessStatusCode();
     }
 
-    private static string Line(DemoRequest request) =>
-        JsonSerializer.Serialize(new
-        {
-            message = request.Status >= 500 ? "Request failed: upstream dependency timed out" : "Request completed",
-            method = request.Method,
-            route = request.Route,
-            status = request.Status,
-            durationMs = Math.Round(request.Duration.TotalMilliseconds),
-            traceId = request.TraceId,
-        });
+    internal static string Line(LogLine line) =>
+        JsonSerializer.Serialize(
+            new
+            {
+                line.Message,
+                line.Operation,
+                line.Route,
+                line.Status,
+                line.DurationMs,
+                line.TraceId,
+                line.SpanId,
+                line.ErrorCode,
+                line.Exception,
+                line.SimilarSinceLast,
+            },
+            LineFormat
+        );
 }

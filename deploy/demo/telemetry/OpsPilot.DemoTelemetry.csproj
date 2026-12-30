@@ -1,2 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpsPilot.Demo.Tests" />
+  </ItemGroup>
+
 </Project>

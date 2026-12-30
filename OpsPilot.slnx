@@ -26,6 +26,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/OpsPilot.AI.Tests/OpsPilot.AI.Tests.csproj" />
     <Project Path="tests/OpsPilot.Application.Tests/OpsPilot.Application.Tests.csproj" />
+    <Project Path="tests/OpsPilot.Demo.Tests/OpsPilot.Demo.Tests.csproj" />
     <Project Path="tests/OpsPilot.Architecture.Tests/OpsPilot.Architecture.Tests.csproj" />
     <Project Path="tests/OpsPilot.Api.Tests/OpsPilot.Api.Tests.csproj" />
     <Project Path="tests/OpsPilot.Domain.Tests/OpsPilot.Domain.Tests.csproj" />

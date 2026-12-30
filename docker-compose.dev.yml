@@ -1,5 +1,6 @@
 # Local development only: publishes PostgreSQL on the loopback interface for an API and Worker running on the host,
-# lets the API accept sign-in over plain HTTP, and lets the API and the Worker connect to the demo Prometheus and Loki.
+# lets the API accept sign-in over plain HTTP, lets the API and the Worker connect to the demo Prometheus and Loki,
+# and publishes the sample shop.
 services:
   postgres:
     ports:
@@ -22,3 +23,8 @@ services:
   loki:
     ports:
       - "127.0.0.1:${LOKI_PORT:-3100}:3100"
+
+  # Starts and stops the incidents of the sample shop.
+  demo-telemetry:
+    ports:
+      - "127.0.0.1:${SHOP_PORT:-8090}:8080"
