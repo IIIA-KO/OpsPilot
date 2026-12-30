@@ -1,0 +1,155 @@
+/* The website imports this file too, so that its header and the header of the demo are the same. */
+.site-header,
+.site-header * {
+  box-sizing: border-box;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  gap: 2.2rem;
+  height: 3.75rem;
+  padding-inline: 1.25rem;
+  border-bottom: 1px solid #353b55;
+  background: #1c2033;
+  color: #e6e9f5;
+  font:
+    500 1rem/1.5 "IBM Plex Sans",
+    sans-serif;
+}
+
+:root[data-theme="dark"] .site-header {
+  background: #0b0d14;
+}
+
+.site-header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-header :focus-visible {
+  outline: 2px solid #9dacff;
+  outline-offset: 2px;
+}
+
+.site-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.site-brand img {
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.site-header nav {
+  display: flex;
+  align-self: stretch;
+}
+
+.site-header nav a {
+  display: flex;
+  align-items: center;
+  padding-inline: 1rem;
+  border-block: 3px solid transparent;
+  color: #b4bad3;
+}
+
+.site-header nav a:hover {
+  color: #fff;
+}
+
+.site-header nav a[aria-current] {
+  border-bottom-color: #9dacff;
+  color: #fff;
+}
+
+.site-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-left: auto;
+}
+
+.site-search {
+  width: 14rem;
+}
+
+.site-search > a {
+  display: flex;
+  align-items: center;
+  height: 2.375rem;
+  padding-inline: 0.75rem;
+  border: 1px solid #6b7496;
+  border-radius: 3px;
+  color: #c3c9de;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.site-search > a:hover {
+  border-color: #c3c9de;
+}
+
+.site-header .site-install {
+  padding: 0.4rem 0.95rem;
+  border-radius: 3px;
+  background: #9dacff;
+  color: #151938;
+  font-weight: 600;
+}
+
+.site-install:hover {
+  background: #c3ccff;
+}
+
+.site-theme {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 -0.75rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.site-theme svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+@media (max-width: 62rem) {
+  .site-search {
+    width: 9rem;
+  }
+}
+
+@media (max-width: 49.99rem) {
+  .site-header {
+    gap: 0.4rem;
+    padding-inline: 0.8rem;
+  }
+
+  .site-brand span,
+  .site-search,
+  .site-header .site-install {
+    display: none;
+  }
+
+  .site-header nav a {
+    padding-inline: 0.8rem;
+  }
+}
+
+@media print {
+  .site-header {
+    display: none;
+  }
+}

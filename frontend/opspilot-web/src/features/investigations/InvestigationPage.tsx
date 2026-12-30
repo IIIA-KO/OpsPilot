@@ -302,10 +302,10 @@ function Page({ investigation }: { investigation: Investigation }) {
                 : "fixed inset-x-0 bottom-0 z-10 max-h-[55dvh] overflow-y-auto border-t shadow-[0_-8px_24px_rgb(0_0_0/0.18)] xl:static xl:max-h-none xl:overflow-visible xl:border-t-0 xl:shadow-none"
             } xl:border-l`}
           >
-            <div className="xl:sticky xl:top-0 xl:flex xl:max-h-dvh xl:flex-col">
+            <div className="xl:sticky xl:top-(--page-top) xl:flex xl:max-h-[calc(100dvh-var(--page-top))] xl:flex-col">
               {selected !== null && (
                 <div
-                  className={`relative shrink-0 xl:overflow-y-auto ${listsEvidence ? "xl:max-h-[65dvh]" : "xl:max-h-dvh"}`}
+                  className={`relative shrink-0 xl:overflow-y-auto ${listsEvidence ? "xl:max-h-[65dvh]" : "xl:max-h-[calc(100dvh-var(--page-top))]"}`}
                 >
                   {details}
                 </div>

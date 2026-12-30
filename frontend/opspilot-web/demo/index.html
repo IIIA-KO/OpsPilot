@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="robots" content="noindex" />
+    <title>OpsPilot demo</title>
+  </head>
+  <body>
+    <a class="skip" href="#main-content">Skip to main content</a>
+    <section class="website" aria-label="OpsPilot website">
+      <div class="site-header">
+        <a class="site-brand" href="/" aria-label="OpsPilot website">
+          <img src="/favicon.svg" alt="" />
+          <span>OpsPilot</span>
+        </a>
+        <nav aria-label="Website">
+          <a href="/">Home</a>
+          <a href="/docs/">Docs</a>
+          <a href="/demo/" aria-current="page">Demo</a>
+        </nav>
+        <div class="site-tools">
+          <div class="site-search"><a href="/docs/?search">Search</a></div>
+          <a class="site-install" href="/docs/install/">Install</a>
+          <button
+            type="button"
+            class="site-theme"
+            aria-label="Dark theme"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle
+                cx="10"
+                cy="10"
+                r="7.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+              <path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

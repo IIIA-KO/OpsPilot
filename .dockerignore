@@ -23,3 +23,4 @@
 **/.env.*
 **/.keys/
 frontend/opspilot-web/e2e/
+frontend/opspilot-web/demo/

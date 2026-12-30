@@ -93,7 +93,11 @@ export function MainMenu({ workspace, signingOut, onSignOut }: MainMenuProps) {
     <div className="flex min-h-full flex-col items-center justify-between gap-4 named:items-stretch">
       <div className="grid justify-items-center gap-2 named:grid-cols-1 named:justify-items-stretch">
         <Link to="/" aria-label={config.appName} className={item}>
-          <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            className="size-7 shrink-0"
+          />
           <span
             aria-hidden="true"
             className="hidden text-[16px] font-semibold text-white named:block"

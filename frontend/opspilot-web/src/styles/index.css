@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../../demo";
 @import "@fontsource/ibm-plex-sans/latin-400.css";
 @import "@fontsource/ibm-plex-sans/latin-500.css";
 @import "@fontsource/ibm-plex-sans/latin-600.css";
@@ -10,6 +11,8 @@
 
 :root {
   color-scheme: light dark;
+  /* The height of what a page puts above the app, such as the website header in the demo. */
+  --page-top: 0rem;
   --canvas: light-dark(#e6e9f3, #141722);
   --panel: light-dark(#ffffff, #212638);
   --ink: light-dark(#1c2033, #e6e9f5);

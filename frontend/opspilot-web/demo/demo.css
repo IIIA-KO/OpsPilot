@@ -1,0 +1,37 @@
+:root {
+  --page-top: 3.75rem;
+  scroll-padding-top: var(--page-top);
+}
+
+.website {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+
+.skip {
+  position: absolute;
+  top: -4rem;
+  left: 1rem;
+  z-index: 40;
+  padding: 0.6rem 1rem;
+  background: #9dacff;
+  color: #151938;
+}
+
+.skip:focus {
+  position: fixed;
+  top: 0.5rem;
+}
+
+/* The page of the demo has its own skip link and shows the name in the header of the website. */
+#root a[href="#main-content"],
+nav a[aria-label="OpsPilot"] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}

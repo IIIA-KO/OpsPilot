@@ -32,7 +32,7 @@ export function AppLayout() {
   );
 
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[3.75rem_minmax(0,1fr)] md:grid-rows-1 named:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="grid min-h-[calc(100dvh-var(--page-top))] grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[3.75rem_minmax(0,1fr)] md:grid-rows-1 named:grid-cols-[13rem_minmax(0,1fr)]">
       <ScrollRestoration />
       <a
         href="#main-content"
@@ -48,7 +48,7 @@ export function AppLayout() {
       </div>
       <nav
         aria-label="Primary"
-        className="hidden bg-rail p-2 md:sticky md:top-0 md:z-10 md:block md:h-dvh"
+        className="hidden bg-rail p-2 md:sticky md:top-(--page-top) md:z-10 md:block md:h-[calc(100dvh-var(--page-top))]"
       >
         {menu}
       </nav>

@@ -32,6 +32,10 @@ export function SectionNav({ label, items }: SectionNavProps) {
   useEffect(() => {
     const visible = new Set<string>();
     const order = ids.split(" ");
+    const covered = parseFloat(
+      getComputedStyle(document.documentElement).scrollPaddingTop,
+    );
+    const top = 112 + (Number.isNaN(covered) ? 0 : covered);
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
@@ -52,7 +56,7 @@ export function SectionNav({ label, items }: SectionNavProps) {
           setCurrent(first);
         }
       },
-      { rootMargin: "-112px 0px -55% 0px" },
+      { rootMargin: `-${String(top)}px 0px -55% 0px` },
     );
     for (const id of order) {
       const section = document.getElementById(id);
@@ -76,7 +80,7 @@ export function SectionNav({ label, items }: SectionNavProps) {
     <nav
       ref={bar}
       aria-label={label}
-      className="sticky top-0 z-5 -mx-5 -mt-5 flex gap-1.5 overflow-x-auto border-b border-line bg-canvas px-5 py-2.5 [scrollbar-width:none] lg:flex-wrap @min-[48rem]:top-5 @min-[48rem]:mx-0 @min-[48rem]:mt-0 @min-[48rem]:flex-col @min-[48rem]:flex-nowrap @min-[48rem]:self-start @min-[48rem]:border-b-0 @min-[48rem]:p-0"
+      className="sticky top-(--page-top) z-5 -mx-5 -mt-5 flex gap-1.5 overflow-x-auto border-b border-line bg-canvas px-5 py-2.5 [scrollbar-width:none] lg:flex-wrap @min-[48rem]:top-[calc(var(--page-top)+1.25rem)] @min-[48rem]:mx-0 @min-[48rem]:mt-0 @min-[48rem]:flex-col @min-[48rem]:flex-nowrap @min-[48rem]:self-start @min-[48rem]:border-b-0 @min-[48rem]:p-0"
     >
       {items.map(({ id, name, note }) => (
         <a

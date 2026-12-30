@@ -27,7 +27,7 @@ export function ListPane({
     >
       <section
         aria-label={title}
-        className={`border-line bg-panel md:sticky md:top-0 md:max-h-dvh md:overflow-y-auto md:border-r ${atList ? "" : "hidden"} ${open ? "md:block" : "md:hidden"}`}
+        className={`border-line bg-panel md:sticky md:top-(--page-top) md:max-h-[calc(100dvh-var(--page-top))] md:overflow-y-auto md:border-r ${atList ? "" : "hidden"} ${open ? "md:block" : "md:hidden"}`}
       >
         <div className="flex min-h-13 items-center justify-between gap-2 border-b border-line px-3.5 py-2">
           <h1 className="font-semibold">{title}</h1>
