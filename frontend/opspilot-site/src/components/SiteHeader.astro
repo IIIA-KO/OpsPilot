@@ -1,0 +1,65 @@
+---
+import "../../../opspilot-web/demo/header.css";
+
+interface Props {
+  current: "Home" | "Docs";
+}
+
+const { current } = Astro.props;
+const links = [
+  { label: "Home", href: "/" },
+  { label: "Docs", href: "/docs/" },
+  { label: "Demo", href: "/demo/" },
+];
+---
+
+<div class="site-header">
+  <a class="site-brand" href="/" aria-label="OpsPilot website">
+    <img src="/favicon.svg" alt="" />
+    <span>OpsPilot</span>
+  </a>
+  <nav aria-label="Website">
+    {links.map(({ label, href }) => (
+      <a href={href} aria-current={label === current ? "page" : undefined}>
+        {label}
+      </a>
+    ))}
+  </nav>
+  <div class="site-tools">
+    <div class="site-search">
+      <slot>
+        <a href="/docs/?search">Search</a>
+      </slot>
+    </div>
+    <a class="site-install" href="/docs/install/">
+      Install
+    </a>
+    <button type="button" class="site-theme" aria-label="Dark theme" aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle
+          cx="10"
+          cy="10"
+          r="7.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        />
+        <path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" />
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const button = document.querySelector<HTMLButtonElement>(".site-theme");
+  const show = () =>
+    button?.setAttribute("aria-pressed", String(root.dataset["theme"] === "dark"));
+
+  button?.addEventListener("click", () => {
+    root.dataset["theme"] = root.dataset["theme"] === "dark" ? "light" : "dark";
+    localStorage.setItem("starlight-theme", root.dataset["theme"]);
+    show();
+  });
+  show();
+</script>

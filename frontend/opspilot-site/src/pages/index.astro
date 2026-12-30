@@ -1,0 +1,179 @@
+---
+import "../styles/fonts.css";
+import "../styles/landing.css";
+import ThemeProvider from "@astrojs/starlight/components/ThemeProvider.astro";
+import Shot from "../components/Shot.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import { evidenceCount, otherIncidents } from "../recording";
+import { siteUrl, sourceUrl } from "../settings";
+
+const title = "OpsPilot: find the cause of an incident";
+const description =
+  "OpsPilot reads your Prometheus and Loki during an incident, and your own AI explains the likely cause. You host it yourself.";
+const steps = [
+  {
+    picture: "evidence",
+    alt: "The evidence of one investigation as a list, ordered by time",
+    heading: "It collects what happened",
+    text: `${evidenceCount} metrics and log lines from six minutes of an outage, in the order they happened. It only reads. It never changes your systems.`,
+  },
+  {
+    picture: "chain",
+    alt: "A chain of causes from failed orders back to a full database connection pool",
+    heading: "Your AI explains the cause",
+    text: "Each step says why the one before it happened, and lists the evidence behind it. Choose a number and you see the exact line.",
+  },
+  {
+    picture: "rca",
+    alt: "The draft of a root cause analysis document",
+    heading: "You get a draft of the report",
+    text: "The first draft of the root cause document is ready. Your team corrects it, approves it and downloads it.",
+  },
+] as const;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    {siteUrl !== undefined && <link rel="canonical" href={`${siteUrl}/`} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <ThemeProvider />
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      Skip to content
+    </a>
+    <header>
+      <SiteHeader current="Home" />
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <svg viewBox="0 0 1440 500" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            pathLength="1"
+            d="M0 260H470L560 260 640 60 780 450 880 200 920 260H1440"
+          />
+        </svg>
+        <div class="wide pitch">
+          <h1>Know why it broke, and see the evidence</h1>
+          <div>
+            <p>
+              OpsPilot reads your metrics and logs from the time of the outage. Your own
+              AI explains the likely cause and cites the evidence for it.
+            </p>
+            <div class="actions">
+              <a class="button" href="/demo/">
+                Try the demo
+              </a>
+              <a class="button quiet" href="/docs/install/">
+                Install it
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="screen">
+          <Shot
+            name="app"
+            alt="An investigation in OpsPilot: the problem, the likely cause and the evidence"
+            sizes="(max-width: 91rem) 100vw, 88rem"
+            eager
+          />
+        </div>
+      </section>
+
+      <section class="wide tour" aria-label="How it works">
+        {steps.map(({ picture, alt, heading, text }, index) => (
+          <div class:list={["step", { on: index === 0 }]}>
+            <div class="picture">
+              <Shot name={picture} alt={alt} sizes="(max-width: 60rem) 100vw, 47rem" />
+            </div>
+            <div class="words">
+              <h2>{heading}</h2>
+              <p>{text}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section class="more">
+        <div class="wide">
+          <h2>Five more outages to look into</h2>
+          <ul>
+            {otherIncidents.map(({ href, name, symptoms }) => (
+              <li>
+                <a href={href}>
+                  <strong>{name}</strong>
+                  <span>{symptoms}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section class="yours">
+        <div class="wide">
+          <h2>It runs on your servers, with your AI</h2>
+          <div>
+            <p>
+              Use your own key for a hosted model, or a model on your own machines. With
+              your own model, the evidence never leaves them. An owner or admin has to
+              allow each AI provider first.
+            </p>
+            <p>There is no OpsPilot account, and it sends no usage data.</p>
+            <p>
+              You need Docker. A sample shop is included, so you can break something and
+              investigate it.
+            </p>
+            <div class="actions">
+              <a class="button" href="/docs/install/">
+                Install it
+              </a>
+              <a class="button quiet" href="/docs/">
+                Read the docs
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wide">
+      <p>OpsPilot is licensed under the AGPL-3.0.</p>
+      <nav aria-label="Footer">
+        <a href="/docs/security/">Security and privacy</a>
+        <a href="/docs/api/">API</a>
+        {sourceUrl !== undefined && <a href={sourceUrl}>Source code</a>}
+      </nav>
+    </footer>
+
+    <script>
+      const steps = [...document.querySelectorAll(".step")];
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const reached = entries.find(({ isIntersecting }) => isIntersecting);
+          if (reached !== undefined) {
+            for (const step of steps) {
+              step.classList.toggle("on", step.contains(reached.target));
+            }
+          }
+        },
+        { rootMargin: "-50% 0px -49% 0px" },
+      );
+      for (const words of document.querySelectorAll(".words")) {
+        observer.observe(words);
+      }
+    </script>
+  </body>
+</html>

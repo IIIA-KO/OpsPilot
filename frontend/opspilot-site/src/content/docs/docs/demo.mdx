@@ -1,0 +1,63 @@
+---
+title: About the demo
+description: Look at finished investigations of a sample shop in your browser.
+---
+
+import GetCode from "../../../components/GetCode.astro";
+
+The demo shows six incidents of a made-up shop. OpsPilot investigated each of them with a real AI model, and nothing was changed afterwards. You can read the evidence, the analysis, the RCA document and exactly what the AI received.
+
+**[Open the demo](/demo/)**. It runs in your browser and needs no account.
+
+It is the real OpsPilot, but it answers from recordings. You can open and search everything and download the RCA documents. You cannot start an investigation or change anything. For that, [install OpsPilot](/docs/install/).
+
+## Run the demo on your computer
+
+This starts the same demo with its own server and database.
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) and the code. You need no AI key, and nothing calls an AI.
+
+<GetCode />
+
+Create a file with a database password. Skip this if you already have a `.env` file:
+
+```bash
+cp .env.example .env && chmod 600 .env
+```
+
+Open `.env` in an editor and write a password after `POSTGRES_PASSWORD=`. Use letters and digits only. This command makes a good one:
+
+```bash
+openssl rand -hex 24
+```
+
+Create the encryption key. Skip this too if the file exists already:
+
+```bash
+mkdir -p secrets && chmod 700 secrets \
+  && openssl rand -base64 32 > secrets/credential_encryption_key
+```
+
+Start the demo. The first start builds the images and takes a few minutes:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+```
+
+Open [http://localhost:8081](http://localhost:8081) and choose **Try the demo**.
+
+:::caution
+`docker-compose.demo.yml` is for your own computer only. It allows signing in without HTTPS.
+:::
+
+## Stop it
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml down
+```
+
+The demo has its own database, so it does not touch your own installation.
+
+:::note
+Browsers share cookies between the ports of `localhost`. Signing in to the demo signs you out of your own installation on port 8080. Use a private window for one of them.
+:::

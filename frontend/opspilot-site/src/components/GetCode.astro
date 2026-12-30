@@ -1,0 +1,13 @@
+---
+import { Code } from "@astrojs/starlight/components";
+import { sourceUrl } from "../settings";
+---
+
+{sourceUrl === undefined ? (
+  <p>
+    Open a terminal in the folder with the OpsPilot code, the one that contains{" "}
+    <code>docker-compose.yml</code>.
+  </p>
+) : (
+  <Code code={`git clone ${sourceUrl} opspilot\ncd opspilot`} lang="bash" />
+)}

@@ -1,0 +1,33 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+import SiteHeader from "./SiteHeader.astro";
+---
+
+<SiteHeader current="Docs">
+  <Search />
+</SiteHeader>
+
+<script>
+  // The search field on the other pages leads here.
+  if (new URLSearchParams(location.search).has("search")) {
+    history.replaceState(null, "", location.pathname);
+    const search = document.querySelector("site-search");
+    const focus = () => {
+      const field = search?.querySelector("input");
+      field?.focus();
+      return field !== null && field !== undefined;
+    };
+    void customElements.whenDefined("site-search").then(() => {
+      search?.querySelector<HTMLButtonElement>("button[data-open-modal]")?.click();
+      // Starlight adds the text field a moment after the page has loaded.
+      if (search !== null && !focus()) {
+        const observer = new MutationObserver(() => {
+          if (focus()) {
+            observer.disconnect();
+          }
+        });
+        observer.observe(search, { childList: true, subtree: true });
+      }
+    });
+  }
+</script>

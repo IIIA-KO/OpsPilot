@@ -1,0 +1,100 @@
+---
+title: Install OpsPilot
+description: Start OpsPilot on your computer with sample data and create the first account.
+---
+
+import GetCode from "../../../components/GetCode.astro";
+
+This page starts OpsPilot on your own computer, together with a sample shop that produces metrics and logs. When you want to run it on a server for your team, read [Run it for your team](/docs/production/) afterwards.
+
+## Before you start
+
+- [Docker](https://docs.docker.com/get-started/get-docker/) with Compose 2.24.4 or newer. `docker compose version` shows yours.
+- `openssl`, which macOS and most Linux systems have.
+- A terminal with Bash or Zsh. On Windows, use WSL.
+- These ports must be free: 8080, 5432, 9090, 3100 and 8090.
+
+## 1. Get the code
+
+<GetCode />
+
+## 2. Set a database password
+
+```bash
+cp .env.example .env && chmod 600 .env
+openssl rand -hex 24
+```
+
+The second command prints a password. Open `.env` in an editor and paste it after `POSTGRES_PASSWORD=`.
+
+The database keeps the password from its first start. Do not change it later in `.env`.
+
+## 3. Create the encryption key
+
+OpsPilot encrypts the passwords and AI keys that you enter. The key for that is a file:
+
+```bash
+mkdir -p secrets && chmod 700 secrets \
+  && openssl rand -base64 32 > secrets/credential_encryption_key
+```
+
+Create it only once. If you lose it, OpsPilot cannot read the stored passwords and AI keys any more, and you have to enter them again.
+
+Git ignores both `.env` and `secrets`. Never commit them.
+
+## 4. Start it
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+  --profile demo up -d --build
+```
+
+The first start builds the images and takes a few minutes. Then check the result:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+  --profile demo ps -a
+```
+
+`postgres`, `api` and `worker` must be `healthy`. `migrate` prepares the database and stops, so `Exited (0)` is correct for it.
+
+## 5. Create your account
+
+The first account needs a code, which proves that you control the server:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+  run --rm migrate create-setup-code
+```
+
+Open [http://localhost:8080](http://localhost:8080) and enter the code, your name, your email, a password of at least 12 characters and a name for your workspace. The code works for 24 hours. If it has expired, run the command again.
+
+You are now the owner of the workspace. The **Overview** page shows what is left to do.
+
+## 6. Connect the sample data
+
+Open **Integrations** and add two data sources. Leave **Access** at **No credentials**.
+
+| Type                 | Name    | Base URL                 |
+| -------------------- | ------- | ------------------------ |
+| Prometheus (metrics) | Metrics | `http://prometheus:9090` |
+| Loki (logs)          | Logs    | `http://loki:3100`       |
+
+Choose **Save and test** for each. The page must say "Connection works".
+
+These are names inside Docker. `localhost` does not work here, because OpsPilot runs in a container of its own.
+
+Next: [your first investigation](/docs/first-investigation/).
+
+## Stop or remove it
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+  --profile demo down
+```
+
+Your data stays, and the command from step 4 starts OpsPilot again. If you add `-v` to this command, it also deletes the database with all accounts and investigations. That cannot be undone.
+
+:::caution
+`docker-compose.dev.yml` is for your own computer only. It allows signing in without HTTPS.
+:::
