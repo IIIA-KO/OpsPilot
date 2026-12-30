@@ -1,5 +1,9 @@
 import { createContext, useContext } from "react";
-import type { WorkspaceMembership, WorkspaceRole } from "../auth/session";
+import {
+  useAccount,
+  type WorkspaceMembership,
+  type WorkspaceRole,
+} from "../auth/session";
 
 export const WorkspaceContext = createContext<WorkspaceMembership | null>(null);
 
@@ -7,6 +11,7 @@ export const canManage = (role: WorkspaceRole) => role === "Owner" || role === "
 
 export function useWorkspace() {
   const workspace = useContext(WorkspaceContext);
+  const { demo } = useAccount();
   if (!workspace) {
     throw new Error("useWorkspace needs a page of a workspace");
   }
@@ -15,7 +20,8 @@ export function useWorkspace() {
     ...workspace,
     path: `/workspaces/${workspace.id}`,
     // Hides what the API would refuse. The API decides.
-    canInvestigate: workspace.role !== "Viewer",
-    canManage: canManage(workspace.role),
+    demo,
+    canInvestigate: !demo && workspace.role !== "Viewer",
+    canManage: !demo && canManage(workspace.role),
   };
 }

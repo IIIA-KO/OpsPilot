@@ -58,7 +58,7 @@ export function SetupPage() {
     },
     onSuccess: async (account) => {
       form.reset();
-      client.setQueryData(["setup"], { available: false });
+      client.setQueryData(["setup"], { available: false, demo: false });
       if (account) {
         startSession(client, account);
       }
@@ -100,6 +100,10 @@ export function SetupPage() {
         <p role="status">Loading…</p>
       </PublicPage>
     );
+  }
+
+  if (setup.data?.demo) {
+    return <Navigate to="/login" replace />;
   }
 
   if (setup.data?.available === false && !complete.isPending) {

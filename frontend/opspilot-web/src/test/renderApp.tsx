@@ -9,7 +9,8 @@ import type { Account, WorkspaceRole } from "../features/auth/session";
 export const workspaceId = "0193f0a0-0000-7000-8000-0000000001a1";
 export const workspacePath = `/workspaces/${workspaceId}`;
 
-export const accountWith = (role: WorkspaceRole): Account => ({
+export const accountWith = (role: WorkspaceRole, demo = false): Account => ({
+  demo,
   id: "0193f0a0-0000-7000-8000-000000000101",
   email: "alice@example.test",
   displayName: "Alice",

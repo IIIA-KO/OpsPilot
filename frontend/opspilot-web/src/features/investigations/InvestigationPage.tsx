@@ -38,7 +38,7 @@ import { usesInAnalysis, usesInDocument } from "./uses";
 import { useInvestigationData } from "./useInvestigationData";
 
 function Page({ investigation }: { investigation: Investigation }) {
-  const { id: workspaceId, path, canInvestigate, canManage } = useWorkspace();
+  const { id: workspaceId, path, canInvestigate, canManage, demo } = useWorkspace();
   const account = useAccount();
   const location = useLocation();
   const tabs = useShowCurrent(location.pathname);
@@ -239,11 +239,13 @@ function Page({ investigation }: { investigation: Investigation }) {
               </div>
               <div className="flex flex-wrap gap-2">
                 <InvestigationActions data={data} />
-                {!onRcaPage && rca.data !== undefined && (rca.data ?? data.mayEdit) && (
-                  <ButtonLink to={`${root}/rca${search}`} look="primary">
-                    {rca.data === null ? "Write the RCA" : "Open the RCA"}
-                  </ButtonLink>
-                )}
+                {!onRcaPage &&
+                  rca.data !== undefined &&
+                  (rca.data ?? (data.mayEdit || demo)) && (
+                    <ButtonLink to={`${root}/rca${search}`} look="primary">
+                      {rca.data === null ? "Write the RCA" : "Open the RCA"}
+                    </ButtonLink>
+                  )}
               </div>
             </div>
             <div className="flex min-w-0 items-center gap-2">

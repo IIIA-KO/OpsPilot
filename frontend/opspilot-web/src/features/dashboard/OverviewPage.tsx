@@ -155,7 +155,7 @@ function Setup({ connected, analysis }: { connected: boolean; analysis: boolean 
 }
 
 export function OverviewPage() {
-  const { id, name, path, canInvestigate } = useWorkspace();
+  const { id, name, path, canInvestigate, demo } = useWorkspace();
   usePageTitle(name);
   const integrations = useQuery(integrationsQuery(id));
   const settings = useQuery(settingsQuery(id));
@@ -198,7 +198,13 @@ export function OverviewPage() {
                     All {totalCount} investigations
                   </Link>
                 )}
-                {totalCount === 0 && connected && (
+                {totalCount === 0 && demo && (
+                  <p className="max-w-[65ch]">
+                    No investigations yet. Start an incident on the{" "}
+                    <Link to={`${path}/demo`}>Demo page</Link> and investigate it.
+                  </p>
+                )}
+                {totalCount === 0 && connected && !demo && (
                   <p className="max-w-[65ch]">
                     Everything is connected. Start an investigation when something breaks,
                     or try it on the last hour to see what OpsPilot finds.
@@ -207,27 +213,29 @@ export function OverviewPage() {
               </>
             )}
           </QueryView>
-          <QueryView query={integrations} loading="Loading the setup…">
-            {() => (
-              <QueryView query={settings} loading="Loading the setup…">
-                {({ analysisEnabled, defaultProviderId }) => (
-                  <QueryView query={providers} loading="Loading the setup…">
-                    {(available) => {
-                      const analysis =
-                        analysisEnabled &&
-                        available.some(
-                          (item) => item.id === defaultProviderId && item.consented,
-                        );
+          {!demo && (
+            <QueryView query={integrations} loading="Loading the setup…">
+              {() => (
+                <QueryView query={settings} loading="Loading the setup…">
+                  {({ analysisEnabled, defaultProviderId }) => (
+                    <QueryView query={providers} loading="Loading the setup…">
+                      {(available) => {
+                        const analysis =
+                          analysisEnabled &&
+                          available.some(
+                            (item) => item.id === defaultProviderId && item.consented,
+                          );
 
-                      return connected && analysis ? null : (
-                        <Setup connected={connected} analysis={analysis} />
-                      );
-                    }}
-                  </QueryView>
-                )}
-              </QueryView>
-            )}
-          </QueryView>
+                        return connected && analysis ? null : (
+                          <Setup connected={connected} analysis={analysis} />
+                        );
+                      }}
+                    </QueryView>
+                  )}
+                </QueryView>
+              )}
+            </QueryView>
+          )}
         </div>
         <div className="grid content-start gap-7">
           {integrations.data !== undefined && integrations.data.length > 0 && (

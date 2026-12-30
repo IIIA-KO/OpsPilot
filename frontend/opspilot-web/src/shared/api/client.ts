@@ -11,6 +11,10 @@ interface RequestOptions {
 
 let antiforgeryToken: string | undefined;
 let accountId: string | null = null;
+let serverOffset: number | undefined;
+
+// The clock of the visitor may be wrong, so countdowns use the time of the server.
+export const serverNow = () => Date.now() + (serverOffset ?? 0);
 
 // The token belongs to the signed-in account, so it is fetched again after every change of the session.
 export function resetAntiforgeryToken(): void {
@@ -19,6 +23,7 @@ export function resetAntiforgeryToken(): void {
 
 export function bindAccount(id: string | null): void {
   accountId = id;
+  serverOffset = undefined;
   resetAntiforgeryToken();
 }
 
@@ -35,6 +40,16 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     }
 
     throw networkError();
+  }
+
+  const sentAt = Date.parse(response.headers.get("Date") ?? "");
+  const offset = sentAt - Date.now();
+  // The header counts whole seconds. Following every answer would move countdowns back and forth.
+  if (
+    !Number.isNaN(offset) &&
+    (serverOffset === undefined || Math.abs(offset - serverOffset) > 2_000)
+  ) {
+    serverOffset = offset;
   }
 
   if (!response.ok) {

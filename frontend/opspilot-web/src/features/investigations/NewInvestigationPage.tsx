@@ -348,7 +348,7 @@ function InvestigationForm({ integrations }: { integrations: IntegrationSummary[
 
 export function NewInvestigationPage() {
   usePageTitle("New investigation");
-  const { id, path, canInvestigate, canManage } = useWorkspace();
+  const { id, path, canInvestigate, canManage, demo } = useWorkspace();
   const integrations = useQuery(integrationsQuery(id));
   const kept = useKeptFilters();
 
@@ -380,6 +380,11 @@ export function NewInvestigationPage() {
             );
           }}
         </QueryView>
+      ) : demo ? (
+        <Notice tone="info">
+          In the demo, investigations start from the{" "}
+          <Link to={`${path}/demo`}>Demo page</Link>.
+        </Notice>
       ) : (
         <Notice tone="info">Your role in this workspace can only read.</Notice>
       )}

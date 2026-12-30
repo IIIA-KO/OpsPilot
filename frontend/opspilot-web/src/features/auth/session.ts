@@ -20,6 +20,7 @@ export interface Account {
   id: string;
   email: string;
   displayName: string;
+  demo: boolean;
   workspaces: WorkspaceMembership[];
 }
 

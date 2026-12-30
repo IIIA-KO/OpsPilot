@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 import { config } from "../../config";
 import { ApiError, messageOf } from "../../shared/api/errors";
@@ -314,14 +314,23 @@ export function InvitePage() {
   usePageTitle("Invitation");
   const code = useCode();
   const session = useSession();
+  const setup = useQuery({
+    queryKey: ["setup"],
+    queryFn: ({ signal }) => authApi.getSetup(signal),
+  });
   const preview = useQuery({
     queryKey: ["invitation", code],
     queryFn: () => authApi.previewInvitation(code),
     // The request carries a token of the session, so the session has to be known first.
-    enabled: code !== "" && session.isSuccess,
+    enabled:
+      code !== "" && session.isSuccess && setup.data?.demo !== true && !setup.isPending,
     staleTime: Infinity,
     gcTime: 0,
   });
+
+  if (setup.data?.demo) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
     <PublicPage>

@@ -27,7 +27,7 @@ export function fakeApi(handlers: Record<string, Handler>) {
   const sent: SentRequest[] = [];
   const routes: Record<string, Handler> = {
     "GET /auth/antiforgery": { body: { token: "token-1" } },
-    "GET /auth/setup": { body: { available: false } },
+    "GET /auth/setup": { body: { available: false, demo: false } },
     ...handlers,
   };
   vi.stubGlobal(

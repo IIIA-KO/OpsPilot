@@ -76,12 +76,18 @@ function problemsOf(body: unknown): ApiProblem[] {
 export async function toApiError(response: Response): Promise<ApiError> {
   const kind = kinds[response.status] ?? "server";
   const body: unknown = await response.json().catch(() => undefined);
-  const problems = kind === "server" ? [] : problemsOf(body);
+  // What the server says about its own failure is not shown, but its code can tell what failed.
+  const problems =
+    kind === "server"
+      ? problemsOf(body).map(({ code }) => ({ code, description: defaults.server }))
+      : problemsOf(body);
   const seconds = Number(response.headers.get("Retry-After"));
   const retryAfter = kind === "rateLimited" && seconds > 0 ? seconds : undefined;
+  const said =
+    kind === "server" ? "" : problems.map((problem) => problem.description).join(" ");
   const message =
     retryAfter === undefined
-      ? problems.map((problem) => problem.description).join(" ") || defaults[kind]
+      ? said || defaults[kind]
       : `Too many requests. Try again in ${String(retryAfter)} seconds.`;
 
   return new ApiError(kind, message, problems);

@@ -10,7 +10,7 @@ import { PhoneMenu } from "./PhoneMenu";
 
 export function AppLayout() {
   const client = useQueryClient();
-  const { workspaces } = useAccount();
+  const { workspaces, demo } = useAccount();
   const { workspaceId } = useParams();
   const workspace =
     workspaces.find((candidate) => candidate.id === workspaceId) ??
@@ -53,10 +53,20 @@ export function AppLayout() {
         {menu}
       </nav>
       <div className="grid min-w-0 grid-rows-[auto_minmax(0,1fr)]">
-        <header className="hidden min-h-10 items-center justify-between gap-4 border-b border-line px-5 py-1.5 text-[14px] md:flex named:hidden">
-          <span className="font-medium">{workspace?.name ?? config.appName}</span>
-          <span className="text-mute">{workspace?.role}</span>
-        </header>
+        <div>
+          {demo && (
+            <aside
+              aria-label="Demo"
+              className="border-b border-warn bg-panel px-5 py-1 text-[13px] font-medium"
+            >
+              Demo: made-up data
+            </aside>
+          )}
+          <header className="hidden min-h-10 items-center justify-between gap-4 border-b border-line px-5 py-1.5 text-[14px] md:flex named:hidden">
+            <span className="font-medium">{workspace?.name ?? config.appName}</span>
+            <span className="text-mute">{workspace?.role}</span>
+          </header>
+        </div>
         <main id="main-content" tabIndex={-1} className="row-start-2 min-w-0">
           {signOut.isError && (
             <div className="p-3">

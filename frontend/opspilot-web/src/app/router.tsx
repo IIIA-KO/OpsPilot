@@ -48,6 +48,12 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <OverviewPage /> },
                   {
+                    path: "demo",
+                    lazy: async () => ({
+                      Component: (await import("./pages/DemoRoute")).DemoRoute,
+                    }),
+                  },
+                  {
                     path: "investigations",
                     lazy: async () => ({
                       Component: (await investigations()).InvestigationsLayout,

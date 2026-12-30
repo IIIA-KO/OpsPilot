@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useLocation } from "react-router";
 import { z } from "zod";
-import { messageOf } from "../../shared/api/errors";
+import { ApiError, messageOf } from "../../shared/api/errors";
 import { Button } from "../../shared/components/Button";
 import { PasswordField, TextField } from "../../shared/components/Field";
 import { Notice } from "../../shared/components/Notice";
@@ -21,6 +21,50 @@ const schema = z.object({
 export interface LoginState {
   from?: string;
   registered?: boolean;
+}
+
+function DemoSignIn({ expired }: { expired: boolean }) {
+  const client = useQueryClient();
+  const signIn = useMutation({
+    mutationFn: authApi.signInDemo,
+    onSuccess: (account) => {
+      startSession(client, account);
+    },
+  });
+  const { error } = signIn;
+
+  return (
+    <PublicPage>
+      <h1 className="text-2xl font-semibold">Try OpsPilot</h1>
+      {expired && !signIn.isError && (
+        <Notice tone="info">Your session has ended. Start the demo again.</Notice>
+      )}
+      <p>
+        This is a demo. You start an incident in a small sample shop, and OpsPilot
+        investigates it from the metrics and logs.
+      </p>
+      <p>
+        It uses made-up data only. All visitors share one workspace, so you see what
+        others start, and they see what you start.
+      </p>
+      {error !== null && (
+        <Notice tone="bad">
+          {error instanceof ApiError && error.has("Demo.NotPrepared")
+            ? "The demo is not ready yet. Try again in a few minutes."
+            : messageOf(error)}
+        </Notice>
+      )}
+      <Button
+        look="primary"
+        busy={signIn.isPending}
+        onClick={() => {
+          signIn.mutate();
+        }}
+      >
+        Try the demo
+      </Button>
+    </PublicPage>
+  );
 }
 
 export function LoginPage() {
@@ -58,6 +102,18 @@ export function LoginPage() {
 
   if (session.data?.account) {
     return <Navigate to={from} replace />;
+  }
+
+  if (setup.isPending) {
+    return (
+      <PublicPage>
+        <p role="status">Loading…</p>
+      </PublicPage>
+    );
+  }
+
+  if (setup.data?.demo) {
+    return <DemoSignIn expired={session.data?.expired === true} />;
   }
 
   if (setup.data?.available) {

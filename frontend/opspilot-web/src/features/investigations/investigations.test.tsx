@@ -1206,3 +1206,76 @@ describe("the Markdown export", () => {
     expect(fileName("???")).toBe("rca-investigation.md");
   });
 });
+
+describe("an investigation in the demo", () => {
+  function demoServer(current: Investigation, versions = 1) {
+    const server = serverWith(current, "Owner", versions);
+    server.routes["GET /auth/me"] = { body: accountWith("Owner", true) };
+
+    return server;
+  }
+
+  it.each(["running", "failed", "completed"] as const)(
+    "InvestigationPage_ShouldOfferNoChange_WhenDemoModeAndStatus %s",
+    async (status) => {
+      demoServer({ ...investigation, status }, 2);
+      renderApp(one);
+
+      await screen.findByRole("heading", { name: investigation.title });
+      if (status === "completed") {
+        await screen.findByRole("region", { name: "Versions" });
+      }
+
+      expect(
+        screen.queryByRole("button", { name: /Cancel|Retry|Analyze|main/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "New" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("RcaView_ShouldCreateTheDocumentWithoutAVersion_WhenDemoMode", async () => {
+    const server = demoServer(investigation, 2);
+    server.routes[`POST ${one}/rca-document`] = { body: rcaDocument };
+    const { user } = renderApp(one);
+
+    await user.click(await screen.findByRole("link", { name: "Write the RCA" }));
+    expect(screen.queryByLabelText("Analysis to use")).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Create the draft" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Download Markdown" }),
+    ).toBeInTheDocument();
+    expect(server.bodyOf(`POST ${one}/rca-document`)).toEqual({});
+    expect(
+      screen.queryByRole("button", { name: /Edit|Write again|Approve/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("RcaView_ShouldShowTheDocument_WhenAnotherVisitorWasFaster", async () => {
+    const server = demoServer(investigation);
+    server.routes[`POST ${one}/rca-document`] = () => {
+      server.routes[`GET ${one}/rca-document`] = { body: rcaDocument };
+
+      return problem(409, "RcaDocuments.AlreadyExists", "It exists.");
+    };
+    const { user } = renderApp(`${one}/rca`);
+
+    await user.click(await screen.findByRole("button", { name: "Create the draft" }));
+
+    expect(await screen.findByText("Orders failed.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("RcaView_ShouldKeepOnlyDownload_WhenDemoModeAndDocumentExists", async () => {
+    const server = demoServer(investigation);
+    server.routes[`GET ${one}/rca-document`] = { body: rcaDocument };
+    renderApp(`${one}/rca`);
+
+    expect(
+      await screen.findByRole("button", { name: "Download Markdown" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Edit|Write again|Approve/ }),
+    ).not.toBeInTheDocument();
+  });
+});

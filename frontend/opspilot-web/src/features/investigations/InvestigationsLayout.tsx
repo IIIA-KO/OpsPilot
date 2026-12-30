@@ -60,7 +60,7 @@ export interface ListPanel {
 }
 
 export function InvestigationsLayout() {
-  const { id, path, canInvestigate } = useWorkspace();
+  const { id, path, canInvestigate, demo } = useWorkspace();
   const client = useQueryClient();
   const location = useLocation();
   const [search] = useSearchParam("search");
@@ -119,7 +119,9 @@ export function InvestigationsLayout() {
                     ? "Nothing matches this filter."
                     : page > 1
                       ? "This page is empty."
-                      : "No investigations yet."}
+                      : demo
+                        ? "No investigations yet. Start an incident on the Demo page."
+                        : "No investigations yet."}
                 </p>
               ) : (
                 <ul className={list.isPlaceholderData ? "opacity-60" : ""}>

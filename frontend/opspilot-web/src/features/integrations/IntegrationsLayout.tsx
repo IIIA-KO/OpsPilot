@@ -7,7 +7,7 @@ import { integrationsQuery, providerNames } from "./api";
 import { IntegrationStatusBadge } from "./IntegrationStatusBadge";
 
 export function IntegrationsLayout() {
-  const { id, path, canManage } = useWorkspace();
+  const { id, path, canManage, demo } = useWorkspace();
   const integrations = useQuery(integrationsQuery(id));
   const root = `${path}/integrations`;
 
@@ -22,9 +22,10 @@ export function IntegrationsLayout() {
           items.length === 0 ? (
             <p className="p-3.5 text-mute">
               No data sources yet.{" "}
-              {canManage
-                ? "Add Prometheus for metrics or Loki for logs."
-                : "An owner or admin can add them."}
+              {!demo &&
+                (canManage
+                  ? "Add Prometheus for metrics or Loki for logs."
+                  : "An owner or admin can add them.")}
             </p>
           ) : (
             <ul>

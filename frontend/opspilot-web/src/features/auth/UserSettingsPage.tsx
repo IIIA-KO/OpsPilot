@@ -75,54 +75,56 @@ export function UserSettingsPage() {
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </SelectField>
-      <section aria-labelledby="password-heading" className="grid gap-4">
-        <div>
-          <h2 id="password-heading" className="text-lg font-semibold">
-            Change password
-          </h2>
-          <p className="text-mute">
-            You stay signed in here and are signed out everywhere else.
-          </p>
-        </div>
-        <form
-          noValidate
-          className="grid gap-4"
-          onSubmit={(event) => {
-            void form.handleSubmit((values) => {
-              change.mutate(values);
-            })(event);
-          }}
-        >
-          {changed && <Notice tone="good">Your password is changed.</Notice>}
-          {errors.root?.server?.message !== undefined && (
-            <Notice tone="bad">{errors.root.server.message}</Notice>
-          )}
-          <input type="hidden" autoComplete="username" value={account.email} readOnly />
-          <PasswordField
-            label="Current password"
-            autoComplete="current-password"
-            error={errors.current?.message}
-            {...form.register("current")}
-          />
-          <PasswordField
-            label="New password"
-            autoComplete="new-password"
-            error={errors.next?.message}
-            {...form.register("next")}
-          />
-          <PasswordField
-            label="Repeat the new password"
-            autoComplete="new-password"
-            error={errors.repeated?.message}
-            {...form.register("repeated")}
-          />
+      {!account.demo && (
+        <section aria-labelledby="password-heading" className="grid gap-4">
           <div>
-            <Button type="submit" look="primary" busy={change.isPending}>
+            <h2 id="password-heading" className="text-lg font-semibold">
               Change password
-            </Button>
+            </h2>
+            <p className="text-mute">
+              You stay signed in here and are signed out everywhere else.
+            </p>
           </div>
-        </form>
-      </section>
+          <form
+            noValidate
+            className="grid gap-4"
+            onSubmit={(event) => {
+              void form.handleSubmit((values) => {
+                change.mutate(values);
+              })(event);
+            }}
+          >
+            {changed && <Notice tone="good">Your password is changed.</Notice>}
+            {errors.root?.server?.message !== undefined && (
+              <Notice tone="bad">{errors.root.server.message}</Notice>
+            )}
+            <input type="hidden" autoComplete="username" value={account.email} readOnly />
+            <PasswordField
+              label="Current password"
+              autoComplete="current-password"
+              error={errors.current?.message}
+              {...form.register("current")}
+            />
+            <PasswordField
+              label="New password"
+              autoComplete="new-password"
+              error={errors.next?.message}
+              {...form.register("next")}
+            />
+            <PasswordField
+              label="Repeat the new password"
+              autoComplete="new-password"
+              error={errors.repeated?.message}
+              {...form.register("repeated")}
+            />
+            <div>
+              <Button type="submit" look="primary" busy={change.isPending}>
+                Change password
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
     </div>
   );
 }

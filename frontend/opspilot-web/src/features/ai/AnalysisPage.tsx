@@ -60,7 +60,7 @@ function missingFor({ defaultProviderId }: AISettings, providers: ProviderSummar
 
 function Form({ settings, providers }: FormProps) {
   const client = useQueryClient();
-  const { id, canManage } = useWorkspace();
+  const { id, canManage, demo } = useWorkspace();
   const change = useMutation({
     mutationFn: (values: Partial<AISettings>) => aiApi.changeSettings(id, values),
     onSuccess: (saved) => {
@@ -73,10 +73,14 @@ function Form({ settings, providers }: FormProps) {
   return (
     <div className="grid gap-5">
       {!canManage && (
-        <Notice tone="info">Only an owner or admin can change these settings.</Notice>
+        <Notice tone="info">
+          {demo
+            ? "The demo only reads. These settings cannot be changed."
+            : "Only an owner or admin can change these settings."}
+        </Notice>
       )}
       {change.isError && <Notice tone="bad">{messageOf(change.error)}</Notice>}
-      {settings.analysisEnabled && missing !== undefined && (
+      {!demo && settings.analysisEnabled && missing !== undefined && (
         <Notice tone="warn">{missing}</Notice>
       )}
       <SwitchField

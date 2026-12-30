@@ -24,8 +24,9 @@ export interface InvitationPreview {
 export const authApi = {
   signIn: (credentials: Credentials) => api.post<Account>("/auth/login", credentials),
   signOut: () => api.post("/auth/logout"),
+  signInDemo: () => api.post<Account>("/auth/demo"),
   getSetup: (signal?: AbortSignal) =>
-    api.get<{ available: boolean }>("/auth/setup", signal),
+    api.get<{ available: boolean; demo: boolean }>("/auth/setup", signal),
   completeSetup: (request: SetupRequest) => api.post("/auth/setup", request),
   previewInvitation: (code: string) =>
     api.post<InvitationPreview>("/auth/invitations/preview", { code }),

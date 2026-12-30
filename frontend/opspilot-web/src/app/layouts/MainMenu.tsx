@@ -1,5 +1,6 @@
 import {
   Building2,
+  FlaskConical,
   History,
   House,
   LogOut,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { Link, NavLink } from "react-router";
 import { config } from "../../config";
-import type { WorkspaceMembership } from "../../features/auth/session";
+import { useAccount, type WorkspaceMembership } from "../../features/auth/session";
 import { canManage } from "../../features/workspaces/workspace";
 import { setTheme, useDarkTheme } from "../../shared/theme/theme";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -86,6 +87,8 @@ interface MainMenuProps {
 }
 
 export function MainMenu({ workspace, signingOut, onSignOut }: MainMenuProps) {
+  const { demo } = useAccount();
+
   return (
     <div className="flex min-h-full flex-col items-center justify-between gap-4 named:items-stretch">
       <div className="grid justify-items-center gap-2 named:grid-cols-1 named:justify-items-stretch">
@@ -102,6 +105,13 @@ export function MainMenu({ workspace, signingOut, onSignOut }: MainMenuProps) {
         {workspace !== undefined && (
           <>
             <ul className={list}>
+              {demo && (
+                <MenuLink
+                  to={`${rootOf(workspace)}/demo`}
+                  icon={FlaskConical}
+                  label="Demo"
+                />
+              )}
               <MenuLink to={rootOf(workspace)} end icon={House} label="Overview" />
               <MenuLink
                 to={`${rootOf(workspace)}/investigations`}
@@ -123,7 +133,7 @@ export function MainMenu({ workspace, signingOut, onSignOut }: MainMenuProps) {
                 icon={Sparkles}
                 label="AI settings"
               />
-              {canManage(workspace.role) && (
+              {!demo && canManage(workspace.role) && (
                 <>
                   <MenuLink
                     to={`${rootOf(workspace)}/people`}

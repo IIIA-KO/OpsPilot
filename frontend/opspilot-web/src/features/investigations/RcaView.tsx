@@ -643,7 +643,7 @@ function Reader({
 }
 
 function Start({ data }: { data: InvestigationData }) {
-  const { id: workspaceId } = useWorkspace();
+  const { id: workspaceId, demo } = useWorkspace();
   const client = useQueryClient();
   const { investigation, mayEdit } = data;
   const query = rcaQuery(workspaceId, investigation.id);
@@ -651,7 +651,7 @@ function Start({ data }: { data: InvestigationData }) {
   const [chosen, setChosen] = useState<number>();
   const version = chosen ?? newest;
   const create = useMutation({
-    mutationFn: (from: number) =>
+    mutationFn: (from: number | undefined) =>
       investigationsApi.createRca(workspaceId, investigation.id, from),
     onSuccess: (created) => {
       client.setQueryData(query.queryKey, created);
@@ -666,20 +666,25 @@ function Start({ data }: { data: InvestigationData }) {
     <div className="grid max-w-[65ch] justify-items-start gap-3">
       <h3 className="text-lg font-semibold">No RCA document yet</h3>
       <p>
-        {version !== undefined
-          ? "OpsPilot turns the analysis into a first draft: problem, cause chain, impact, fixes, the investigation so far and what is missing. Then your team corrects it, and an owner or admin approves it."
-          : "The document starts from an analysis, and this investigation has none."}
+        {version === undefined
+          ? "The document starts from an analysis, and this investigation has none."
+          : `OpsPilot turns the analysis into a first draft: problem, cause chain, impact, fixes, the investigation so far and what is missing. ${
+              demo
+                ? "In your own installation, your team then corrects it."
+                : "Then your team corrects it, and an owner or admin approves it."
+            }`}
       </p>
       {create.isError && <Notice tone="bad">{messageOf(create.error)}</Notice>}
       {version !== undefined &&
-        (mayEdit ? (
+        // The demo takes no version: the server chooses, and only the first document.
+        (mayEdit || demo ? (
           <>
-            <VersionField data={data} value={version} onChange={setChosen} />
+            {!demo && <VersionField data={data} value={version} onChange={setChosen} />}
             <Button
               look="primary"
               busy={create.isPending}
               onClick={() => {
-                create.mutate(version);
+                create.mutate(demo ? undefined : version);
               }}
             >
               Create the draft

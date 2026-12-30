@@ -437,7 +437,7 @@ export const investigationsApi = {
   createRca: (
     workspaceId: string,
     id: string,
-    resultVersion: number,
+    resultVersion?: number,
     replacedRevision?: number,
   ) =>
     api.post<RcaDocument>(path(workspaceId, id, "rca-document"), {
