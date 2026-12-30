@@ -75,6 +75,25 @@ public sealed class StartupValidationTests
         Assert.Contains(name, exception.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("--Authentication:RegistrationEnabled=true")]
+    [InlineData("--Security:IntegrationEndpoints:AllowedNetworks:0=10.0.0.0/8")]
+    [InlineData("--Security:IntegrationEndpoints:AllowedHosts:0=internal.example")]
+    [InlineData("--Demo:IncidentServiceUrl=demo-telemetry")]
+    [InlineData("--Demo:PrometheusUrl=http://user:secret@prometheus:9090")]
+    [InlineData("--Demo:Mode=7")]
+    [InlineData("--Demo:MaximumInvestigationsPerDay=0")]
+    [InlineData("--Demo:KeepInvestigationsHours=25")]
+    [InlineData("--Demo:RequestTimeoutSeconds=0")]
+    public async Task Startup_ShouldFail_WhenADemoSettingIsUnsafe(string setting)
+    {
+        OptionsValidationException exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            StartAsync("Production", ConnectionSetting, "--Demo:Enabled=true", setting));
+
+        Assert.Contains("Demo:", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Startup_ShouldFail_WhenKeysDirectoryIsNotWritable()
     {

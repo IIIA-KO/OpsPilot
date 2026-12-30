@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -88,13 +89,27 @@ public sealed class EndpointTests
     }
 
     [Fact]
-    public void Startup_ShouldFail_WhenReadySecondsIsAboveTheDuration()
+    public async Task Startup_ShouldFail_WhenReadySecondsIsAboveTheDuration()
     {
-        using var shop = new Shop();
-        using WebApplicationFactory<Program> broken =
-            shop.WithWebHostBuilder(x => x.UseSetting("Incidents:ReadySeconds", "21"));
+        string[] arguments =
+        [
+            "--urls=http://127.0.0.1:0",
+            "--Incidents:DurationSeconds=20",
+            "--Incidents:ReadySeconds=21",
+        ];
 
-        Assert.Throws<OptionsValidationException>(() => broken.CreateClient());
+        // WebApplicationFactory races the application's own startup failure, so this runs the real entry point.
+        await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            Task.Run(
+                () => typeof(Program).Assembly.EntryPoint!.Invoke(
+                    null,
+                    BindingFlags.DoNotWrapExceptions,
+                    null,
+                    [arguments],
+                    null
+                ),
+                Token
+            ).WaitAsync(TimeSpan.FromSeconds(30), Token));
     }
 
     private static IEnumerable<string> Names(JsonElement element) => element.EnumerateObject().Select(x => x.Name);
