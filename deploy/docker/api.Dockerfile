@@ -1,7 +1,7 @@
 FROM node:26.15.1-slim AS web
 WORKDIR /web
 RUN npm install --global pnpm@12.30.1
-COPY frontend/opspilot-web/package.json frontend/opspilot-web/pnpm-lock.yaml ./
+COPY frontend/opspilot-web/package.json frontend/opspilot-web/pnpm-lock.yaml frontend/opspilot-web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/opspilot-web/ ./
 RUN pnpm build
