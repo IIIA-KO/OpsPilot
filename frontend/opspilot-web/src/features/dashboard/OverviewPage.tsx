@@ -8,6 +8,7 @@ import { SetupSteps } from "../../shared/components/SetupSteps";
 import { Time } from "../../shared/components/Time";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { labelOf, providersQuery, settingsQuery } from "../ai/api";
+import { useIncidentNames } from "../demo/api";
 import {
   integrationsQuery,
   providerNames,
@@ -29,7 +30,8 @@ function Investigations({
   title: string;
   items: InvestigationSummary[];
 }) {
-  const { path } = useWorkspace();
+  const { id, path, demo } = useWorkspace();
+  const names = useIncidentNames(id, demo);
 
   return items.length === 0 ? null : (
     <section className="grid gap-2">
@@ -42,7 +44,7 @@ function Investigations({
               className="grid gap-x-4 gap-y-0.5 px-3.5 py-2.5 text-ink no-underline transition-colors duration-150 hover:bg-soft sm:grid-cols-[minmax(0,1fr)_auto_7rem]"
             >
               <span className="font-medium">
-                {item.title}
+                {names?.get(item.id) ?? item.title}
                 {item.context && (
                   <span className="font-normal text-mute">
                     {" "}
@@ -157,6 +159,7 @@ function Setup({ connected, analysis }: { connected: boolean; analysis: boolean 
 export function OverviewPage() {
   const { id, name, path, canInvestigate, demo } = useWorkspace();
   usePageTitle(name);
+  const recorded = useIncidentNames(id, demo) !== undefined;
   const integrations = useQuery(integrationsQuery(id));
   const settings = useQuery(settingsQuery(id));
   const providers = useQuery(providersQuery(id));
@@ -200,8 +203,8 @@ export function OverviewPage() {
                 )}
                 {totalCount === 0 && demo && (
                   <p className="max-w-[65ch]">
-                    No investigations yet. Start an incident on the{" "}
-                    <Link to={`${path}/demo`}>Demo page</Link> and investigate it.
+                    No investigations yet. Choose an incident on the{" "}
+                    <Link to={`${path}/demo`}>Demo page</Link>.
                   </p>
                 )}
                 {totalCount === 0 && connected && !demo && (
@@ -238,9 +241,9 @@ export function OverviewPage() {
           )}
         </div>
         <div className="grid content-start gap-7">
-          {integrations.data !== undefined && integrations.data.length > 0 && (
-            <DataSources items={integrations.data} />
-          )}
+          {!recorded &&
+            integrations.data !== undefined &&
+            integrations.data.length > 0 && <DataSources items={integrations.data} />}
           {settings.data?.analysisEnabled === true && provider !== undefined && (
             <section className="grid gap-1">
               <h2 className="text-lg font-semibold">AI analysis</h2>

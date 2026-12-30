@@ -19,6 +19,7 @@ import { usePanel } from "../../shared/usePanel";
 import { usePageTitle } from "../../shared/usePageTitle";
 import { useShowCurrent } from "../../shared/useShowCurrent";
 import { useAccount } from "../auth/session";
+import { RecordingLabel } from "../demo/RecordingLabel";
 import { useWorkspace } from "../workspaces/workspace";
 import {
   investigationQuery,
@@ -248,6 +249,7 @@ function Page({ investigation }: { investigation: Investigation }) {
                   )}
               </div>
             </div>
+            <RecordingLabel investigationId={investigation.id} />
             <div className="flex min-w-0 items-center gap-2">
               <div className="-ml-2 hidden md:block">
                 <PanelToggle

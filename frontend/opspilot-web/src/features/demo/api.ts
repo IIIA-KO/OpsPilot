@@ -1,7 +1,13 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "../../shared/api/client";
 import { ApiError } from "../../shared/api/errors";
 import { workspaceKey } from "../../shared/api/queryKeys";
+
+export interface Recording {
+  investigationId: string;
+  model: string;
+  recordedAt: string;
+}
 
 export interface Incident {
   id: string;
@@ -11,6 +17,7 @@ export interface Incident {
   symptoms: string;
   whatHappens: string;
   durationSeconds: number;
+  recording: Recording | null;
 }
 
 export interface DemoRun {
@@ -36,6 +43,7 @@ export interface ErrorLine {
 }
 
 export interface Demo {
+  mode: "Recorded" | "Live";
   incidents: Incident[];
   run: DemoRun | null;
   nextStartAt: string | null;
@@ -71,12 +79,33 @@ export const demoQuery = (workspaceId: string) =>
     // The sample shop may start later than the API, so a failed first load is tried again.
     refetchInterval: ({ state }) => {
       if (state.data !== undefined) {
-        return 5_000;
+        return state.data.mode === "Live" ? 5_000 : false;
       }
 
       return state.errorUpdateCount > 0 ? 15_000 : false;
     },
   });
+
+// For pages that show recordings but not the state of the sample shop.
+export function useRecordings(workspaceId: string, demo: boolean) {
+  const { data } = useQuery({
+    ...demoQuery(workspaceId),
+    enabled: demo,
+    refetchInterval: false,
+  });
+
+  return data?.mode === "Recorded" ? data.incidents : undefined;
+}
+
+// The stored titles hold only a time, because the AI must not read the name of the incident.
+export function useIncidentNames(workspaceId: string, demo: boolean) {
+  const recordings = useRecordings(workspaceId, demo);
+
+  return (
+    recordings &&
+    new Map(recordings.map((item) => [item.recording?.investigationId, item.name]))
+  );
+}
 
 export const demoApi = {
   start: (workspaceId: string, incidentId: string) =>

@@ -12,8 +12,8 @@ export function ChooseInvestigation() {
       <h2 className="text-lg font-semibold">What went wrong, and when?</h2>
       {demo ? (
         <p>
-          Choose an investigation from the list, or start an incident on the{" "}
-          <Link to={`${path}/demo`}>Demo page</Link> and investigate it.
+          Choose an investigation from the list, or an incident on the{" "}
+          <Link to={`${path}/demo`}>Demo page</Link>.
         </p>
       ) : (
         <p>

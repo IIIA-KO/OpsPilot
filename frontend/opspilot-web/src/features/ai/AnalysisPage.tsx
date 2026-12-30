@@ -6,6 +6,7 @@ import { Notice } from "../../shared/components/Notice";
 import { QueryView } from "../../shared/components/QueryView";
 import { SwitchField } from "../../shared/components/SwitchField";
 import { usePageTitle } from "../../shared/usePageTitle";
+import { useRecordings } from "../demo/api";
 import { useWorkspace } from "../workspaces/workspace";
 import {
   aiApi,
@@ -61,6 +62,7 @@ function missingFor({ defaultProviderId }: AISettings, providers: ProviderSummar
 function Form({ settings, providers }: FormProps) {
   const client = useQueryClient();
   const { id, canManage, demo } = useWorkspace();
+  const recorded = useRecordings(id, demo) !== undefined;
   const change = useMutation({
     mutationFn: (values: Partial<AISettings>) => aiApi.changeSettings(id, values),
     onSuccess: (saved) => {
@@ -75,7 +77,9 @@ function Form({ settings, providers }: FormProps) {
       {!canManage && (
         <Notice tone="info">
           {demo
-            ? "The demo only reads. These settings cannot be changed."
+            ? recorded
+              ? "This demo shows recordings, so no AI is connected. In your own installation you choose the AI here."
+              : "The demo only reads. These settings cannot be changed."
             : "Only an owner or admin can change these settings."}
         </Notice>
       )}

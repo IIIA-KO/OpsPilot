@@ -40,12 +40,11 @@ function DemoSignIn({ expired }: { expired: boolean }) {
         <Notice tone="info">Your session has ended. Start the demo again.</Notice>
       )}
       <p>
-        This is a demo. You start an incident in a small sample shop, and OpsPilot
-        investigates it from the metrics and logs.
+        This is a demo. See how OpsPilot investigates incidents in a small sample shop
+        from its metrics and logs.
       </p>
       <p>
-        It uses made-up data only. All visitors share one workspace, so you see what
-        others start, and they see what you start.
+        It uses made-up data only and needs no account. All visitors share one workspace.
       </p>
       {error !== null && (
         <Notice tone="bad">

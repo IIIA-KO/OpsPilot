@@ -9,6 +9,7 @@ import { QueryView } from "../../shared/components/QueryView";
 import { Time } from "../../shared/components/Time";
 import { usePanel } from "../../shared/usePanel";
 import { keepSearch, useSearchParam } from "../../shared/useSearchParam";
+import { useIncidentNames } from "../demo/api";
 import { useWorkspace } from "../workspaces/workspace";
 import {
   investigationQuery,
@@ -61,6 +62,7 @@ export interface ListPanel {
 
 export function InvestigationsLayout() {
   const { id, path, canInvestigate, demo } = useWorkspace();
+  const names = useIncidentNames(id, demo);
   const client = useQueryClient();
   const location = useLocation();
   const [search] = useSearchParam("search");
@@ -91,24 +93,26 @@ export function InvestigationsLayout() {
       context={{ listOpen, toggleList } satisfies ListPanel}
       action={canInvestigate && <ButtonLink to={`${root}/new${kept}`}>New</ButtonLink>}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 border-b border-line px-3.5 py-2">
-        <Search />
-        <Select
-          aria-label="Filter by status"
-          value={knownStatus}
-          onChange={(event) => {
-            setStatus(event.target.value, ["page"]);
-          }}
-          className={field}
-        >
-          <option value="">All</option>
-          {Object.entries(statusNames).map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </Select>
-      </div>
+      {names === undefined && (
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 border-b border-line px-3.5 py-2">
+          <Search />
+          <Select
+            aria-label="Filter by status"
+            value={knownStatus}
+            onChange={(event) => {
+              setStatus(event.target.value, ["page"]);
+            }}
+            className={field}
+          >
+            <option value="">All</option>
+            {Object.entries(statusNames).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
       <QueryView query={list} loading="Loading investigations…">
         {({ items, totalCount }) => {
           return (
@@ -120,7 +124,7 @@ export function InvestigationsLayout() {
                     : page > 1
                       ? "This page is empty."
                       : demo
-                        ? "No investigations yet. Start an incident on the Demo page."
+                        ? "No investigations yet. Choose an incident on the Demo page."
                         : "No investigations yet."}
                 </p>
               ) : (
@@ -129,7 +133,7 @@ export function InvestigationsLayout() {
                     <ListItem
                       key={item.id}
                       to={`${root}/${item.id}${kept}`}
-                      title={item.title}
+                      title={names?.get(item.id) ?? item.title}
                       onIntent={() => {
                         void client
                           .query(investigationQuery(id, item.id))

@@ -55,12 +55,18 @@ export function Button({
 interface ButtonLinkProps {
   to: string;
   look?: Look;
+  "aria-label"?: string;
   children: React.ReactNode;
 }
 
-export function ButtonLink({ to, look = "plain", children }: ButtonLinkProps) {
+export function ButtonLink({
+  to,
+  look = "plain",
+  "aria-label": label,
+  children,
+}: ButtonLinkProps) {
   return (
-    <Link to={to} className={`${base} ${looks[look]}`}>
+    <Link to={to} aria-label={label} className={`${base} ${looks[look]}`}>
       {children}
     </Link>
   );

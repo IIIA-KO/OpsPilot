@@ -108,7 +108,7 @@ export function InvestigationActions({ data }: { data: InvestigationData }) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {active && mayEdit && (
           <Button
             busy={act.isPending}

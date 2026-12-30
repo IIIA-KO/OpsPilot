@@ -1211,6 +1211,9 @@ describe("an investigation in the demo", () => {
   function demoServer(current: Investigation, versions = 1) {
     const server = serverWith(current, "Owner", versions);
     server.routes["GET /auth/me"] = { body: accountWith("Owner", true) };
+    server.routes[`GET ${workspacePath}/demo`] = {
+      body: { mode: "Live", incidents: [] },
+    };
 
     return server;
   }
@@ -1232,6 +1235,30 @@ describe("an investigation in the demo", () => {
       expect(screen.queryByRole("link", { name: "New" })).not.toBeInTheDocument();
     },
   );
+
+  it("InvestigationPage_ShouldSayWhoWroteItAndWhen_WhenItIsARecording", async () => {
+    const server = demoServer(investigation);
+    server.routes[`GET ${workspacePath}/demo`] = {
+      body: {
+        mode: "Recorded",
+        incidents: [
+          {
+            name: "Late confirmations",
+            recording: {
+              investigationId: investigation.id,
+              model: "model-one",
+              recordedAt: "2026-02-03T10:00:00Z",
+            },
+          },
+        ],
+      },
+    };
+    renderApp(one);
+
+    expect(await screen.findByText(/This is a recording/)).toHaveTextContent(
+      /“Late confirmations”\. model-one wrote the analysis on .*2026/,
+    );
+  });
 
   it("RcaView_ShouldCreateTheDocumentWithoutAVersion_WhenDemoMode", async () => {
     const server = demoServer(investigation, 2);

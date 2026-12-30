@@ -17,6 +17,7 @@ const run: DemoRun = {
 };
 
 const state: Demo = {
+  mode: "Live",
   incidents: [
     {
       id: "latency-spike",
@@ -26,6 +27,7 @@ const state: Demo = {
       symptoms: "Pages take long to load.",
       whatHappens: "A slow dependency.",
       durationSeconds: 300,
+      recording: null,
     },
     {
       id: "database-timeout",
@@ -35,6 +37,7 @@ const state: Demo = {
       symptoms: "Customers see an error at checkout.",
       whatHappens: "The connection pool is used up.",
       durationSeconds: 300,
+      recording: null,
     },
   ],
   run: null,
@@ -373,6 +376,91 @@ describe("demo page", () => {
   });
 });
 
+describe("recorded demo", () => {
+  const recorded: Demo = {
+    ...state,
+    mode: "Recorded",
+    services: [],
+    errorLogs: [],
+    investigationsLeftToday: 0,
+    incidents: state.incidents.map((incident, index) => ({
+      ...incident,
+      recording: {
+        investigationId: `inv${String(index + 1)}`,
+        model: "model-one",
+        recordedAt: "2026-02-03T10:00:00Z",
+      },
+    })),
+  };
+
+  it("DemoPage_ShouldOpenEachRecording_WithItsModelAndDate", async () => {
+    fakeApi({ ...visitor, [get]: answer(recorded) });
+    renderApp(demoPath);
+
+    expect(
+      await screen.findByRole("link", {
+        name: "Open the investigation of Database timeout",
+      }),
+    ).toHaveAttribute("href", `${workspacePath}/investigations/inv2`);
+    expect(screen.getByText(/exactly as OpsPilot wrote them/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Recorded on .*2026 with model-one/)).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Start|Investigate/ })).toBeNull();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText(/left today/)).not.toBeInTheDocument();
+  });
+
+  it.each(["/investigations", ""])(
+    "Page%s_ShouldNameTheIncident_WhenTitlesHoldOnlyATime",
+    async (page) => {
+      const item = {
+        title: "Problem reported at 12:35 UTC",
+        description: null,
+        status: "completed",
+        createdAt: "2026-02-03T10:00:00Z",
+        context: null,
+      };
+      const list = {
+        body: {
+          items: [
+            { ...item, id: "inv1" },
+            { ...item, id: "inv2" },
+          ],
+          totalCount: 2,
+        },
+      };
+      fakeApi({
+        ...visitor,
+        [get]: answer(recorded),
+        [`GET ${workspacePath}/investigations?page=1&pageSize=20`]: list,
+        [`GET ${workspacePath}/investigations?pageSize=8`]: list,
+        [`GET ${workspacePath}/integrations`]: { body: [] },
+        [`GET ${workspacePath}/ai-settings`]: {
+          body: { analysisEnabled: false, defaultProviderId: null },
+        },
+        [`GET ${workspacePath}/ai-providers`]: { body: [] },
+      });
+      renderApp(`${workspacePath}${page}`);
+
+      expect(await screen.findByText("Latency spike")).toBeInTheDocument();
+      expect(screen.getByText("Database timeout")).toBeInTheDocument();
+      expect(screen.queryByText(item.title)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Search by title")).not.toBeInTheDocument();
+    },
+  );
+
+  it("DemoPage_ShouldNotAskAgain_WhenItShowsRecordings", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = fakeApi({ ...visitor, [get]: answer(recorded) });
+    renderApp(demoPath);
+    await screen.findByRole("heading", { name: "Choose an incident" });
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(server.count(get)).toBe(1);
+    vi.useRealTimers();
+  });
+});
+
 describe("demo mode leaves no action that the API refuses", () => {
   const data = {
     [`GET ${workspacePath}/investigations?pageSize=8`]: {
@@ -391,7 +479,11 @@ describe("demo mode leaves no action that the API refuses", () => {
       },
     },
   };
-  const owner = { "GET /auth/me": { body: accountWith("Owner", true) }, ...data };
+  const owner = {
+    "GET /auth/me": { body: accountWith("Owner", true) },
+    [get]: answer(state),
+    ...data,
+  };
 
   it("Overview_ShouldPointToTheDemoPage_WhenDemoModeEvenForAnOwner", async () => {
     fakeApi(owner);
@@ -422,6 +514,15 @@ describe("demo mode leaves no action that the API refuses", () => {
 
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: action })).not.toBeInTheDocument();
+  });
+
+  it("AnalysisPage_ShouldExplainTheMissingAI_WhenTheDemoShowsRecordings", async () => {
+    fakeApi({ ...owner, [get]: answer({ ...state, mode: "Recorded" }) });
+    renderApp(`${workspacePath}/ai-settings`);
+
+    expect(
+      await screen.findByText(/shows recordings, so no AI is connected/),
+    ).toBeInTheDocument();
   });
 
   it("UserSettingsPage_ShouldHidePasswordChange_WhenDemoMode", async () => {
