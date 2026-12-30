@@ -252,7 +252,7 @@ Initial scenarios:
 | Queue Backlog | Increasing message processing delay |
 | Resource Saturation | High CPU or memory utilization |
 
-A visitor should be able to select a scenario, inspect its telemetry, and run an investigation.
+On the public site a visitor opens recorded investigations of these scenarios: the evidence, the analysis and the RCA document. In the live demo, which people run themselves, a visitor starts a scenario, watches its telemetry and runs an investigation (ADR 0044).
 
 All demonstration data must be synthetic.
 
@@ -312,7 +312,7 @@ All demonstration data must be synthetic.
 | FR-029 | Provide a public demo | Must |
 | FR-030 | Provide predefined incident scenarios | Must |
 | FR-031 | Generate synthetic telemetry | Must |
-| FR-032 | Allow visitors to execute investigations | Must |
+| FR-032 | Show visitors finished investigations, and let people who run the demo themselves execute them (ADR 0044) | Must |
 | FR-033 | Apply resource and request limits | Must |
 | FR-034 | Prevent access to customer integrations | Must |
 

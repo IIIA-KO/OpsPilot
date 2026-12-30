@@ -227,7 +227,7 @@ Demo mode (`Demo:Enabled`, ADR 0044) is a setting of a whole installation. While
 While it is on:
 
 - `POST /api/v1/auth/demo` signs a visitor in as the shared demo account.
-- Every changing request gets `403` with the code `Demo.NotAllowed`, whatever the role. Only five are allowed: demo sign-in, sign-out, starting an incident, investigating it, and creating the RCA document of an investigation. The last one works only without `resultVersion` and `replacedRevision`.
+- Every changing request gets `403` with the code `Demo.NotAllowed`, whatever the role. A recorded demo allows demo sign-in and sign-out. A live demo (`Demo:Mode`) also allows starting an incident, investigating it, and creating the RCA document of an investigation. The last one works only without `resultVersion` and `replacedRevision`.
 - `GET .../members` is refused as well, because it lists email addresses.
 
 ## 6. Resource Overview
@@ -796,10 +796,11 @@ POST /api/v1/workspaces/{workspaceId}/demo/incidents/{incidentId}/start
 POST /api/v1/workspaces/{workspaceId}/demo/runs/{runId}/investigate
 ```
 
-They exist only in demo mode (§5.4) and only for the demo workspace. The two `POST` requests have no body.
+They exist only in demo mode (§5.4) and only for the demo workspace. The two `POST` requests have no body and exist only in a live demo.
 
 ```json
 {
+  "mode": "Live",
   "incidents": [
     {
       "id": "database-timeout",
@@ -808,7 +809,8 @@ They exist only in demo mode (§5.4) and only for the demo workspace. The two `P
       "summary": "One neutral sentence for the catalogue.",
       "symptoms": "What a customer or an on-call person reports.",
       "whatHappens": "The true cause, to compare with the analysis.",
-      "durationSeconds": 300
+      "durationSeconds": 300,
+      "recording": null
     }
   ],
   "run": {
@@ -826,10 +828,12 @@ They exist only in demo mode (§5.4) and only for the demo workspace. The two `P
   "errorLogs": [
     { "time": "2026-12-30T12:01:00Z", "service": "inventory-service", "message": "A log line of the sample shop." }
   ],
-  "investigationsLeftToday": 40
+  "investigationsLeftToday": 10
 }
 ```
 
+- `mode` is `Recorded` or `Live`.
+- In a recorded demo `incidents` holds only the recorded ones. `recording` then holds `investigationId`, `model` and `recordedAt`, `run` and `nextStartAt` are `null`, `services` and `errorLogs` are empty, and `investigationsLeftToday` is `0`.
 - `run` is the running or the last incident, or `null`. A run is gone after `Demo:KeepInvestigationsHours`, like its investigation. `nextStartAt` is `null` when an incident can start now.
 - Starting answers `200` with the new state, `404` `Demo.IncidentNotFound`, or `409` `Demo.IncidentRunning` while another incident runs or the quiet time after it has not passed.
 - Investigating answers `202` with the same body as §13.2. The server chooses the title, description, time range and sources. Every visitor of a run gets the same investigation. Other answers: `404` `Demo.RunNotFound`, `409` `Demo.NotReady` before `readyAt`, `409` `Demo.NotPrepared` when an integration of the demo is missing, `429` `Demo.DailyLimitReached`.

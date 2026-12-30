@@ -743,7 +743,7 @@ Only implement settings supported by the current backend API.
 
 ### 11.10 Demo
 
-Only in a public demo (`demo` in the workspace of the signed-in user, API_SPECIFICATION §10.7). The sign-in page then has one button and no form. The page `/workspaces/:workspaceId/demo` is the start page: it lists the six incidents, starts one, shows the live numbers of the sample shop, and opens the investigation (`DEMO_ENVIRONMENT.md` §12). Controls for changes that the server refuses in demo mode are hidden on all pages. While an incident runs, the live numbers stand above the list.
+Only in a public demo (`demo` in the workspace of the signed-in user, API_SPECIFICATION §10.7). The sign-in page then has one button and no form. The page `/workspaces/:workspaceId/demo` is the start page: in a recorded demo it lists the recorded incidents with model and date and opens their investigations. In a live demo it lists the six incidents, starts one, shows the live numbers of the sample shop, and opens the investigation (`DEMO_ENVIRONMENT.md` §12). Controls for changes that the server refuses in demo mode are hidden on all pages. While an incident runs, the live numbers stand above the list. Every recorded investigation has a label below its title that says it is a recording and links to what really happened. A recorded demo does not poll.
 
 ## 12. UI Components
 

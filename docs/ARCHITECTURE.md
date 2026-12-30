@@ -61,7 +61,7 @@ These approaches may be evaluated later if actual requirements justify them.
 | Actor | Responsibility |
 |---|---|
 | Engineer | Configures integrations and creates investigations |
-| Demo Visitor | Executes predefined demonstration scenarios |
+| Demo Visitor | Opens recorded investigations of predefined scenarios |
 | Administrator | Manages application configuration and access |
 | AI Provider | Analyzes collected evidence |
 | Observability Provider | Supplies logs, metrics, and potentially traces |
@@ -278,7 +278,7 @@ Responsibilities:
 - Handling cancellation.
 - Recording execution failures.
 - Applying retry policies.
-- Running one-off operator commands from the same image: `migrate`, `create-setup-code`, `create-owner`, `add-user`, `add-member`, `change-role`, `remove-member`, `disable-user`, `enable-user`, `reset-password`, and for the public demo `prepare-demo` and `set-demo-ai`.
+- Running one-off operator commands from the same image: `migrate`, `create-setup-code`, `create-owner`, `add-user`, `add-member`, `change-role`, `remove-member`, `disable-user`, `enable-user`, `reset-password`, and for the public demo `prepare-demo`, `set-demo-ai` and `record-demo`.
 
 The Worker must use the same Application and Infrastructure capabilities as the API.
 
@@ -340,6 +340,7 @@ OpsPilot/
 ├── docker-compose.yml
 ├── docker-compose.dev.yml
 ├── docker-compose.demo.yml
+├── docker-compose.demo-live.yml
 ├── Directory.Build.props
 ├── Directory.Packages.props
 ├── global.json
@@ -975,8 +976,6 @@ flowchart TB
         Logs[CloudWatch]
     end
 
-    AI[External AI Provider]
-
     User --> CDN
     CDN --> ALB
     ALB --> API
@@ -984,7 +983,6 @@ flowchart TB
     API --> DB
     API --> Worker
     Worker --> DB
-    Worker --> AI
 
     API --> Secrets
     Worker --> Secrets
@@ -993,7 +991,7 @@ flowchart TB
     Worker --> Logs
 ```
 
-The diagram is a logical deployment proposal. The final networking and routing design must be validated during infrastructure implementation.
+The hosted demo shows recorded investigations and calls no AI provider (ADR 0044). The diagram is a logical deployment proposal. The final networking and routing design must be validated during infrastructure implementation.
 
 ### 14.3. AWS Constraints
 

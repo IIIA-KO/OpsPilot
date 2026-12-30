@@ -118,7 +118,7 @@ This diagram represents logical relationships rather than mandatory network topo
 
 ### 3.2 Deployment modes
 
-The demo environment supports two modes.
+The demo environment supports two modes. The public demo itself is either recorded or live (§12).
 
 **Local mode**
 
@@ -126,7 +126,7 @@ Runs through Docker Compose and is intended for development and testing.
 
 **Hosted demo mode**
 
-Runs in AWS using synthetic telemetry and restricted public access.
+Runs in AWS as a recorded demo with restricted public access.
 
 The hosted demo must not expose internal observability services directly to the public internet.
 
@@ -495,13 +495,24 @@ The public demo should make it easy to understand the product.
 
 ### 12.1 Entrance
 
+The public demo has two forms, chosen with `Demo:Mode` (ADR 0044):
+
+- **Recorded** is for a public site. A visitor opens finished investigations of the six incidents. They were made once with a real model, and nothing calls an AI.
+- **Live** is for people who run the demo themselves. The incidents really happen and are investigated with their own AI key.
+
 The sign-in page has one button, "Try the demo". It signs the visitor in as the shared demo user (D-49). A label on every page says that the data is made up.
 
 ### 12.2 Demo page
 
-The page shows the six incidents with summary, symptoms and duration, the current incident with the time until it can be investigated, the numbers of each service with the newest error lines, and how the parts work together. The service with the cause is not named in the list. "What really happened" is closed until the visitor opens it.
+A recorded demo lists every recorded incident with its symptoms, the model and the date, and a link to the finished investigation. Each investigation says that it is a recording.
+
+A live demo shows the six incidents with summary, symptoms and duration, the current incident with the time until it can be investigated, the numbers of each service with the newest error lines, and how the parts work together. The service with the cause is not named in the list. "What really happened" is closed until the visitor opens it.
 
 ### 12.3 Investigation workflow
+
+In a recorded demo: open an incident, read the evidence, the analysis and the RCA document, and compare them with "What really happened".
+
+In a live demo:
 
 1. Start an incident.
 2. Watch the telemetry change.
@@ -513,30 +524,52 @@ All visitors of an incident share one investigation, so its cost does not depend
 
 ### 12.4 Reset
 
-The shop returns to normal by itself after each incident. The Worker deletes investigations of the demo workspace after `Demo:KeepInvestigationsHours`, with everything that belongs to them. Nothing else is deleted.
+A recorded demo needs no reset, because nobody can change it. In a live demo the shop returns to normal by itself after each incident, and the Worker deletes investigations of the demo workspace after `Demo:KeepInvestigationsHours`, with everything that belongs to them. Nothing else is deleted.
+
+### 12.5 Making a recording
+
+The live demo makes the recordings. Use the model that visitors should see.
+
+1. Start the live demo, choose the model (§13), and let the shop run for about ten minutes. Otherwise its own start looks like growing traffic.
+2. Start an incident on the demo page, investigate it after about three minutes, and create the RCA document.
+3. Save it, for example the queue backlog. `mv` runs only after a success, because an empty file in that folder would break the program:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo-live.yml run --rm -T prepare-demo record-demo --incident queue-backlog > recording.tmp && mv recording.tmp src/OpsPilot.Infrastructure/Demo/Recordings/queue-backlog.json
+```
+
+4. Read the file. Compare the analysis with "What really happened", and check that it holds no address, name or key that does not belong to the sample shop.
+5. Run `DemoRecordingTests`. The file name must be the ID of the incident.
+
+Never edit the text of the AI. If the answer is wrong, record the incident again or leave it out. An investigation of a live demo is deleted after a day, so save it before.
 
 ## 13. Docker Compose Integration
 
-There are two ways to run the sample shop:
+There are three ways to use the demo:
 
 | Start | Result |
 |---|---|
 | `docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile demo up -d` | Your own installation, with the sample shop, Prometheus and Loki beside it (D-05). You connect them yourself and may change everything. |
-| `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d` | The public demo on this computer (ADR 0044): a separate Compose project `opspilot-demo` with its own database on port 8081. |
+| `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d` | The recorded demo on port 8081: PostgreSQL, the API and the Worker, without an AI key. Compose project `opspilot-demo-recorded`. |
+| `docker compose -f docker-compose.yml -f docker-compose.demo-live.yml up -d` | The live demo on port 8082, with the sample shop, Prometheus and Loki. Compose project `opspilot-demo`. |
 
-In the public demo the one-shot service `prepare-demo` creates the workspace, the two accounts and the two integrations. It does nothing when they exist and stops when the database has any other workspace. The operator then chooses the AI model once:
+The last two are separate installations, each with its own database (ADR 0044).
+
+In both, the one-shot service `prepare-demo` creates the workspace, the two accounts and the two integrations. It keeps them when they exist and stops when the database has any other workspace. In a recorded demo it also loads the recordings, and replaces those of an earlier version.
+
+The operator of a live demo chooses the AI model once:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm prepare-demo set-demo-ai --type Anthropic --model MODEL_NAME
+docker compose -f docker-compose.yml -f docker-compose.demo-live.yml run --rm prepare-demo set-demo-ai --type Anthropic --model MODEL_NAME
 ```
 
-The command asks for the key and stores it encrypted. Without it, the demo collects evidence but has no analysis.
+The command asks for the key and stores it encrypted. Without it, the live demo collects evidence but has no analysis.
 
-Prometheus, Loki, the sample shop and PostgreSQL have no published ports in the public demo.
+Prometheus, Loki, the sample shop and PostgreSQL have no published ports in either.
 
 ## 14. Hosted AWS Demo
 
-The hosted demo runs in AWS.
+The hosted demo runs in AWS as a recorded demo (§12). It needs no Prometheus, Loki, sample shop or AI provider. Where the following sections name them, they apply only if a live demo is ever hosted.
 
 It must use synthetic telemetry exclusively.
 
@@ -804,8 +837,7 @@ The sample shop, the scenario controller, the six incidents and the connection t
 
 ### Phase 6: Hosted demo
 
-- Deploy synthetic services to AWS.
-- Configure private observability infrastructure.
+- Deploy the recorded demo to AWS.
 - Configure public application access.
 - Add rate limits and resource limits.
 - Add cost monitoring.

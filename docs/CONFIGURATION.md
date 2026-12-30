@@ -1035,22 +1035,25 @@ Implemented from Phase 1: `RateLimiting:InvestigationCreation` (`PermitLimit`, `
 
 ### 18.3 Demo mode
 
-`Demo:Enabled` turns an installation into the public demo (ADR 0044). Never set it where real data is: the API then refuses changes, and the Worker deletes old investigations of the demo workspace. Use `docker-compose.demo.yml`, which has its own database. Started from the folder of a normal installation it reads the same `.env` and the same encryption key file, so put a public demo in a folder of its own. The API and the Worker need the same values.
+`Demo:Enabled` turns an installation into the public demo (ADR 0044). Never set it where real data is: the API then refuses changes, and the Worker of a live demo deletes old investigations of the demo workspace. Use `docker-compose.demo.yml` for a recorded demo or `docker-compose.demo-live.yml` for a live one. Each has its own database. Started from the folder of a normal installation it reads the same `.env` and the same encryption key file, so put a public demo in a folder of its own. The API and the Worker need the same values.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `Demo:Enabled` | `false` | Demo mode. |
+| `Demo:Mode` | `Recorded` | `Recorded` shows recorded investigations and calls no AI, Prometheus, Loki or sample shop. `Live` plays the incidents and investigates them. The settings below, except the two addresses that `prepare-demo` stores, have an effect only in `Live`. |
 | `Demo:IncidentServiceUrl` | `http://demo-telemetry:8080` | The sample shop that plays the incidents. |
-| `Demo:PrometheusUrl`, `Demo:LokiUrl` | `http://prometheus:9090`, `http://loki:3100` | The addresses that `prepare-demo` stores as integrations. Both hosts must be in `AllowedHosts`. A later change does not update integrations that exist. |
-| `Demo:MaximumInvestigationsPerDay` | `40` | New investigations in 24 hours, for all visitors together. 1 to 1000. |
+| `Demo:PrometheusUrl`, `Demo:LokiUrl` | `http://prometheus:9090`, `http://loki:3100` | The addresses that `prepare-demo` stores as integrations. In `Live` both hosts must be in `AllowedHosts`. A later change does not update integrations that exist. |
+| `Demo:MaximumInvestigationsPerDay` | `10` | New investigations in 24 hours, for all visitors together. 1 to 1000. |
 | `Demo:KeepInvestigationsHours` | `24` | Age at which a finished investigation is deleted. 1 to 24, because the link between an incident and its investigation lives 24 hours. |
 | `Demo:RequestTimeoutSeconds` | `5` | Longest wait for the sample shop. 1 to 60. |
+
+The Worker of a recorded demo runs no jobs. It keeps the evidence of the recordings: `Retention:EvidenceDays` does not delete it.
 
 Start-up fails in demo mode when registration is on, when `Security:IntegrationEndpoints:AllowedNetworks` has a value, or when `AllowedHosts` names another host than those of the two URLs.
 
 `RateLimiting:Demo` (default 10 requests per 60 seconds) limits starting and investigating incidents, `RateLimiting:DemoState` (120) reading the state. In demo mode `RateLimiting:DemoRequests` (600) limits all requests under `/api` together, before anything else happens. All three count per client address, because all visitors share one account. Behind a proxy, set `ReverseProxy:TrustedProxies` or `ReverseProxy:TrustedNetworks`: without them all visitors have the address of the proxy and share one limit.
 
-The daily number counts investigations, not calls to the AI. With the values of `docker-compose.demo.yml` one investigation makes at most four: two attempts, each with one answer and one correction. That is at most 160 calls a day, so also set a spending limit at the provider. Evidence requests of the AI are off, and the site of a demo cannot turn them on.
+The daily number counts investigations, not calls to the AI. With the values of `docker-compose.demo-live.yml` one investigation makes at most four: two attempts, each with one answer and one correction. That is at most 40 calls a day, so also set a spending limit at the provider. Evidence requests of the AI are off, and the site of a demo cannot turn them on.
 
 The sample shop has its own settings: `Incidents:DurationSeconds` (300), `Incidents:ReadySeconds` (180), `Incidents:LeadSeconds` (180) and `Incidents:QuietSeconds` (480).
 
@@ -1295,8 +1298,7 @@ Characteristics:
 
 - AWS RDS.
 - AWS Secrets Manager.
-- Restricted AI usage.
-- Strict investigation limits.
+- `Demo:Mode` `Recorded`: no AI usage and no new investigations.
 - Synthetic telemetry only.
 - Public API behind an ALB.
 - Structured logging.
@@ -1580,7 +1582,7 @@ The following decisions should be finalized during implementation:
 1. Which authentication mechanism will be used for the initial MVP?
 2. Which cryptographic key representation will be used for credential encryption?
 3. Should self-hosted deployments support mounted secret files in addition to environment variables?
-4. Which AI provider will be used for the hosted demo?
+4. Decided (D-49): the hosted demo uses no AI provider.
 5. Which settings should be configurable per workspace rather than globally?
 6. Should integration-specific query limits be configurable by administrators?
 7. Should application OpenTelemetry export be enabled by default in self-hosted deployments?

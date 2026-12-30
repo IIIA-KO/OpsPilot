@@ -2,7 +2,7 @@
 
 AI-assisted incident investigation for engineering teams. An engineer opens an investigation; the Worker collects bounded, read-only evidence from the team's own Prometheus and Loki; an AI provider produces a structured, evidence-cited analysis (facts, hypotheses, next steps). OpsPilot never changes the systems it observes. Self-hosted with Docker Compose; a public demo runs on AWS with synthetic telemetry only.
 
-**Current state:** Phases 0, 1, 2, 2.5, 3, 4, 5, 5.4 and 5.5 are implemented: the solution, investigations, background jobs, authentication, Prometheus and Loki integrations, evidence collection, AI analysis with an RCA draft and several AI providers per workspace, evidence requests of the AI, tests and Docker Compose. Phase 6 is implemented too: the site, served by the API, with sign-in, first setup, integrations, AI settings, investigations, evidence, AI results, RCA documents, people, events and workspace settings. Phase 7 is implemented: a sample shop with six incidents and a public demo mode (`docker-compose.demo.yml`, ADR 0044). Next step: Phase 8 of `docs/IMPLEMENTATION_PLAN.md`.
+**Current state:** Phases 0, 1, 2, 2.5, 3, 4, 5, 5.4 and 5.5 are implemented: the solution, investigations, background jobs, authentication, Prometheus and Loki integrations, evidence collection, AI analysis with an RCA draft and several AI providers per workspace, evidence requests of the AI, tests and Docker Compose. Phase 6 is implemented too: the site, served by the API, with sign-in, first setup, integrations, AI settings, investigations, evidence, AI results, RCA documents, people, events and workspace settings. Phase 7 is implemented: a sample shop with six incidents and a public demo mode (ADR 0044). Phase 7.1 is built: the public demo shows recorded investigations (`docker-compose.demo.yml`), and the live one needs an own AI key (`docker-compose.demo-live.yml`). Next step: Phase 7.2 of `docs/IMPLEMENTATION_PLAN.md`.
 
 ## Stack
 
@@ -22,7 +22,7 @@ src/OpsPilot.Integrations.{Abstractions,Prometheus,Loki}
 src/OpsPilot.AI.{Abstractions,OpenAICompatible,Anthropic}
 frontend/opspilot-web/
 tests/OpsPilot.*.Tests/
-docker-compose.yml, docker-compose.dev.yml, docker-compose.demo.yml
+docker-compose.yml, docker-compose.dev.yml, docker-compose.demo.yml, docker-compose.demo-live.yml
 deploy/docker/
 deploy/demo/                                               (sample shop with synthetic telemetry)
 deploy/terraform/                                          (planned)

@@ -231,6 +231,7 @@ Demo access must:
 - Have resource and request limits.
 - Let visitors enter no data of their own. They share one account and see the same investigations (D-49), so there is nothing private to separate.
 - Refuse every change that is not explicitly allowed in demo mode, whatever the role (ADR 0044).
+- On a public site, show recordings and call no AI (`Demo:Mode` `Recorded`). A recording holds only invented data and is read by a person before it becomes part of the program.
 - Avoid exposing administrative operations.
 
 Demo authentication must not be reused as a production self-hosted authentication strategy.

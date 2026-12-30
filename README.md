@@ -94,7 +94,8 @@ pnpm install --frozen-lockfile
 pnpm dev          # proxies /api and /health to http://localhost:8080
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ./e2e/run.sh      # browser tests with Chrome and Docker, in a separate copy that is removed afterwards
-./e2e/run.sh demo # the same for the public demo
+./e2e/run.sh demo      # the same for the recorded demo
+./e2e/run.sh demo-live # the same for the live demo
 ```
 
 The API image contains the built site. `pnpm dev` is only for working on it.
@@ -136,14 +137,22 @@ These are the names inside the Compose network. `localhost` never works as a bas
 
 For your own Prometheus on a private address, list its host name or network in `Security__IntegrationEndpoints__AllowedHosts__0` or `Security__IntegrationEndpoints__AllowedNetworks__0`. These settings, and `Security__CredentialEncryption__Key`, must be the same for the API and the Worker: the API tests the connection, the Worker collects the evidence. Set them yourself when you start the two with `dotnet run`.
 
-### The public demo on your computer
+### The demo on your computer
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
-docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm prepare-demo set-demo-ai --type Anthropic --model MODEL_NAME
 ```
 
-Open <http://localhost:8081> and choose "Try the demo". This is a separate installation with its own database, so it does not touch yours. Visitors can start one of six incidents and have it investigated, and change nothing else (`docs/DEMO_ENVIRONMENT.md`). The second command asks for an AI key; without it there is evidence but no analysis.
+Open <http://localhost:8081> and choose "Try the demo". You see investigations of a sample shop that OpsPilot made earlier with a real AI model. It needs no AI key, and nothing calls an AI.
+
+To break the shop yourself and have it investigated with your own AI key, start the live demo and open <http://localhost:8082>:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo-live.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.demo-live.yml run --rm prepare-demo set-demo-ai --type Anthropic --model MODEL_NAME
+```
+
+You can start one of six incidents and have it investigated, and change nothing else (`docs/DEMO_ENVIRONMENT.md`). The second command asks for an AI key; without it there is evidence but no analysis. Both demos are separate installations with their own database, so they do not touch yours.
 
 Browsers share cookies between ports of `localhost`, so signing in to the demo signs you out of your own installation on port 8080. Use a private window for one of them.
 

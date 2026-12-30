@@ -75,6 +75,8 @@ Do not mark a phase complete merely because the code compiles.
 | 5.5 | AI Evidence Requests | Should | The AI can ask for more evidence from a fixed read-only list |
 | 6 | Frontend | Must | Complete investigation workflow |
 | 7 | Synthetic Demo Environment | Must | Reproducible incident scenarios |
+| 7.1 | Recorded Demo | Must | A public demo that shows real, recorded investigations and costs no AI calls |
+| 7.2 | Website and User Documentation | Must | Landing page and a guide for people who install OpsPilot |
 | 8 | AWS Deployment | Must | Public hosted demo |
 | 9 | Security and Reliability Hardening | Must | Secure and reliable MVP |
 | 10 | Self-Hosted Release | Must | Reproducible customer-controlled deployment |
@@ -1044,6 +1046,69 @@ Each scenario must define:
 
 ---
 
+# 10.1. Phase 7.1 — Recorded Demo
+
+This is a phase of its own, not task 7.1 of Phase 7.
+
+## Objective
+
+Let any number of visitors see finished investigations without an AI call. The owner decided on 2026-12-30 that a public demo must not cost money for each visitor (D-49, ADR 0044).
+
+## Tasks
+
+- [x] Give demo mode two forms: `Recorded` for the public site and `Live` for people who run it themselves with their own key.
+- [x] Save a finished investigation of the live demo as a file: evidence, analysis and RCA document, without accounts, credentials or AI settings.
+- [x] Load the recordings when a recorded demo starts.
+- [x] Show on the demo page and in each investigation that it is a recording, with the model and the date.
+- [x] Refuse every change except sign-in and sign-out in a recorded demo.
+- [x] Lower the default daily limit of the live demo from 40 to 10 investigations.
+- [x] Record all six incidents with a real model.
+
+## Acceptance Criteria
+
+- [x] A recorded demo runs with PostgreSQL, the API and the Worker only, and needs no AI key.
+- [x] Nobody can start an AI call in a recorded demo.
+- [x] Every recording can be loaded into the current database schema (automated test).
+- [x] The live demo works as before.
+- [x] A visitor can open all six incidents.
+
+## Tests
+
+- Export and import tests against PostgreSQL.
+- API tests for the refused changes.
+- Browser tests for both forms of the demo.
+
+---
+
+# 10.2. Phase 7.2 — Website and User Documentation
+
+## Objective
+
+Explain OpsPilot to someone who has never seen it, and help them install and use it.
+
+The documents in `docs/` are specifications for building OpsPilot. They are not a user guide.
+
+## Tasks
+
+- [ ] Landing page: the problem, how OpsPilot works, real screenshots, what it never does to the observed systems, and links to the demo, the documentation and the source code.
+- [ ] User documentation: installation, first setup, connecting Prometheus and Loki, choosing an AI provider, the first investigation, RCA documents, roles, security, configuration, API and troubleshooting.
+- [ ] Build both as one static site with Astro and Starlight, separate from the application, with search.
+- [ ] Check every command of the installation guide on a clean copy of the repository.
+
+## Acceptance Criteria
+
+- [ ] A person who does not know the project can install OpsPilot and finish an investigation with the documentation alone.
+- [ ] The site makes no claim that the product does not meet.
+- [ ] Every internal link works (automated check).
+- [ ] The pages work on a phone, in light and dark mode, and with a keyboard.
+
+## Open Points
+
+- Links to the source code and the installation guide help others only when the repository is public. The owner decides when.
+- Where the site is hosted is decided with Phase 8 (D-48).
+
+---
+
 # 11. Phase 8 — AWS Deployment
 
 ## Objective
@@ -1092,7 +1157,6 @@ Terraform state must not be committed to source control.
 - [ ] Deploy API service.
 - [ ] Deploy Worker service.
 - [ ] Configure database connectivity.
-- [ ] Configure AI provider credentials.
 - [ ] Configure health checks.
 - [ ] Configure deployment rollback behavior.
 

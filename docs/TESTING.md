@@ -935,7 +935,7 @@ Use Playwright for browser automation.
 
 `frontend/opspilot-web/e2e/run.sh` runs the browser tests against its own copy of the containers with sample data and a fake AI. They also check every page in light and dark mode for accessibility rules, sideways scrolling on a phone and content that the security policy blocks. They cover steps 6 to 11 of the scenario below, the RCA document, a second analysis, a viewer, an invitation, role changes, the events and switching between two workspaces. The fake AI cites evidence that was really collected.
 
-`run.sh demo` does the same for the public demo with short incident times: the operator's command, sign-in with one button, starting an incident, investigating it, the RCA document, and a refused change.
+`run.sh demo` does the same for the recorded demo: sign-in with one button, a recorded investigation with its evidence, analysis and RCA document, and a refused change. `run.sh demo-live` does it for the live demo with short incident times: the operator's command, sign-in with one button, starting an incident, investigating it, the RCA document, and a refused change.
 
 `tests/OpsPilot.Demo.Tests` plays every incident of the sample shop without a clock or Docker and checks its metrics, error lines and recovery.
 

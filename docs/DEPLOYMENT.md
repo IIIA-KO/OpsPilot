@@ -251,7 +251,7 @@ The local development environment should provide:
 
 `docker compose up` starts the base services only; `docker compose --profile demo up` adds the telemetry stack (`DEMO_ENVIRONMENT.md` §13; decided 2026-12-20, `OPEN_DECISIONS.md` D-05). A self-hosted deployment runs the base services and points OpsPilot at the customer's own Prometheus and Loki.
 
-`docker-compose.demo.yml` starts the public demo on one computer, as a separate Compose project with its own database (`DEMO_ENVIRONMENT.md` §13, ADR 0044). Only the API publishes a port.
+`docker-compose.demo.yml` starts the recorded demo on one computer and `docker-compose.demo-live.yml` the live one. Each is a separate Compose project with its own database (`DEMO_ENVIRONMENT.md` §13, ADR 0044). Only the API publishes a port.
 
 Grafana is useful for inspecting generated metrics and logs but is not a mandatory application dependency.
 
@@ -946,7 +946,7 @@ Terraform state itself must be stored securely because infrastructure resources 
 
 ### 8.7 Synthetic Demo Data
 
-The hosted demo must use synthetic data.
+The hosted demo must use synthetic data. It shows recorded investigations (ADR 0044), so it runs no telemetry generator, Prometheus or Loki and needs no AI provider. The rest of this section applies only to a live demo.
 
 Possible scenarios:
 
@@ -980,7 +980,7 @@ The public demo must enforce:
 
 The demo must not expose internal AWS infrastructure or integration credentials.
 
-The demo is an installation of its own with one workspace that all visitors share (ADR 0044). Investigations are deleted after a day.
+The demo is an installation of its own with one workspace that all visitors share (ADR 0044). It is a recorded demo: visitors change nothing, and no AI is called. The limits for investigations and AI above matter only for a live demo, which also deletes investigations after a day.
 
 ---
 
@@ -1359,10 +1359,9 @@ Database persistence and backup requirements must be considered before schedulin
 - [ ] No customer credentials are accepted.
 - [ ] Demo data is isolated.
 - [ ] Request limits are enabled.
-- [ ] AI usage limits are enabled.
-- [ ] Investigation execution limits are enabled.
+- [ ] `Demo:Mode` is `Recorded`, and no AI provider exists.
 - [ ] Sensitive information is not exposed.
-- [ ] Old investigations are deleted (`Demo:KeepInvestigationsHours`).
+- [ ] All six recordings can be opened.
 
 ---
 
@@ -1542,7 +1541,7 @@ The following decisions should be finalized during implementation:
 1. Should the initial self-hosted release include Grafana, or only Prometheus and Loki?
 2. Should PostgreSQL be bundled in the default Compose deployment or support an external database from the beginning?
 3. Should the hosted demo use a single ECS service for the API and a separate service for the Worker from the first deployment?
-4. Which AI provider should be used for the public demo?
+4. Decided (D-49): the hosted demo uses no AI provider.
 5. What are the initial CPU and memory limits for the hosted demo?
 6. Should the demo be continuously available or use scheduled availability?
 7. Which reverse proxy should be recommended for self-hosted installations?
