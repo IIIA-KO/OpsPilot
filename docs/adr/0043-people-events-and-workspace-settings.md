@@ -1,6 +1,6 @@
 # 0043. People join with an invitation link, and each workspace has its own settings
 
-- **Status:** Proposed, 2026-12-29. Built after Phase 6B; the owner still confirms D-85 and D-86
+- **Status:** Accepted, 2026-12-30. Built after Phase 6B; the owner confirmed D-85 and D-86
 - **Related:** API_SPECIFICATION.md §10.8, §11; AUTHENTICATION_DESIGN.md §6.2, §11.2, §11.3; D-34, D-35, D-63, D-84 to D-87; ADR 0041
 
 ## Context
