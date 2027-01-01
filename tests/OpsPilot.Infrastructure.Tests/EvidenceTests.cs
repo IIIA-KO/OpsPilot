@@ -302,6 +302,23 @@ public sealed class EvidenceTests : DatabaseTest
     }
 
     [Fact]
+    public async Task ListItems_ShouldUseTheOrderOfThePage_WhenTheRowsAreStoredInAnotherOrder()
+    {
+        (Guid id, _) = await this.CreateAsync();
+        await this.Host.RunJobAsync(await this.Host.ClaimedAsync());
+        await this.ExecuteAsync(
+            "WITH moved AS (DELETE FROM evidence RETURNING *) INSERT INTO evidence SELECT * FROM moved ORDER BY id DESC");
+
+        IReadOnlyList<EvidenceItem> items =
+            await this.Host.RunAsync((IEvidenceRepository x) => x.ListItemsAsync(TestHost.WorkspaceOne, id, Token));
+        IReadOnlyList<EvidenceSummary> page =
+            await this.Host.RunAsync((IEvidenceRepository x) => x.ListSummariesAsync(TestHost.WorkspaceOne, id, Token));
+
+        Assert.Equal(4, items.Count);
+        Assert.Equal(page.Select(x => x.Id), items.Select(x => x.Id));
+    }
+
+    [Fact]
     public async Task Repository_ShouldNotReturnEvidenceOfAnotherWorkspace()
     {
         (Guid id, _) = await this.CreateAsync();
