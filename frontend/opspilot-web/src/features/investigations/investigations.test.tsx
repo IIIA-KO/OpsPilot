@@ -964,7 +964,7 @@ describe("the panels of an investigation", () => {
   it("keeps the evidence list closed on the RCA page and remembers the choice", async () => {
     const server = serverWith();
     server.routes[`GET ${one}/rca-document`] = { body: chained };
-    const { user } = renderApp(`${one}/rca`);
+    const { router, user } = renderApp(`${one}/rca`);
     const toggle = await screen.findByRole("button", { name: "Evidence by time" });
 
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -974,9 +974,14 @@ describe("the panels of an investigation", () => {
     expect(localStorage.getItem("opspilot.panel.evidence-beside-text")).toBe("open");
     await user.click(toggle);
     await user.click(screen.getByRole("link", { name: "Sent to the AI" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`${one}/ai`);
+    });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await user.click(screen.getByRole("link", { name: "Analysis" }));
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => {
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+    });
   });
 
   it("opens the chosen evidence from the document and gives the focus back", async () => {
