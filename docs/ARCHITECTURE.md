@@ -128,7 +128,7 @@ The initial deployment contains the following components:
 | Grafana Loki | Log source in the demo environment |
 | AI Provider | External analysis service |
 
-A self-hosted installation gets the frontend from the API container (ADR 0041). Where the public demo keeps it is decided in Phase 8 (D-48).
+A self-hosted installation gets the frontend from the API container (ADR 0041). The hosted demo does the same, and the website is on GitHub Pages (ADR 0047).
 
 ### 3.2. Logical Architecture
 
@@ -967,7 +967,7 @@ Initial target:
 flowchart TB
     User[Demo Visitor]
     CDN[CloudFront]
-    ALB[Application Load Balancer]
+    LB[Private load balancer]
 
     subgraph AWS["AWS"]
         API[ECS Fargate - API]
@@ -978,11 +978,10 @@ flowchart TB
     end
 
     User --> CDN
-    CDN --> ALB
-    ALB --> API
+    CDN --> LB
+    LB --> API
 
     API --> DB
-    API --> Worker
     Worker --> DB
 
     API --> Secrets
@@ -992,7 +991,7 @@ flowchart TB
     Worker --> Logs
 ```
 
-The hosted demo shows recorded investigations and calls no AI provider (ADR 0044). The diagram is a logical deployment proposal. The final networking and routing design must be validated during infrastructure implementation.
+The hosted demo shows recorded investigations and calls no AI provider (ADR 0044). The network and the reasons are in DEPLOYMENT.md §8 and ADR 0047.
 
 ### 14.3. AWS Constraints
 

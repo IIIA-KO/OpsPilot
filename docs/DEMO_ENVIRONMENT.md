@@ -580,7 +580,7 @@ The initial deployment may include:
 - ECS Fargate for application services.
 - Prometheus and Loki for synthetic observability data.
 - RDS PostgreSQL for OpsPilot persistence.
-- Application Load Balancer.
+- CloudFront with a private load balancer (ADR 0047).
 - CloudWatch for infrastructure logs and monitoring.
 - ECR for application images.
 - Secrets Manager for runtime secrets.

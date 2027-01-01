@@ -224,7 +224,7 @@ Example:
 
 ```text
 Host=localhost;Port=5432;Database=opspilot;
-Username=opspilot;Password=CHANGE_ME;
+Username=opspilot_app;Password=CHANGE_ME;
 Pooling=true;Maximum Pool Size=50;
 ```
 
@@ -949,7 +949,7 @@ Application telemetry must not expose:
 
 ## 17. CORS Configuration
 
-Not implemented, because the API serves the site from the same address (ADR 0041). This section applies only if the hosted demo keeps the site elsewhere (D-48).
+Not implemented, because the API serves the site from the same address (ADR 0041). The hosted demo does the same (ADR 0047), so this section applies to nothing at present.
 
 ### 17.1 Configuration Section
 
@@ -1112,8 +1112,8 @@ A local `.env.example` should document the required variables.
 Example:
 
 ```dotenv
-POSTGRES_PASSWORD=CHANGE_ME
-AI_PROVIDER_API_KEY=CHANGE_ME
+POSTGRES_PASSWORD=CHANGE_ME       # role opspilot: owns the database, used by migrate
+POSTGRES_APP_PASSWORD=CHANGE_ME   # role opspilot_app: used by the API and the Worker
 ```
 
 The actual `.env` file must be excluded from source control.
@@ -1300,7 +1300,7 @@ Characteristics:
 - AWS Secrets Manager.
 - `Demo:Mode` `Recorded`: no AI usage and no new investigations.
 - Synthetic telemetry only.
-- Public API behind an ALB.
+- Public API behind CloudFront and a private load balancer.
 - Structured logging.
 - Bounded resource usage.
 - No customer integration credentials.

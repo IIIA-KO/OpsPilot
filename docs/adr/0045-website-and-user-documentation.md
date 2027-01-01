@@ -33,4 +33,4 @@ People who have never seen OpsPilot need a page that explains it and a guide to 
 
 - There is a second set of frontend packages to keep up to date.
 - The guide repeats commands, settings and labels of the application. Nothing checks that automatically, so a change there needs a look at the guide.
-- Where the site is hosted is decided with Phase 8. The recorded demo itself no longer needs a server there.
+- The site is hosted on GitHub Pages (ADR 0047). The recorded demo itself no longer needs a server there.

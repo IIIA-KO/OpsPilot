@@ -761,6 +761,8 @@ Avoid using PostgreSQL superuser credentials during normal application execution
 
 Apply the principle of least privilege.
 
+OpsPilot has two accounts (ADR 0046). `opspilot` owns the database and is used only for migrations and backups. The API and the Worker use `opspilot_app`, which can read and write rows but cannot change tables or the list of migrations.
+
 ### 13.2 Network exposure
 
 The database must not be publicly exposed by default.

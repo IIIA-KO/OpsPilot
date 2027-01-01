@@ -46,6 +46,7 @@ This setup is for your own computer only.
 | Run it for my team | [Run it for your team](frontend/opspilot-site/src/content/docs/docs/production.mdx) |
 | Know what is stored and sent | [Security and privacy](frontend/opspilot-site/src/content/docs/docs/security.md) |
 | Build and test it from source | [Local development](docs/LOCAL_DEVELOPMENT.md) |
+| See the AWS setup of the demo | [Deployment](docs/DEPLOYMENT.md#8-aws-hosted-demo-architecture) |
 | Understand how it is built | [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/adr/) |
 | See what is planned | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) |
 
