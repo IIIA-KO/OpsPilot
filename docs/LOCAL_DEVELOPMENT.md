@@ -32,10 +32,11 @@ Tests run on Microsoft.Testing.Platform (opt-in in `global.json`). Database test
 
 ### Run locally
 
-PostgreSQL runs in Docker, the API and Worker on the host. The database password has no default; use one without `;` or quotes, and keep it for as long as you keep the database volume.
+PostgreSQL runs in Docker, the API and Worker on the host. The two database passwords have no default; use ones without `;` or quotes, and keep them for as long as you keep the database volume.
 
 ```bash
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"   # first time only; reuse the same value later
+export POSTGRES_APP_PASSWORD="$(openssl rand -hex 24)"
 export POSTGRES_PORT=5432                             # change it if 5432 is taken
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres
 
@@ -46,6 +47,8 @@ dotnet run --project src/OpsPilot.Worker -- migrate
 DOTNET_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:8081 dotnet run --project src/OpsPilot.Worker
 ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:8080 dotnet run --project src/OpsPilot.Api
 ```
+
+This uses the owner of the database for everything. In containers the API and the Worker use the role `opspilot_app` with `POSTGRES_APP_PASSWORD`, which can only read and write rows (ADR 0046).
 
 In Development, the API and Worker apply pending migrations when they start, so `migrate` is only needed here if you create an account before the first start. In any other environment they never migrate: run `migrate` as its own step. Instead of the environment variable, the Worker's connection string can live in user-secrets (read in Development only):
 
@@ -111,14 +114,14 @@ pnpm typecheck && pnpm format:check && pnpm build  # writes dist/
 pnpm e2e                                           # checks the built pages in Chrome
 ```
 
-`/demo/` is OpsPilot itself, answering from recorded investigations without a server. The build reads two optional settings: `SITE_URL` (the address of the website) and `SOURCE_URL` (the public repository). While one is empty, the pages show no link to it.
+`/demo/` is OpsPilot itself, answering from recorded investigations without a server. The build reads two optional settings: `SITE_URL` (the address of the website, which may contain a folder) and `SOURCE_URL` (the public repository). While one is empty, the pages show no link to it.
 
 ## Containers
 
 `./setup.sh` starts everything on your computer with the sample shop and prints the setup code for the first account. `./setup.sh help` lists its other commands. The same by hand:
 
 ```bash
-cp .env.example .env                      # first time only; then set POSTGRES_PASSWORD in .env
+cp .env.example .env                      # first time only; then set both passwords in .env
 mkdir -p secrets && chmod 700 secrets && openssl rand -base64 32 > secrets/credential_encryption_key   # first time only
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker compose ps -a                      # migrate "Exited (0)"; postgres, api and worker "healthy"
@@ -130,7 +133,7 @@ docker compose down                       # add -v to also delete the database a
 
 Open <http://localhost:8080>, enter the setup code and create your account. The page then shows what is left to do: connect Prometheus or Loki, and an AI provider if you want one. `create-owner` creates the first account without a browser.
 
-The one-shot `migrate` service applies migrations; the API and Worker start only after it succeeds. The API is published on `127.0.0.1:8080`; PostgreSQL and the Worker's health endpoint are internal to the Compose network (`docker-compose.dev.yml` adds the PostgreSQL port). The application signs in as `opspilot`, which owns the database but is not a superuser. `docker-compose.dev.yml` runs the API as Development, which allows sign-in over plain HTTP. Without that file the API runs as Production and refuses plain HTTP: put an HTTPS reverse proxy in front of it (`docs/DEPLOYMENT.md` §7.7). Never commit a `.env` file or the `secrets` folder. The key in `secrets` encrypts integration credentials and AI keys: back it up, because without it they cannot be read.
+The one-shot `migrate` service applies migrations; the API and Worker start only after it succeeds. The API is published on `127.0.0.1:8080`; PostgreSQL and the Worker's health endpoint are internal to the Compose network (`docker-compose.dev.yml` adds the PostgreSQL port). `migrate` signs in as `opspilot`, which owns the database, and the API and the Worker as `opspilot_app`, which can only read and write rows. Neither is a superuser. `docker-compose.dev.yml` runs the API as Development, which allows sign-in over plain HTTP. Without that file the API runs as Production and refuses plain HTTP: put an HTTPS reverse proxy in front of it (`docs/DEPLOYMENT.md` §7.7). Never commit a `.env` file or the `secrets` folder. The key in `secrets` encrypts integration credentials and AI keys: back it up, because without it they cannot be read.
 
 ### Prometheus and Loki with sample data
 
@@ -158,9 +161,9 @@ For your own Prometheus on a private address, list its host name or network in `
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 ```
 
-Open <http://localhost:8081> and choose "Try the demo". You see investigations of a sample shop that OpsPilot made earlier with a real AI model. It needs no AI key, and nothing calls an AI.
+Open <http://localhost:8081> and choose "Try the demo". You see investigations of a sample shop that OpsPilot made earlier with a real AI model. It needs no AI key, and nothing calls an AI. A demo from before 30 December 2026 does not start with the new database role: remove it once with `down --volumes` in place of `up -d --build`.
 
-To break the shop yourself and have it investigated with your own AI key, start the live demo and open <http://localhost:8082>:
+To break the shop yourself and have it investigated with your own AI key, start the live demo and open <http://localhost:8082>. For an old live demo, the same applies, or run the role script from `.env.example` in its project to keep the data:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.demo-live.yml up -d --build

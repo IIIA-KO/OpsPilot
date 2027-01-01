@@ -44,7 +44,7 @@ A self-hosted installation must not require an OpsPilot Cloud account or connect
 
 ### 2.2 Environment consistency
 
-Local, CI, staging, and hosted demo environments should use consistent application containers and configuration conventions.
+Local, CI, and hosted demo environments should use consistent application containers and configuration conventions.
 
 Environment-specific differences should be expressed through configuration rather than separate application builds.
 
@@ -155,7 +155,7 @@ flowchart TB
     User[Browser]
 
     subgraph AWS["AWS Hosted Demo"]
-        ALB[Application Load Balancer]
+        ALB["CloudFront and a private load balancer"]
 
         subgraph ECS["ECS Fargate"]
             API[OpsPilot API]
@@ -293,7 +293,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: >
         Host=postgres;Port=5432;Database=opspilot;
-        Username=opspilot;Password=${POSTGRES_PASSWORD}
+        Username=opspilot_app;Password=${POSTGRES_APP_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -321,7 +321,7 @@ services:
       DOTNET_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: >
         Host=postgres;Port=5432;Database=opspilot;
-        Username=opspilot;Password=${POSTGRES_PASSWORD}
+        Username=opspilot_app;Password=${POSTGRES_APP_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -334,8 +334,9 @@ services:
       POSTGRES_DB: opspilot
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
     volumes:
-      # Creates the opspilot role: owner of the database, not a superuser (SECURITY 13.1).
+      # Creates the two roles: the owner, and the one of the API and the Worker (ADR 0046).
       - ./deploy/docker/postgres:/docker-entrypoint-initdb.d:ro
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -786,6 +787,8 @@ Database changes should follow an expand-and-contract approach when compatibilit
 
 Avoid migrations that make rollback impossible unless explicitly documented.
 
+An installation from before 2026-12-30 has no second database role (ADR 0046). Add `POSTGRES_APP_PASSWORD` to `.env` and run `deploy/docker/postgres/init-app-role.sh` once before the new version starts. `./setup.sh` does both on a single computer. The guide has the steps for a server.
+
 When you update from a version without AI analysis, stop every old Worker before you start a new one. An old Worker takes an analysis job, does nothing and marks the investigation as completed.
 
 ### 7.12 Rollback
@@ -818,131 +821,63 @@ It must be:
 
 ### 8.2 Selected AWS Services
 
+The reasons are in ADR 0047, the files in `deploy/terraform`. Region: Stockholm (`eu-north-1`).
+
 | Service | Responsibility |
 |---|---|
-| Amazon ECS Fargate | Run API and Worker containers |
-| Application Load Balancer | Public HTTP/HTTPS entry point |
-| Amazon RDS PostgreSQL | Application database |
-| Amazon ECR | Container image registry |
-| AWS Secrets Manager | Runtime secrets |
-| Amazon CloudWatch | Logs, metrics, and alarms |
-| AWS Certificate Manager | TLS certificates |
-| Amazon VPC | Network isolation |
-| AWS IAM | Service permissions |
-| Terraform | Infrastructure provisioning |
-| GitHub Actions | CI/CD automation |
-
-The exact service configuration and sizing should be finalized after the first deployment.
+| Amazon CloudFront | Public HTTPS address (`*.cloudfront.net`) |
+| Network Load Balancer | Private entry point to the API |
+| Amazon ECS Fargate | Run the API and the Worker, one container each (0.25 vCPU, 512 MB, ARM) |
+| Amazon RDS PostgreSQL | Application database (`db.t4g.micro`, 20 GB) |
+| Amazon ECR | Container image registry with a scan of each image |
+| AWS Secrets Manager | Database passwords and the encryption key |
+| Amazon CloudWatch | Logs, kept for 7 days |
+| Amazon S3 | State of Terraform |
+| AWS Budgets | Emails when the costs approach the limit |
 
 ### 8.3 Network Architecture
 
-Recommended network layout:
-
 ```mermaid
 flowchart TB
-    Internet[Internet]
+    Visitor[Visitor] -->|HTTPS| CF[CloudFront]
 
-    subgraph VPC["AWS VPC"]
-        subgraph Public["Public Subnets"]
-            ALB[Application Load Balancer]
+    subgraph VPC["AWS network"]
+        NLB["Load balancer, private<br>own networks"]
+        subgraph Tasks["Container networks"]
+            API[API]
+            Worker[Worker]
+            Setup["Database setup<br>once per deployment"]
         end
-
-        subgraph Private["Private Application Subnets"]
-            API[ECS API Service]
-            Worker[ECS Worker Service]
-        end
-
-        subgraph Database["Private Database Subnets"]
-            RDS[(RDS PostgreSQL)]
-        end
+        RDS[("PostgreSQL<br>own networks, no way to the internet")]
     end
 
-    Internet --> ALB
-    ALB --> API
-    API --> RDS
-    Worker --> RDS
+    CF -->|private origin| NLB
+    NLB --> API
+    API -->|TLS| RDS
+    Worker -->|TLS| RDS
+    Setup -->|TLS| RDS
 ```
 
-Network rules:
-
-- ALB accepts public HTTPS traffic.
-- API accepts traffic only from the ALB security group.
-- Worker has no public inbound access.
-- RDS accepts database traffic only from authorized application security groups.
-- Database instances must not have public accessibility enabled.
-- Outbound connectivity should be restricted where practical.
-
-NAT gateways and VPC endpoints introduce cost and complexity.
-
-The initial architecture should choose the simplest secure outbound connectivity model that supports the required AWS services and external AI provider access.
-
-Do not introduce multiple NAT gateways or advanced networking components without a demonstrated requirement.
+- The load balancer accepts connections only from CloudFront and has no public address.
+- The API accepts connections only from the load balancer. The Worker accepts none.
+- The database accepts connections only from the application and has no public address.
+- The containers have public addresses for outgoing traffic to AWS, on port 443 only. There is no NAT gateway.
+- The API trusts forwarded headers only from the two networks of the load balancer, where nothing else runs. CloudFront appends the address of the visitor as the last entry of `X-Forwarded-For` and sets `X-Forwarded-Proto` to `https`.
+- CloudFront answers 404 for `/health`.
 
 ### 8.4 ECS Services
 
-The hosted demo should use separate ECS services:
-
-**API Service**
-
-- Runs the ASP.NET Core API.
-- Receives traffic from the ALB.
-- Scales independently from the Worker.
-- Uses health checks.
-- Receives only required secrets and configuration.
-
-**Worker Service**
-
-- Runs background processing.
-- Does not expose a public HTTP endpoint unless required for internal health reporting.
-- Processes PostgreSQL-backed jobs.
-- Uses independent resource limits.
-- Supports graceful shutdown.
-
-Both services use the same application release version.
+The API and the Worker are separate services with the same version. Their containers have a read-only file system, no Linux capabilities and no access to AWS. ECS checks `/health/live` inside the container, and the load balancer checks `/health/ready` of the API. After a failed start ECS goes back to the old version. The first deployment has none.
 
 ### 8.5 Database Deployment
 
-Use Amazon RDS for PostgreSQL.
-
-Recommended configuration:
-
-- Private database subnets.
-- Encryption at rest.
-- TLS for database connections.
-- Automated backups.
-- Restricted security group.
-- Credentials managed through AWS Secrets Manager.
-- Monitoring for storage, CPU, and connections.
-
-The initial demo can use a small database instance.
-
-Availability configuration should be chosen based on the actual availability requirements and budget.
-
-Do not assume production-grade multi-AZ deployment is necessary for an early portfolio demo.
+- Encrypted storage. The clients check the certificate of the server (`VerifyFull`) with the certificate file in the image.
+- AWS creates and keeps the password of the administrator. Only the task that prepares the database gets it (ADR 0046).
+- One backup day, no final snapshot and no protection against deletion: the demo holds nothing that a deployment does not write again. Do not copy these settings for real data.
 
 ### 8.6 Secrets Manager
 
-Store sensitive configuration in AWS Secrets Manager.
-
-Examples:
-
-- Database credentials.
-- Application encryption key.
-- Authentication signing key.
-
-ECS task roles should receive access only to the secrets required by that task.
-
-The API and Worker may require different permissions.
-
-Secrets must not be included in:
-
-- Docker images.
-- Terraform state as plaintext values.
-- GitHub repository files.
-- Application logs.
-- Container startup arguments visible to unauthorized users.
-
-Terraform state itself must be stored securely because infrastructure resources may contain sensitive metadata.
+Terraform creates the passwords of the two roles and the encryption key with write-only arguments, so they are neither in its state nor in a plan. ECS reads them when a container starts. The API and the Worker cannot read the password of the owner or of the administrator.
 
 ### 8.7 Synthetic Demo Data
 
@@ -982,6 +917,39 @@ The demo must not expose internal AWS infrastructure or integration credentials.
 
 The demo is an installation of its own with one workspace that all visitors share (ADR 0044). It is a recorded demo: visitors change nothing, and no AI is called. The limits for investigations and AI above matter only for a live demo, which also deletes investigations after a day.
 
+### 8.9 Procedure
+
+Creating the demo costs about 2 US dollars a day before tax until it is removed. Only the owner starts these steps.
+
+**Once for the AWS account.** Use an account that holds nothing else, and an administrator sign-in on your own computer, never a stored access key in GitHub:
+
+1. In GitHub create the environments `demo-infrastructure` and `demo`. For both, add yourself as the required reviewer and allow only the branch `main`. Do this first: AWS trusts these names, and GitHub creates a missing environment without protection.
+2. The first apply has no bucket for its state yet, so it starts with a local one:
+
+   ```bash
+   cd deploy/terraform/base
+   printf 'terraform {\n  backend "local" {}\n}\n' > first_override.tf
+   terraform init -lockfile=readonly
+   terraform apply -var budget_email=YOU@EXAMPLE.COM
+   bucket=$(terraform output -raw state_bucket)
+   rm first_override.tf
+   terraform init -lockfile=readonly -migrate-state -backend-config="bucket=$bucket"
+   ```
+
+   The last command asks whether to copy the state. Answer `yes`, and then delete the local `terraform.tfstate` files. Git ignores them.
+3. Add the repository variable `AWS_ACCOUNT_ID`. It is no secret.
+4. Start one of the two workflows from another branch: GitHub must refuse it. Start it from `main`: it must stop and wait for your approval. If it does not, do not continue. Approvals need a public repository or a paid GitHub plan.
+
+**Create, deploy, remove.**
+
+1. Start the workflow **AWS setup of the demo** with `create or change`. Approve the first job, read its plan, and approve the second.
+2. Start **Deploy the demo**. It takes the newest commit of `main` and stops if its checks have not passed. It ends with `deploy/demo/check-public.sh` against the public address.
+3. Check two visitors: run `bash deploy/demo/check-public.sh https://ADDRESS` on your computer, and sign in from a phone without Wi-Fi within the same minute. The phone must not be limited.
+4. Look at the scans of the first deployment. A warning that an image cannot be scanned means that the check does not protect it.
+5. Start **AWS setup of the demo** with `remove`, and look in the billing console a day later. The storage, the images and the alert of `base` stay and cost a few cents a month. The run must end green. If it stops at the network, CloudFront may not have released it yet: run `remove` again. If that fails too, delete the security group that CloudFront left in the network, and repeat.
+
+**Go back.** Start **Deploy the demo** with the 40 characters of an older commit. Its images exist for the last five versions, otherwise they are built again. The database is not changed back. If the old version does not fit it, remove the demo and create it again.
+
 ---
 
 ## 9. Environment Strategy
@@ -992,12 +960,9 @@ OpsPilot should use a small number of clearly defined environments.
 |---|---|---|
 | Local | Development | Docker Compose |
 | Test / CI | Automated tests | Ephemeral containers and test services |
-| Staging / Demo | Deployment validation | AWS |
-| Production Demo | Public portfolio demo | AWS |
+| Demo | Trial of the deployment and public demo | AWS |
 
-The hosted demo may initially use a single AWS environment for staging and public access.
-
-Separate AWS accounts are preferable for stronger isolation but are not mandatory for the first implementation.
+There is no staging (D-55). The demo has an AWS account that holds nothing else.
 
 ### 9.1 Environment Configuration
 
@@ -1302,7 +1267,7 @@ Do not enable expensive infrastructure features without a clear requirement.
 
 ### 12.3 Demo Availability
 
-The hosted demo may be configured to run continuously or during selected periods.
+Decided 2026-12-30 (D-47): the hosted demo runs only for a trial. The demo on the website is always available.
 
 If cost becomes a concern, infrastructure automation may support controlled shutdown and startup.
 
@@ -1346,7 +1311,7 @@ Database persistence and backup requirements must be considered before schedulin
 - [ ] Secrets Manager permissions follow least privilege.
 - [ ] ECR repositories have lifecycle policies.
 - [ ] AWS resources use appropriate encryption.
-- [ ] ALB security group allows only required traffic.
+- [ ] The load balancer is private and accepts only CloudFront.
 - [ ] Database security group accepts only application traffic.
 - [ ] GitHub Actions uses OIDC federation.
 - [ ] Terraform state is protected.
@@ -1497,7 +1462,7 @@ Recommended implementation sequence:
 11. Create AWS Terraform foundation.
 12. Provision VPC, security groups, ECR, and RDS.
 13. Deploy API and Worker to ECS Fargate.
-14. Configure ALB and TLS.
+14. Configure CloudFront, the load balancer and TLS.
 15. Configure Secrets Manager and IAM roles.
 16. Add CloudWatch logging and alarms.
 17. Implement GitHub Actions deployment workflow.
@@ -1540,12 +1505,12 @@ The following decisions should be finalized during implementation:
 
 1. Should the initial self-hosted release include Grafana, or only Prometheus and Loki?
 2. Should PostgreSQL be bundled in the default Compose deployment or support an external database from the beginning?
-3. Should the hosted demo use a single ECS service for the API and a separate service for the Worker from the first deployment?
+3. Decided (ADR 0047): yes, one service each.
 4. Decided (D-49): the hosted demo uses no AI provider.
-5. What are the initial CPU and memory limits for the hosted demo?
-6. Should the demo be continuously available or use scheduled availability?
+5. Decided (ADR 0047): 0.25 vCPU and 512 MB for each container.
+6. Decided (D-47): neither. The demo on AWS is a trial that is created and removed.
 7. Which reverse proxy should be recommended for self-hosted installations?
-8. What backup retention policy is appropriate for the public demo?
+8. Decided (ADR 0047): one day, because the demo holds nothing that must survive.
 9. Should the first self-hosted release support HTTPS configuration directly, or require an external reverse proxy?
 
 These decisions should be documented as ADRs when they materially affect the architecture.
@@ -1571,7 +1536,8 @@ These decisions should be documented as ADRs when they materially affect the arc
 
 - Amazon ECS: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html
 - AWS Fargate: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html
-- Application Load Balancer: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html
+- Network Load Balancer: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html
+- CloudFront with a private origin: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html
 - Amazon RDS for PostgreSQL: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html
 - Amazon ECR: https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html
 - AWS Secrets Manager: https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html

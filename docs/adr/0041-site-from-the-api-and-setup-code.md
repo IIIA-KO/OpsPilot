@@ -9,7 +9,7 @@ The site needs a place to live, and the sign-in cookie works best when the site 
 
 ## Decision
 
-- **One container, one address.** The API image contains the built site and serves it. There is no CORS setting to get wrong and no further container to run. Where the hosted demo keeps the site is decided in Phase 8.
+- **One container, one address.** The API image contains the built site and serves it. There is no CORS setting to get wrong and no further container to run. The hosted demo does the same (ADR 0047).
 - **The API's own paths win.** The page is returned only for a `GET` or `HEAD` of a path without a file extension that no endpoint handles. A wrong address below `/api`, `/health`, `/openapi` or `/scalar` stays a `404`.
 - **A strict content policy.** Scripts, styles, fonts and requests may come only from the same address, and no other site may show OpsPilot in a frame. Fonts are part of the site, so a browser contacts nobody else.
 - **A one-time setup code.** The operator runs `create-setup-code` on the server and types the code into the setup page. It is random, valid for 24 hours and stored only as a hash. A new code replaces the old one.

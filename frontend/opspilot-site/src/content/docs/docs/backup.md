@@ -66,7 +66,7 @@ Try a restore on another computer before you need it.
 ## Install a new version
 
 1. Save the database and the key.
-2. Get the new code, for example with `git pull`.
+2. Get the new code, for example with `git pull`. If your version is from before 30 December 2026, now [add the second database account](#add-the-second-database-account).
 3. Build and start it:
 
    ```bash
@@ -77,6 +77,20 @@ Try a restore on another computer before you need it.
    `migrate` updates the database first. The API and the Worker start only if that worked.
 
 4. Sign in, open **Integrations** and choose **Test connection** for one data source.
+
+### Add the second database account
+
+This is needed once, for an installation from before 30 December 2026. Since then OpsPilot works with an account that can only read and write rows, and the account that owns the tables is used only for updates. If you use `./setup.sh` to start OpsPilot, it does this for you.
+
+Do it after you have the new code and before you start it:
+
+```bash
+./setup.sh prepare
+docker compose up -d --wait postgres
+docker compose exec postgres bash /docker-entrypoint-initdb.d/init-app-role.sh
+```
+
+The first command adds `POSTGRES_APP_PASSWORD` to `.env`. Save the new `.env` with your backup, and continue with step 3 above.
 
 ## Go back to an old version
 

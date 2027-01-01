@@ -112,7 +112,7 @@ public abstract class AccountTest : DatabaseTest
     }
 
     private protected Task<int> RejectAuditRowsAsync() =>
-        this.Host.QueryAsync(context => context.Database.ExecuteSqlRawAsync(
+        this.Host.AsOwnerAsync(context => context.Database.ExecuteSqlRawAsync(
             """
             CREATE FUNCTION reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'rejected'; END $$;
             CREATE TRIGGER reject_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION reject_audit();

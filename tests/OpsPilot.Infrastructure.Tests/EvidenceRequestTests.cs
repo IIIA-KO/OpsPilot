@@ -565,14 +565,13 @@ public sealed class EvidenceRequestTests : DatabaseTest
         await this.AnalyzeAsync();
         int fixedItems = (await this.ItemsAsync(id)).Count(x => x.RequestId is null);
 
-        await this.Host.QueryAsync(async context =>
+        await this.Host.AsOwnerAsync(async context =>
         {
-            IMigrator migrator = context.GetService<IMigrator>();
-            await migrator.MigrateAsync("20261228205355_AddAIProviders", Token);
-            await migrator.MigrateAsync(cancellationToken: Token);
+            await context.GetService<IMigrator>().MigrateAsync("20261228205355_AddAIProviders", Token);
 
             return true;
         });
+        await PostgresDatabase.MigrateAsync(this.Host.ConnectionString, Token);
 
         Assert.Equal(fixedItems, (await this.ItemsAsync(id)).Length);
         Assert.Equal(AnalysisRequestPurpose.Analysis, Assert.Single(await this.CallsAsync(id)).Purpose);

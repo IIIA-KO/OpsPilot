@@ -106,9 +106,9 @@ Recommended technologies:
 | Infrastructure as Code | Terraform |
 | AWS authentication | GitHub Actions OIDC |
 | Application monitoring | CloudWatch |
-| Dependency scanning | Dependabot |
+| Dependency scanning | `dotnet list package --vulnerable`, `pnpm audit` |
 | Code scanning | GitHub CodeQL |
-| Container scanning | Trivy or an AWS-native scanning solution |
+| Container scanning | Amazon ECR |
 
 The exact tool versions must be selected and pinned during implementation.
 
@@ -156,22 +156,7 @@ Characteristics:
 
 ### 4.3 Staging environment
 
-Purpose:
-
-- Validate release candidates.
-- Test deployment behavior.
-- Verify AWS infrastructure.
-- Perform smoke and end-to-end tests.
-
-Characteristics:
-
-- Runs in AWS.
-- Uses isolated resources.
-- Uses synthetic telemetry only.
-- Uses non-production credentials.
-- Mirrors the production-like deployment topology where practical.
-
-For a solo developer, staging may initially be a temporary deployment rather than an always-running environment.
+Decided 2026-12-30 (D-55): there is none. The hosted demo is itself a trial that is created, tested and removed (ADR 0047).
 
 ### 4.4 Hosted demo environment
 
@@ -212,19 +197,14 @@ Main Branch
 Build Immutable Artifacts
       |
       v
-Staging Deployment
-      |
-      v
-Smoke Tests
-      |
-      v
 Manual Approval
       |
       v
 Hosted Demo Deployment
+      |
+      v
+Smoke Tests
 ```
-
-For the initial MVP, staging and hosted demo may share infrastructure only if their application data, configuration, and access controls remain appropriately separated.
 
 ## 5. Repository and Branch Strategy
 
@@ -302,22 +282,17 @@ Do not introduce complex release automation solely to enforce commit formatting.
 
 The CI pipeline should be divided into logical jobs.
 
-Suggested workflow structure:
+| Workflow | Runs | Does |
+|---|---|---|
+| `ci.yml` | Pull requests, `main` | Everything in §6.1. It has no secrets and can only read the repository |
+| `security.yml` | Pull requests, `main`, every Monday | CodeQL and known vulnerabilities of packages |
+| `website.yml` | `main`, when the website changed | Builds, tests and publishes the website to GitHub Pages |
+| `demo-infrastructure.yml` | By hand | Shows a Terraform plan and applies it after an approval |
+| `demo-deploy.yml` | By hand, after an approval | Builds and scans the images, prepares the database, starts the version and checks it |
 
-```text
-.github/workflows/
-├── ci.yml
-├── codeql.yml
-├── dependency-review.yml
-├── docker.yml
-├── deploy-staging.yml
-├── deploy-demo.yml
-└── scheduled-maintenance.yml
-```
+`website.yml` works after the source of GitHub Pages is set to "GitHub Actions" once in the repository settings.
 
-Not every workflow needs to exist from the first commit.
-
-Start with a single CI workflow and split it when the pipeline becomes difficult to maintain.
+The Terraform tests (`deploy/terraform/demo/tests`) use a fake AWS, so they need no account. Dependabot is not set up: the weekly check reports vulnerable packages, and updates are made by hand.
 
 ### 6.1 Pull request pipeline
 
@@ -718,10 +693,11 @@ Do not allow arbitrary branches or pull request workflows to assume production d
 
 Use GitHub Environments for deployment protection.
 
-Suggested environments:
+Environments:
 
-- `staging`
+- `demo-infrastructure`
 - `demo`
+- `github-pages`
 
 Environment protection may include:
 
@@ -837,14 +813,7 @@ The deployment must ensure:
 
 ### 13.4 Frontend deployment
 
-The frontend may be deployed as:
-
-- A separate container behind the ALB.
-- Static assets served through an AWS hosting solution.
-
-The initial implementation should select the simplest deployment approach compatible with same-origin API communication and cookie-based authentication.
-
-Avoid introducing unnecessary infrastructure before the frontend deployment requirements are clear.
+The API image contains the site (ADR 0041), so it needs no deployment of its own. The website is separate and goes to GitHub Pages (ADR 0047).
 
 ### 13.5 Service stability
 
@@ -892,6 +861,8 @@ If migration execution fails:
 Do not assume that rolling back the application automatically rolls back the database schema.
 
 ### 14.3 Migration permissions
+
+Built (ADR 0046): `migrate` uses the owner of the database, the API and the Worker a role that can only read and write rows.
 
 Use a database identity with only the permissions required for migration execution.
 
@@ -955,7 +926,7 @@ ECS deployments should use immutable task definition revisions and image referen
 
 A rollback should restore the previously validated application revision.
 
-Rollback must not rely on rebuilding old source code.
+Rollback must not rely on rebuilding old source code. The demo is an exception: if the image of an old commit is gone, the workflow builds it again.
 
 ### 16.2 Database rollback
 
@@ -1432,8 +1403,6 @@ Recommended practices:
 
 - Use GitHub-hosted runners for ordinary CI.
 - Use local containers for integration tests.
-- Avoid always-running staging infrastructure when unnecessary.
-- Deploy staging on demand where practical.
 - Keep demo resource limits explicit.
 - Avoid running paid AI evaluations on every pull request.
 - Use synthetic telemetry.
@@ -1468,7 +1437,7 @@ Implement CI/CD incrementally.
 
 ### Phase 3: Security automation
 
-- Configure Dependabot.
+- Check packages for known vulnerabilities.
 - Configure CodeQL.
 - Add dependency review.
 - Add container scanning.
@@ -1536,13 +1505,13 @@ The CI/CD implementation is considered complete when:
 
 The following decisions should be finalized during implementation:
 
-1. Should staging be permanently deployed or created on demand?
-2. **Decided 2026-12-29 for self-hosting:** neither; the API image contains the site (ADR 0041). Open for the hosted demo (D-48).
-3. Should E2E tests run on every pull request or only on main branch and release workflows?
-4. Which container scanning solution should be used?
-5. Should GitHub Environments require manual approval for every demo deployment?
-6. Should Terraform deployment and application deployment use separate workflows?
-7. Should Docker images be published on every merge or only for tagged releases?
+1. **Decided 2026-12-30:** neither, there is no staging (D-55).
+2. **Decided 2026-12-29 for self-hosting:** neither; the API image contains the site (ADR 0041). The hosted demo does the same, and the website is on GitHub Pages (ADR 0047).
+3. **Decided 2026-12-30:** on every pull request.
+4. **Decided 2026-12-30:** the scan of Amazon ECR, before a deployment.
+5. **Decided 2026-12-30:** yes (D-55).
+6. **Decided 2026-12-30:** yes (D-55).
+7. **Decided 2026-12-30 for the demo:** only by a deployment. Open for self-hosted releases.
 8. Should the repository use Conventional Commits?
 9. Should release notes be generated automatically?
 10. Which deployment rollback operations can safely be automated?

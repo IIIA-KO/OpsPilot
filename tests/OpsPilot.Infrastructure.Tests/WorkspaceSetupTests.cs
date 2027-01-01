@@ -161,7 +161,7 @@ public sealed class WorkspaceSetupTests : AccountTest
     }
 
     private Task<int> EmptyInstallationAsync() =>
-        this.Host.QueryAsync(context =>
+        this.Host.AsOwnerAsync(context =>
             context.Database.ExecuteSqlRawAsync("TRUNCATE workspaces, users, audit_events CASCADE", Token));
 
     private async Task<string> CodeAsync() => Assert.IsType<IssuedSetupCode>((await this.CreateCodeAsync()).Value).Code;

@@ -31,6 +31,12 @@ Start the demo. The first start builds the images and takes a few minutes:
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 ```
 
+If you used this demo before 30 December 2026, remove its old database once and start it again. This deletes only the demo:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml down --volumes
+```
+
 Open [http://localhost:8081](http://localhost:8081) and choose **Try the demo**.
 
 :::caution

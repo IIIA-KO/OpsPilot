@@ -38,6 +38,9 @@ internal sealed class EvidenceRepository : IEvidenceRepository
         return await this._context.Evidence
             .AsNoTracking()
             .Where(x => x.WorkspaceId == workspaceId && x.InvestigationId == investigationId)
+            // The first copy of a repeated line is used, and the site has to choose the same one.
+            .OrderBy(x => x.EventTimestamp ?? x.CollectedAt)
+            .ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
     }
 

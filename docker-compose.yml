@@ -23,10 +23,11 @@ x-healthcheck: &healthcheck
   retries: 3
   start_period: 10s
 
-# POSTGRES_PASSWORD has no default. Use a password without ";" or quotes (for example: openssl rand -hex 24).
+# The passwords have no default. Use passwords without ";" or quotes (for example: openssl rand -hex 24).
+# This role can only read and write rows. The role that owns the database is for "migrate" and the postgres container.
 x-connection-string: &database
   ConnectionStrings__DefaultConnection: >-
-    Host=postgres;Port=5432;Database=opspilot;Username=opspilot;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD};Maximum Pool Size=30
+    Host=postgres;Port=5432;Database=opspilot;Username=opspilot_app;Password=${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD, see .env.example};Maximum Pool Size=30
 
 # What the operator allows. The API and the Worker need the same values: the API checks a provider when a workspace
 # saves it, the Worker when it sends evidence. A setting without a value here comes from .env, and is not set at all
@@ -61,6 +62,7 @@ services:
       POSTGRES_DB: opspilot
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD, see .env.example}
     volumes:
       - ./deploy/docker/postgres:/docker-entrypoint-initdb.d:ro
       - postgres_data:/var/lib/postgresql/data
@@ -85,7 +87,9 @@ services:
     pull_policy: never
     command: ["migrate"]
     restart: "no"
-    environment: *database
+    environment:
+      ConnectionStrings__DefaultConnection: >-
+        Host=postgres;Port=5432;Database=opspilot;Username=opspilot;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD};Maximum Pool Size=30
     depends_on:
       postgres:
         condition: service_healthy

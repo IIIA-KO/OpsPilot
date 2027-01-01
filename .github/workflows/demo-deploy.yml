@@ -1,0 +1,131 @@
+name: Deploy the demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Commit to deploy, all 40 characters. Empty: the newest one. An older one goes back."
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-north-1
+  NAME: opspilot-demo
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    # The containers run on ARM, which costs less.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    environment: demo
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Choose the version
+        env:
+          VERSION: ${{ inputs.version || github.sha }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give the 40 characters of a commit."; exit 1; }
+          # GitHub also serves commits of forks under the address of this repository.
+          git merge-base --is-ancestor "$VERSION" HEAD || { echo "::error::This commit is not on main."; exit 1; }
+          git checkout --quiet "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Require the checks of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$VERSION" --status success --json databaseId --jq length)
+          [ "$passed" -gt 0 ] || { echo "::error::The workflow Checks has not passed for this commit on main."; exit 1; }
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/opspilot-demo-github-deploy
+          mask-aws-account-id: true
+      - id: registry
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Build and push the images
+        env:
+          REGISTRY: ${{ steps.registry.outputs.registry }}
+        run: |
+          missing=()
+          for image in api worker database; do
+            aws ecr describe-images --repository-name "$NAME/$image" --image-ids "imageTag=$VERSION" > /dev/null 2>&1 || missing+=("$image")
+          done
+          [ ${#missing[@]} -gt 0 ] || { echo "The images of this version exist."; exit 0; }
+          docker build --quiet --file deploy/docker/api.Dockerfile --tag opspilot-api:dev .
+          docker build --quiet --file deploy/docker/worker.Dockerfile --tag opspilot-worker:dev .
+          for image in "${missing[@]}"; do
+            # With a provenance record the tag would point to a list, which Amazon ECR does not scan.
+            docker build --quiet --provenance=false --sbom=false --file deploy/docker/aws.Dockerfile --target "$image" --tag "$REGISTRY/$NAME/$image:$VERSION" .
+            docker push --quiet "$REGISTRY/$NAME/$image:$VERSION"
+          done
+      - name: Look for critical vulnerabilities
+        run: |
+          for image in api worker database; do
+            status=IN_PROGRESS
+            for ((i = 0; i < 30; i++)); do
+              aws ecr describe-image-scan-findings --repository-name "$NAME/$image" --image-id "imageTag=$VERSION" > scan.json 2> scan.err || echo '{}' > scan.json
+              status=$(jq -r '.imageScanStatus.status // "IN_PROGRESS"' scan.json)
+              [[ "$status" == IN_PROGRESS || "$status" == PENDING ]] || break
+              sleep 10
+            done
+            case "$status" in
+              COMPLETE | ACTIVE)
+                critical=$(jq '.imageScanFindings.findingSeverityCounts.CRITICAL // 0' scan.json)
+                echo "$image: $critical critical"
+                [ "$critical" = 0 ] || { echo "::error::The image $image has critical vulnerabilities. See them in Amazon ECR."; exit 1; }
+                ;;
+              UNSUPPORTED_IMAGE) echo "::warning::Amazon ECR cannot scan the operating system of the image $image." ;;
+              *) cat scan.err; echo "::error::The scan of the image $image ended with $status."; exit 1 ;;
+            esac
+          done
+      - name: Prepare the database and start the version
+        run: |
+          register() {
+            aws ecs describe-task-definition --task-definition "$NAME-$1" --query taskDefinition |
+              jq --arg tag "$VERSION" '
+                .containerDefinitions[].image |= sub(":[^:/]*$"; ":" + $tag)
+                | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' > "$1.json"
+            aws ecs register-task-definition --cli-input-json "file://$1.json" --query taskDefinition.taskDefinitionArn --output text
+          }
+
+          setup=$(register setup)
+          network=$(aws ecs describe-services --cluster "$NAME" --services worker --query 'services[0].networkConfiguration' --output json)
+          task=$(aws ecs run-task --cluster "$NAME" --launch-type FARGATE --task-definition "$setup" \
+            --network-configuration "$network" --query 'tasks[0].taskArn' --output text)
+          [ "$task" != None ] || { echo "::error::AWS did not start the setup of the database."; exit 1; }
+          aws ecs wait tasks-stopped --cluster "$NAME" --tasks "$task"
+          aws ecs describe-tasks --cluster "$NAME" --tasks "$task" --query 'tasks[0]' > task.json
+          jq -r '"Setup: \(.stoppedReason)", (.containers[] | "\(.name): exit code \(.exitCode // "none")")' task.json
+          jq -e '[.containers[] | .exitCode == 0] | all' task.json > /dev/null || { echo "::error::The setup of the database failed. The old version keeps running."; exit 1; }
+
+          for service in worker api; do
+            aws ecs update-service --cluster "$NAME" --service "$service" --desired-count 1 \
+              --task-definition "$(register "$service")" --query service.serviceName --output text
+          done
+          aws ecs wait services-stable --cluster "$NAME" --services worker api
+
+          # After a failed start AWS goes back to the old version, and that is stable too.
+          for service in worker api; do
+            running=$(aws ecs describe-services --cluster "$NAME" --services "$service" --query 'services[0].taskDefinition' --output text)
+            aws ecs describe-task-definition --task-definition "$running" --query 'taskDefinition.containerDefinitions[0].image' --output text |
+              grep -q ":$VERSION$" || { echo "::error::The new $service did not start. The reason is in CloudWatch. If there was an old version, it is running again."; exit 1; }
+          done
+      - name: Check the public address
+        run: |
+          domain=$(aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='OpsPilot demo'].DomainName | [0]" --output text)
+          bash deploy/demo/check-public.sh "https://$domain"
+          echo "The demo runs at https://$domain" >> "$GITHUB_STEP_SUMMARY"

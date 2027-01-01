@@ -1106,8 +1106,7 @@ The documents in `docs/` are specifications for building OpsPilot. They are not 
 
 ## Open Points
 
-- Links to the source code and the installation guide help others only when the repository is public. The owner decides when.
-- Where the site is hosted is decided with Phase 8 (D-48).
+- Decided 2026-12-30: the repository is public, and the website goes to GitHub Pages (ADR 0047).
 
 ---
 
@@ -1119,57 +1118,61 @@ Deploy the hosted demonstration environment to AWS using Infrastructure as Code.
 
 The deployment must be repeatable and reasonably inexpensive.
 
+**Decided 2026-12-30 (ADR 0046, 0047):** the website with the demo in the browser goes to GitHub Pages. The demo on AWS is a trial: created with Terraform, tested and removed. The API and the Worker get their own database account.
+
 ## Entry Gate
 
 Phase 8 must not deploy anything publicly until authentication is final, the development authentication mechanism is disabled, workspace isolation is tested on every endpoint, and the SSRF and credential controls from Phase 3 are in place (D-18). The load balancer must be a trusted proxy (`ReverseProxy:TrustedProxies` or `ReverseProxy:TrustedNetworks`), shown by a test with two client addresses: otherwise all visitors of the demo share one limit (CONFIGURATION §18.3).
 
 ## Tasks
 
+A checked box means that the code exists and was tested without AWS. The open boxes need the trial.
+
 ### 8.1. AWS Foundation
 
-- [ ] Select an AWS region.
-- [ ] Define environment configuration.
-- [ ] Configure IAM roles.
-- [ ] Configure network infrastructure.
-- [ ] Define security groups.
-- [ ] Configure secrets management.
-- [ ] Configure logging.
+- [x] Select an AWS region.
+- [x] Define environment configuration.
+- [x] Configure IAM roles.
+- [x] Configure network infrastructure.
+- [x] Define security groups.
+- [x] Configure secrets management.
+- [x] Configure logging.
 
 ### 8.2. Terraform
 
-- [ ] Create Terraform project.
-- [ ] Define networking.
-- [ ] Define ECS cluster.
-- [ ] Define ECS task definitions.
-- [ ] Define ECS services.
-- [ ] Define Application Load Balancer.
-- [ ] Define RDS PostgreSQL.
-- [ ] Define CloudWatch log groups.
-- [ ] Define Secrets Manager secrets.
-- [ ] Define required IAM policies.
-- [ ] Configure Terraform state management.
+- [x] Create Terraform project.
+- [x] Define networking.
+- [x] Define ECS cluster.
+- [x] Define ECS task definitions.
+- [x] Define ECS services.
+- [x] Define load balancer (a private network load balancer behind CloudFront, ADR 0047).
+- [x] Define RDS PostgreSQL.
+- [x] Define CloudWatch log groups.
+- [x] Define Secrets Manager secrets.
+- [x] Define required IAM policies.
+- [x] Configure Terraform state management.
 
 Terraform state must not be committed to source control.
 
 ### 8.3. Application Deployment
 
-- [ ] Build API container image.
-- [ ] Build Worker container image.
+- [x] Build API container image.
+- [x] Build Worker container image.
 - [ ] Push images to Amazon ECR.
 - [ ] Deploy API service.
 - [ ] Deploy Worker service.
-- [ ] Configure database connectivity.
-- [ ] Configure health checks.
-- [ ] Configure deployment rollback behavior.
+- [x] Configure database connectivity.
+- [x] Configure health checks.
+- [x] Configure deployment rollback behavior.
 
 ### 8.4. Public Access
 
-- [ ] Configure HTTPS.
-- [ ] Configure DNS.
-- [ ] Configure frontend hosting.
-- [ ] Configure API routing.
-- [ ] Configure CORS.
-- [ ] Configure demo access restrictions.
+- [x] Configure HTTPS.
+- [x] Configure DNS: not needed, CloudFront brings an address.
+- [x] Configure frontend hosting.
+- [x] Configure API routing.
+- [x] Configure CORS: not needed, the API serves the site (ADR 0041).
+- [x] Configure demo access restrictions.
 
 ### 8.5. CI/CD
 
@@ -1187,12 +1190,12 @@ Production deployment must require the appropriate approval mechanism.
 
 ### 8.6. Cost Controls
 
-- [ ] Set AWS budget alerts.
-- [ ] Configure resource limits.
-- [ ] Review RDS sizing.
-- [ ] Review ECS task sizing.
-- [ ] Avoid unnecessary NAT gateways where possible.
-- [ ] Configure log retention.
+- [x] Set AWS budget alerts.
+- [x] Configure resource limits.
+- [x] Review RDS sizing.
+- [x] Review ECS task sizing.
+- [x] Avoid unnecessary NAT gateways where possible.
+- [x] Configure log retention.
 - [ ] Review idle resource costs.
 
 ## Expected Deliverables
@@ -1211,7 +1214,7 @@ Production deployment must require the appropriate approval mechanism.
 - [ ] Secrets are supplied securely.
 - [ ] Application health checks work.
 - [ ] Deployment can be repeated.
-- [ ] CI/CD validates changes before deployment.
+- [ ] CI/CD validates changes before deployment. (Written, first run after the push.)
 - [ ] Hosted demo uses synthetic telemetry.
 - [ ] Budget monitoring is configured.
 

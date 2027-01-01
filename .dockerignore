@@ -5,6 +5,7 @@
 !Directory.Packages.props
 !src/
 !deploy/demo/telemetry/
+!deploy/docker/postgres/
 !frontend/opspilot-web/
 
 **/node_modules/

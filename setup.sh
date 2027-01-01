@@ -46,7 +46,15 @@ check_docker() {
 }
 
 has_password() {
-  [ -f .env ] && grep -Eq '^POSTGRES_PASSWORD=.' .env
+  [ -f .env ] && grep -Eq "^$1=." .env
+}
+
+add_password() {
+  [ -f .env ] || (umask 077 && cp .env.example .env)
+  local rest
+  rest="$(grep -v "^$1=" .env || true)"
+  printf '%s=%s\n%s\n' "$1" "$(openssl rand -hex 24)" "$rest" > .env
+  echo "Created $1 in .env"
 }
 
 has_database() {
@@ -58,18 +66,13 @@ has_database() {
 prepare() {
   command -v openssl > /dev/null || fail "openssl is not installed. Install it with your package manager."
 
-  if ! has_password; then
-    # PostgreSQL keeps the password of its first start, so a new one would lock OpsPilot out.
+  if ! has_password POSTGRES_PASSWORD; then
     has_database && fail "There is already a database, but .env has no password for it." \
       "Put the old password after POSTGRES_PASSWORD= in .env."
-    [ -f .env ] || (umask 077 && cp .env.example .env)
-    chmod 600 .env
-    local password rest
-    password="$(openssl rand -hex 24)"
-    rest="$(grep -v '^POSTGRES_PASSWORD=' .env || true)"
-    printf 'POSTGRES_PASSWORD=%s\n%s\n' "$password" "$rest" > .env
-    echo "Created a database password in .env"
+    add_password POSTGRES_PASSWORD
   fi
+  has_password POSTGRES_APP_PASSWORD || add_password POSTGRES_APP_PASSWORD
+  chmod 600 .env
 
   if [ ! -s "$key" ]; then
     has_database && fail "There is already a database, but $key is missing." \
@@ -91,6 +94,13 @@ create_code() {
 start() {
   check_docker
   prepare
+  if has_database; then
+    # A database from an older version has no role for the API and the Worker yet.
+    if ! compose up --detach --wait --wait-timeout 60 postgres ||
+      ! compose exec -T postgres bash /docker-entrypoint-initdb.d/init-app-role.sh > /dev/null; then
+      fail "The database did not start, or its roles could not be updated. The message above says why."
+    fi
+  fi
   echo "Starting OpsPilot. The first start builds it and takes a few minutes."
   compose up --detach --build --wait --wait-timeout 180 ||
     fail "OpsPilot did not start. The message above says why." \

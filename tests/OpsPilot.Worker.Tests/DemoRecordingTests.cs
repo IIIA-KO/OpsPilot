@@ -184,7 +184,7 @@ public sealed class DemoRecordingTests : IAsyncLifetime
         Guid id = await database.CreateInvestigationAsync();
         await database.ExecuteAsync("INSERT INTO audit_events (id, workspace_id, actor_type, action, outcome, created_at) SELECT gen_random_uuid(), id, 'User', 'Old', 'Success', now() - interval '900 days' FROM workspaces");
         Dictionary<string, string?> settings = this.Settings("Recorded");
-        settings["ConnectionStrings:DefaultConnection"] = database.ConnectionString;
+        settings["ConnectionStrings:DefaultConnection"] = database.ApplicationConnectionString;
 
         await using TestWorker worker = await TestWorker.StartAsync(database, extraSettings: settings);
         await Wait.UntilAsync(async () => await database.CountAsync("SELECT count(*) FROM audit_events WHERE action = 'Old'") == 0, "maintenance has run");

@@ -461,3 +461,11 @@ plan/
 
 # Docker secrets
 /secrets/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+*_override.tf

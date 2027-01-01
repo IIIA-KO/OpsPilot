@@ -1,8 +1,16 @@
-import { cpSync, existsSync, readFileSync, statSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AstroIntegration } from "astro";
+import { base } from "./settings";
 
 const built = fileURLToPath(new URL("../../opspilot-web/demo/dist", import.meta.url));
 const types: Record<string, string> = {
@@ -46,6 +54,26 @@ function answer(
   response.end(readFileSync(file));
 }
 
+// Pages link to "/docs/" and the like. This puts the folder of the site in front.
+function addFolder(dir: string): void {
+  for (const file of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
+    if (file.endsWith(".html")) {
+      const path = join(dir, file);
+      const page = readFileSync(path, "utf8");
+      writeFileSync(
+        path,
+        page.replace(
+          /(<[a-z][^<>]*?\s(?:href|src)=")(\/[^"]*)/g,
+          (whole, start: string, link: string) =>
+            link.startsWith("//") || link.startsWith(base)
+              ? whole
+              : `${start}${base.slice(0, -1)}${link}`,
+        ),
+      );
+    }
+  }
+}
+
 type DevServer = Parameters<
   NonNullable<AstroIntegration["hooks"]["astro:server:setup"]>
 >[0]["server"];
@@ -68,6 +96,9 @@ export const demo: AstroIntegration = {
     "astro:build:start": requireDemo,
     "astro:build:done": ({ dir }) => {
       cpSync(built, new URL("demo/", dir), { recursive: true });
+      if (base !== "/") {
+        addFolder(fileURLToPath(dir));
+      }
     },
   },
 };
