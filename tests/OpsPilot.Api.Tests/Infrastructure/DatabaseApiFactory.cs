@@ -10,6 +10,9 @@ public class DatabaseApiFactory : ApiFactory, IAsyncLifetime
     protected override string ConnectionString =>
         this._database?.ConnectionString ?? throw new InvalidOperationException("The database is not created yet.");
 
+    protected override string ApplicationConnectionString =>
+        this._database?.ApplicationConnectionString ?? throw new InvalidOperationException("The database is not created yet.");
+
     public virtual async ValueTask InitializeAsync()
     {
         this._database = await PostgresDatabase.CreateAsync();

@@ -23,8 +23,11 @@ The terminal is in another folder. Go to the folder that contains `docker-compos
 **"Set POSTGRES_PASSWORD"**
 The file `.env` is missing or has no password. `./setup.sh prepare` creates one.
 
+**"Set POSTGRES_APP_PASSWORD"**
+Your installation is older than the second database account. On a single computer run `./setup.sh`. On a server follow [Add the second database account](/docs/backup/#add-the-second-database-account).
+
 **"There is already a database, but .env has no password for it"**
-OpsPilot ran here before. Put the old `.env` back. If you do not need the old accounts and investigations, [remove them](/docs/install/#stop-start-and-remove) and start again. That needs any value as the password, for example `POSTGRES_PASSWORD=x ./setup.sh compose down --volumes`.
+OpsPilot ran here before. Put the old `.env` back. If you do not need the old accounts and investigations, [remove them](/docs/install/#stop-start-and-remove) and start again. That needs any value as the password, for example `POSTGRES_PASSWORD=x POSTGRES_APP_PASSWORD=x ./setup.sh compose down --volumes`.
 
 **"port is already allocated"**
 Another program uses the port. Stop it. For the additional ports you can also choose others in `.env`: `POSTGRES_PORT`, `PROMETHEUS_PORT`, `LOKI_PORT` and `SHOP_PORT`.

@@ -112,9 +112,10 @@ These are the same steps by hand:
 ```bash
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 24
+openssl rand -hex 24
 ```
 
-Write the printed password after `POSTGRES_PASSWORD=` in `.env`. Then create the key, start OpsPilot and create the setup code:
+Write the first printed password after `POSTGRES_PASSWORD=` in `.env` and the second after `POSTGRES_APP_PASSWORD=`. Then create the key, start OpsPilot and create the setup code:
 
 ```bash
 mkdir -p secrets && chmod 700 secrets

@@ -41,7 +41,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
         this._database = database;
         this._services = new ServiceCollection()
             .AddPersistence()
-            .Configure<PersistenceOptions>(options => options.ConnectionString = database.ConnectionString)
+            .Configure<PersistenceOptions>(options => options.ConnectionString = database.ApplicationConnectionString)
             .AddSingleton(new InvestigationOptions())
             .AddSingleton<ICurrentUser>(this)
             .AddScoped<WorkspaceAuthorization>()
@@ -55,6 +55,8 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
     public Guid UserId { get; } = Guid.Parse("0193f0a0-0000-7000-8000-000000000201");
 
     public string ConnectionString => this._database.ConnectionString;
+
+    public string ApplicationConnectionString => this._database.ApplicationConnectionString;
 
     public static async Task<TestDatabase> CreateAsync()
     {
@@ -223,8 +225,7 @@ internal sealed class TestDatabase : IAsyncDisposable, ICurrentUser
             await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var pooled = new NpgsqlConnection(this.ConnectionString);
-        NpgsqlConnection.ClearPool(pooled);
+        this._database.ClearPools();
     }
 
     public async ValueTask DisposeAsync()

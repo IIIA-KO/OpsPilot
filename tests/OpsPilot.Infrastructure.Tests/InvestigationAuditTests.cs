@@ -80,7 +80,7 @@ public sealed class InvestigationAuditTests : DatabaseTest
     public async Task FailedSave_ShouldLeaveNoAuditRow(string operation)
     {
         Guid id = (await this.Host.CreatedAsync()).Id;
-        await this.Host.QueryAsync(context => context.Database.ExecuteSqlRawAsync(
+        await this.Host.AsOwnerAsync(context => context.Database.ExecuteSqlRawAsync(
             """
             CREATE FUNCTION reject_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'rejected'; END $$;
             CREATE TRIGGER reject_change BEFORE INSERT OR UPDATE ON investigations

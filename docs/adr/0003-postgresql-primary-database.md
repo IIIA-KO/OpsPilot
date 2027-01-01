@@ -27,4 +27,4 @@ OpsPilot stores investigations, memberships and job state, and customers host it
 - Persistence tests need Docker, because they run against real PostgreSQL.
 - Upgrading OpsPilot means running the migration step first.
 - `xmin` ties concurrency handling to PostgreSQL.
-- For now the API, Worker and migration command share one role. It is not a superuser, but it owns the database and so keeps schema rights; splitting it is open as D-62.
+- The migration command uses the role that owns the database, the API and the Worker one that can only read and write rows (ADR 0046).

@@ -55,7 +55,7 @@ internal sealed class TestHost : IAsyncDisposable
             .AddAccountProvisioning()
             .AddSingleton<IPasswordHasher<UserRecord>>(this.Hasher)
             .AddSingleton<TimeProvider>(this.Clock)
-            .Configure<PersistenceOptions>(options => options.ConnectionString = database.ConnectionString)
+            .Configure<PersistenceOptions>(options => options.ConnectionString = database.ApplicationConnectionString)
             .ConfigureDbContext<OpsPilotDbContext>(options => options.AddInterceptors(this.Saves, this.Commands))
             .AddSingleton(new InvestigationOptions())
             .AddSingleton(new SensitiveDataRedactor([]))
@@ -151,6 +151,18 @@ internal sealed class TestHost : IAsyncDisposable
     }
 
     public Task<T> QueryAsync<T>(Func<OpsPilotDbContext, Task<T>> query) => this.RunAsync(query);
+
+    // The host runs with the role of the API, which may not change the schema.
+    public async Task<T> AsOwnerAsync<T>(Func<OpsPilotDbContext, Task<T>> action)
+    {
+        await using ServiceProvider services = new ServiceCollection()
+            .AddPersistence()
+            .Configure<PersistenceOptions>(options => options.ConnectionString = this.ConnectionString)
+            .BuildServiceProvider();
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+
+        return await action(scope.ServiceProvider.GetRequiredService<OpsPilotDbContext>());
+    }
 
     public Task<Result<InvestigationDetails>> CreateAsync(
         string title = "High API latency",

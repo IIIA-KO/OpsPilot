@@ -23,10 +23,12 @@ public class ApiFactory : WebApplicationFactory<Program>
     protected virtual string ConnectionString =>
         $"Host=127.0.0.1;Port=1;Database=unreachable;Username=unreachable;Password={UnreachablePassword};Timeout=2";
 
+    protected virtual string ApplicationConnectionString => this.ConnectionString;
+
     protected virtual Dictionary<string, string?> Settings() =>
         new()
         {
-            ["ConnectionStrings:DefaultConnection"] = this.ConnectionString,
+            ["ConnectionStrings:DefaultConnection"] = this.ApplicationConnectionString,
             ["DataProtection:KeysPath"] = this.KeysPath,
         };
 

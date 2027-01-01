@@ -32,7 +32,8 @@ Two underscores separate the parts of a name. OpsPilot checks the settings when 
 
 | Setting                                     | Default        | Meaning                                                                 |
 | ------------------------------------------- | -------------- | ----------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`                         | none, required | Password of the database. Letters and digits only                       |
+| `POSTGRES_PASSWORD`                         | none, required | Password of the account that owns the database. Letters and digits only |
+| `POSTGRES_APP_PASSWORD`                     | none, required | Password of the account that OpsPilot works with. Letters and digits    |
 | `Security__AiEndpoints__AllowedHosts__0`    | none           | A private host that may be used as an AI provider                       |
 | `Security__AiEndpoints__AllowedNetworks__0` | none           | The same for a network, such as `10.20.0.0/16`                          |
 | `AiLimits__MaximumTimeoutSeconds`           | 300            | Longest time that a provider may get for one answer                     |

@@ -45,7 +45,7 @@ internal sealed class TestWorker : IAsyncDisposable
         var logs = new LogCapture();
         Dictionary<string, string?> settings = new()
         {
-            ["ConnectionStrings:DefaultConnection"] = database.ConnectionString,
+            ["ConnectionStrings:DefaultConnection"] = database.ApplicationConnectionString,
             ["BackgroundJobs:PollingIntervalMilliseconds"] = "50",
             ["BackgroundJobs:HeartbeatIntervalSeconds"] = "1",
             ["BackgroundJobs:LeaseDurationSeconds"] = "30",

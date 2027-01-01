@@ -26,7 +26,8 @@ export E2E_KEY_FILE="$work/key"
 openssl rand -base64 32 | tr -d '\n' > "$E2E_KEY_FILE"
 chmod 644 "$E2E_KEY_FILE"
 POSTGRES_PASSWORD="$(openssl rand -hex 24)"
-export POSTGRES_PASSWORD
+POSTGRES_APP_PASSWORD="$(openssl rand -hex 24)"
+export POSTGRES_PASSWORD POSTGRES_APP_PASSWORD
 export Security__AiEndpoints__AllowedHosts__0=host.docker.internal
 export E2E_COMPOSE="docker compose -p $project --project-directory $(printf %q "$root") --env-file /dev/null \
 -f $(printf %q "$root/docker-compose.yml") -f $(printf %q "$root/$overlay") \
