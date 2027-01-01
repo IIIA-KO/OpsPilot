@@ -2,10 +2,11 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
 import { demo } from "./src/demo";
-import { siteUrl } from "./src/settings";
+import { base, siteUrl } from "./src/settings";
 
 export default defineConfig({
-  ...(siteUrl === undefined ? {} : { site: siteUrl }),
+  ...(siteUrl === undefined ? {} : { site: new URL(siteUrl).origin }),
+  base,
   trailingSlash: "always",
   integrations: [
     demo,
@@ -19,12 +20,16 @@ export default defineConfig({
         Header: "./src/components/DocsHeader.astro",
         MobileMenuFooter: "./src/components/Nothing.astro",
       },
-      plugins: [
-        starlightLinksValidator({
-          errorOnLocalLinks: false,
-          exclude: ["/demo/", "/demo/**"],
-        }),
-      ],
+      // It knows only links with the folder, which src/demo.ts adds after the build. e2e/ checks those.
+      plugins:
+        base === "/"
+          ? [
+              starlightLinksValidator({
+                errorOnLocalLinks: false,
+                exclude: ["/demo/", "/demo/**"],
+              }),
+            ]
+          : [],
       sidebar: [
         {
           label: "Start",

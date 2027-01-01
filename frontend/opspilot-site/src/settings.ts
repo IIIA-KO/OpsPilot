@@ -18,4 +18,6 @@ function address(name: "SITE_URL" | "SOURCE_URL"): string | undefined {
 }
 
 export const siteUrl = address("SITE_URL");
+// GitHub Pages serves a project from a folder: https://name.github.io/project/
+export const base = `${new URL(siteUrl ?? "https://localhost").pathname.replace(/\/$/, "")}/`;
 export const sourceUrl = address("SOURCE_URL");

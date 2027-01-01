@@ -5,6 +5,11 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { workspaceName } from "./names.ts";
 
+// The folder of the website, for example /project/ on GitHub Pages.
+const folder = new URL(process.env.SITE_URL ?? "https://localhost").pathname.replace(
+  /\/$/,
+  "",
+);
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 const incidents = readdirSync(local("answers"))
@@ -52,7 +57,7 @@ const pageForEveryAddress: Plugin = {
 
 export default defineConfig({
   root: local(".."),
-  base: "/demo/",
+  base: `${folder}/demo/`,
   appType: "mpa",
   plugins: [react(), tailwindcss(), pageForEveryAddress],
   build: {
