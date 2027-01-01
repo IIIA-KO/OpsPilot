@@ -75,6 +75,33 @@ public sealed class AuthenticationRateLimitTests : IClassFixture<InvestigationAp
     }
 
     [Fact]
+    public async Task Login_ShouldIgnoreAddressesThatTheClientInvented_WhenTheProxyAddsTheRealOne()
+    {
+        using WebApplicationFactory<Program> factory = this.Limited(("ReverseProxy:TrustedNetworks:0", "10.0.0.0/24"));
+        using Browser browser = await ClientAsync(factory, Proxy);
+        Guid id = await this._factory.AddUserAsync();
+
+        List<HttpStatusCode> statuses = [];
+        foreach (string chain in (string[])
+        [
+            "192.0.2.1, 198.51.100.21",
+            "192.0.2.2, 198.51.100.21",
+            "192.0.2.3, 10.0.0.9, 198.51.100.21",
+            "198.51.100.21, 198.51.100.22",
+        ])
+        {
+            browser.Headers["X-Forwarded-For"] = chain;
+            using HttpResponseMessage response = await AttemptAsync(browser, id);
+            statuses.Add(response.StatusCode);
+        }
+
+        Assert.Equal(
+            [HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests, HttpStatusCode.Unauthorized],
+            statuses
+        );
+    }
+
+    [Fact]
     public async Task ChangePassword_ShouldBeLimitedPerUser()
     {
         using WebApplicationFactory<Program> factory = this.Limited();
