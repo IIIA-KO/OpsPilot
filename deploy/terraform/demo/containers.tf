@@ -173,6 +173,7 @@ locals {
       environment = [
         for name, value in merge(local.application, {
           DataProtection__KeysPath         = "/keys"
+          ReverseProxy__ProtocolHeader     = "CloudFront-Forwarded-Proto"
           ReverseProxy__TrustedNetworks__0 = aws_subnet.balancer[0].cidr_block
           ReverseProxy__TrustedNetworks__1 = aws_subnet.balancer[1].cidr_block
         }) : { name = name, value = value }

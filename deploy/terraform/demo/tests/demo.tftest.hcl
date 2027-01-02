@@ -62,7 +62,7 @@ run "the_demo" {
   assert {
     condition = toset([
       for x in jsondecode(aws_ecs_task_definition.demo["api"].container_definitions)[0].environment :
-      x.value if startswith(x.name, "ReverseProxy__")
+      x.value if startswith(x.name, "ReverseProxy__TrustedNetworks__")
     ]) == toset(aws_subnet.balancer[*].cidr_block)
     error_message = "The API may believe only the networks of the load balancer."
   }
@@ -92,9 +92,23 @@ run "the_demo" {
   }
 
   assert {
-    condition = alltrue([
-      for origin in aws_cloudfront_distribution.demo.origin : contains([for x in origin.custom_header : "${x.name}=${x.value}"], "X-Forwarded-Proto=https")
-    ]) && aws_cloudfront_distribution.demo.default_cache_behavior[0].viewer_protocol_policy == "redirect-to-https"
-    error_message = "Visitors must use HTTPS, and the API must know it."
+    condition     = aws_cloudfront_distribution.demo.default_cache_behavior[0].viewer_protocol_policy == "redirect-to-https"
+    error_message = "Visitors must use HTTPS."
+  }
+
+  assert {
+    condition = toset([
+      for x in jsondecode(aws_ecs_task_definition.demo["api"].container_definitions)[0].environment :
+      x.value if x.name == "ReverseProxy__ProtocolHeader"
+    ]) == toset(aws_cloudfront_origin_request_policy.everything.headers_config[0].headers[0].items)
+    error_message = "The API must read the header in which CloudFront reports HTTPS."
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.demo.default_cache_behavior[0].origin_request_policy_id == aws_cloudfront_origin_request_policy.everything.id
+      && aws_cloudfront_origin_request_policy.everything.headers_config[0].header_behavior == "allViewerAndWhitelistCloudFront"
+    )
+    error_message = "CloudFront must pass on the headers of the visitor and its own protocol header."
   }
 }

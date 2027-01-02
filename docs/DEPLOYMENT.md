@@ -862,7 +862,7 @@ flowchart TB
 - The API accepts connections only from the load balancer. The Worker accepts none.
 - The database accepts connections only from the application and has no public address.
 - The containers have public addresses for outgoing traffic to AWS, on port 443 only. There is no NAT gateway.
-- The API trusts forwarded headers only from the two networks of the load balancer, where nothing else runs. CloudFront appends the address of the visitor as the last entry of `X-Forwarded-For` and sets `X-Forwarded-Proto` to `https`.
+- The API trusts forwarded headers only from the two networks of the load balancer, where nothing else runs. CloudFront appends the address of the visitor as the last entry of `X-Forwarded-For`. It removes `X-Forwarded-Proto`, so the API reads `CloudFront-Forwarded-Proto` (`ReverseProxy:ProtocolHeader`).
 - CloudFront answers 404 for `/health`.
 
 ### 8.4 ECS Services
