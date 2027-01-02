@@ -18,6 +18,10 @@ internal static class ReverseProxyExtensions
                     $"{ReverseProxyOptions.SectionName}:ForwardLimit must be between 1 and 10."
                 )
                 .Validate(
+                    options => options.HasValidProtocolHeader,
+                    $"{ReverseProxyOptions.SectionName}:ProtocolHeader must be X-Forwarded-Proto or CloudFront-Forwarded-Proto."
+                )
+                .Validate(
                     options => options.HasValidProxies,
                     $"{ReverseProxyOptions.SectionName}:TrustedProxies must hold IP addresses only."
                 )
@@ -37,6 +41,7 @@ internal static class ReverseProxyExtensions
                 .PostConfigure<IOptions<ReverseProxyOptions>>((options, proxy) =>
                 {
                     options.ForwardLimit = proxy.Value.ForwardLimit;
+                    options.ForwardedProtoHeaderName = proxy.Value.ProtocolHeader;
                     options.KnownProxies.Clear();
                     options.KnownIPNetworks.Clear();
                     foreach (string address in proxy.Value.TrustedProxies)

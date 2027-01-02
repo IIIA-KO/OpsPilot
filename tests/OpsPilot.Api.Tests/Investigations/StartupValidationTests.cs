@@ -51,6 +51,8 @@ public sealed class StartupValidationTests
     [InlineData("--ReverseProxy:TrustedNetworks:0=::/0", "ReverseProxy:TrustedNetworks")]
     [InlineData("--ReverseProxy:ForwardLimit=0", "ReverseProxy:ForwardLimit")]
     [InlineData("--ReverseProxy:ForwardLimit=11", "ReverseProxy:ForwardLimit")]
+    [InlineData("--ReverseProxy:ProtocolHeader=", "ReverseProxy:ProtocolHeader")]
+    [InlineData("--ReverseProxy:ProtocolHeader=X-Anything", "ReverseProxy:ProtocolHeader")]
     [InlineData("--DataProtection:Certificate:Path=/nonexistent/keys.pfx", "DataProtection:Certificate")]
     [InlineData("--DataProtection:Certificate=/run/keys.pfx", "DataProtection:Certificate")]
     [InlineData("--DataProtection:PreviousCertificates:0=/run/keys.pfx", "DataProtection:PreviousCertificates")]

@@ -330,9 +330,10 @@ A certificate that cannot be used stops startup. Its expiry date is not checked.
 
 | Setting | Default | Description |
 |---|---|---|
-| `ReverseProxy:TrustedProxies` | empty | IP addresses whose `X-Forwarded-For` and `X-Forwarded-Proto` headers are used |
+| `ReverseProxy:TrustedProxies` | empty | IP addresses whose `X-Forwarded-For` header and protocol header (`ReverseProxy:ProtocolHeader`) are used |
 | `ReverseProxy:TrustedNetworks` | empty | The same, as CIDR ranges |
-| `ReverseProxy:ForwardLimit` | 1 | Number of proxies a request passes through, 1 to 10. Each of them must be in the lists above; reading stops at the first address that is not |
+| `ReverseProxy:ProtocolHeader` | `X-Forwarded-Proto` | Header that says whether the visitor used HTTPS. The only other value is `CloudFront-Forwarded-Proto`, for Amazon CloudFront, which removes the usual one. Use it only behind CloudFront: another proxy may pass on the value of a visitor |
+| `ReverseProxy:ForwardLimit` | 1 | Number of proxies that add an address to `X-Forwarded-For`, 1 to 10. A load balancer that works on TCP adds none. Each of them must be in the lists above; reading stops at the first address that is not |
 
 Nothing is trusted by default, not even loopback. List only the proxy: a trusted sender can claim any client address and claim that a request used HTTPS. `X-Forwarded-Host` is never used.
 

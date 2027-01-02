@@ -101,6 +101,38 @@ public sealed class TransportSecurityTests : IClassFixture<InvestigationApiFacto
     }
 
     [Theory]
+    [InlineData("X-Forwarded-Proto", "X-Forwarded-Proto", Proxy, true)]
+    [InlineData("X-Forwarded-Proto", "CloudFront-Forwarded-Proto", Proxy, false)]
+    [InlineData("CloudFront-Forwarded-Proto", "CloudFront-Forwarded-Proto", Proxy, true)]
+    [InlineData("CloudFront-Forwarded-Proto", "X-Forwarded-Proto", Proxy, false)]
+    [InlineData("CloudFront-Forwarded-Proto", "CloudFront-Forwarded-Proto", Stranger, false)]
+    public async Task ProtocolHeader_ShouldBeTheOnlyOneRead(string setting, string sent, string peer, bool accepted)
+    {
+        var seen = new Seen();
+        using WebApplicationFactory<Program> factory = this.Behind(
+            seen,
+            ("ReverseProxy:TrustedProxies:0", Proxy),
+            ("ReverseProxy:ProtocolHeader", setting)
+        );
+        using var browser = new Browser(factory, Plain);
+        browser.Headers[PeerFilter.Header] = peer;
+        browser.Headers["X-Forwarded-For"] = "192.0.2.66, 198.51.100.7";
+        browser.Headers[sent] = "https";
+
+        using HttpResponseMessage response = await browser.GetAsync("/api/v1/auth/antiforgery");
+
+        if (!accepted)
+        {
+            await AssertRefusedAsync(response);
+            return;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("https", seen.Scheme);
+        Assert.Equal("198.51.100.7", seen.Address);
+    }
+
+    [Theory]
     [InlineData(null, Stranger)]
     [InlineData(null, "127.0.0.1")]
     [InlineData(null, "::1")]

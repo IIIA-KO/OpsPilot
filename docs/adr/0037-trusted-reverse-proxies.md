@@ -32,5 +32,6 @@ Behind a proxy, the API sees every request as plain HTTP from the proxy's addres
   - Prefer `TrustedProxies` with the proxy's exact address.
   - Use `TrustedNetworks` only when the proxy's address changes, as with an AWS load balancer. Use its smallest subnets, run nothing else in them, and let a firewall or security group admit only the load balancer to the API.
   - Do not publish the API's port beyond the proxy.
-- The proxy must set `X-Forwarded-Proto` itself, not pass on a value from the client.
+- The proxy must set the protocol header itself, not pass on a value from the client.
+- CloudFront removes `X-Forwarded-Proto` and reports the protocol in `CloudFront-Forwarded-Proto`. `ReverseProxy:ProtocolHeader` chooses between these two names and accepts no other (added 2027-01-02). The rule about trusted senders is the same.
 - One proxy is expected by default. Behind a CDN and a load balancer, set `ReverseProxy:ForwardLimit` to 2 and list both (added 2026-12-24). Reading stops at the first address that is not listed, so extra entries a client writes into the header are ignored.
