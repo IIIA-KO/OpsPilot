@@ -1,6 +1,5 @@
 # The visitor talks HTTPS to CloudFront, and CloudFront reaches the private load balancer inside the network of AWS.
-# A network load balancer passes the headers on unchanged. An application load balancer would replace
-# X-Forwarded-Proto with "http", and nobody could sign in.
+# A network load balancer passes the headers on unchanged, so X-Forwarded-For ends with the address of the visitor.
 resource "aws_lb" "demo" {
   name               = local.name
   load_balancer_type = "network"
@@ -80,8 +79,26 @@ data "aws_cloudfront_cache_policy" "none" {
   name = "Managed-CachingDisabled"
 }
 
-data "aws_cloudfront_origin_request_policy" "everything" {
-  name = "Managed-AllViewer"
+# CloudFront removes X-Forwarded-Proto and offers this header instead. The ready-made policy for it would also send
+# the location of the visitor.
+resource "aws_cloudfront_origin_request_policy" "everything" {
+  name = "${local.name}-everything"
+
+  headers_config {
+    header_behavior = "allViewerAndWhitelistCloudFront"
+
+    headers {
+      items = ["CloudFront-Forwarded-Proto"]
+    }
+  }
+
+  cookies_config {
+    cookie_behavior = "all"
+  }
+
+  query_strings_config {
+    query_string_behavior = "all"
+  }
 }
 
 resource "aws_cloudfront_distribution" "demo" {
@@ -98,12 +115,6 @@ resource "aws_cloudfront_distribution" "demo" {
     vpc_origin_config {
       vpc_origin_id = aws_cloudfront_vpc_origin.demo.id
     }
-
-    # CloudFront drops this header when a visitor sends it. All visitors use HTTPS, see viewer_protocol_policy.
-    custom_header {
-      name  = "X-Forwarded-Proto"
-      value = "https"
-    }
   }
 
   default_cache_behavior {
@@ -113,7 +124,7 @@ resource "aws_cloudfront_distribution" "demo" {
     cached_methods           = ["GET", "HEAD"]
     compress                 = true
     cache_policy_id          = data.aws_cloudfront_cache_policy.none.id
-    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.everything.id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.everything.id
 
     function_association {
       event_type   = "viewer-request"

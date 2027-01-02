@@ -14,7 +14,7 @@ The demo that visitors see already runs in their browser, as part of the website
 - **Terraform has two parts.** `deploy/terraform/base` stays: the storage for the state, the image registries, the access of GitHub and the budget alert. `deploy/terraform/demo` holds everything that costs money by the hour.
 - **Two workflows, both started by hand.** One creates or removes the setup, one deploys a version. Each has its own GitHub environment with an approval and its own AWS role. The first shows its plan and asks again before it applies exactly that plan.
 - **The visitor's way in is CloudFront,** because its address comes with a certificate and no domain is needed. It reaches a private network load balancer inside AWS, so the load balancer has no public address.
-- **The API trusts only the networks of the load balancer,** where nothing else runs. CloudFront appends the visitor's address to `X-Forwarded-For`, and the API takes the last entry (`ForwardLimit` 1). Addresses that a visitor invents come before it and are ignored.
+- **The API trusts only the networks of the load balancer,** where nothing else runs. CloudFront appends the visitor's address to `X-Forwarded-For`, and the API takes the last entry (`ForwardLimit` 1). Addresses that a visitor invents come before it and are ignored. CloudFront removes `X-Forwarded-Proto`, so the API reads `CloudFront-Forwarded-Proto` (ADR 0037; corrected 2027-01-02 after the first deployment refused every request).
 - **The containers have public addresses but accept nothing from the internet.** They need them to fetch images and secrets.
 - **Passwords are created by Terraform but never written to its state.** Only the start of a container reads them. The programs in the containers have no access to AWS.
 - **A deployment prepares the database in one task** with three steps: create the roles, migrate, load the recordings. If one fails, the old version keeps running.
@@ -23,7 +23,7 @@ The demo that visitors see already runs in their browser, as part of the website
 ## Alternatives considered
 
 - **Leave the demo on all the time.** Rejected by the owner: the website shows the same recordings for free.
-- **An application load balancer.** Rejected: it replaces `X-Forwarded-Proto` with the protocol between CloudFront and itself, which is HTTP without a domain of our own. The API would refuse every sign-in. Trusting another header instead would need new code for one deployment.
+- **An application load balancer.** Rejected: it adds the address of CloudFront to `X-Forwarded-For`, so the API would have to trust the addresses of CloudFront as well.
 - **A public load balancer that accepts only CloudFront.** Rejected: any CloudFront customer could reach it.
 - **A NAT gateway or VPC endpoints instead of public addresses.** Rejected: each costs more than the containers.
 - **CloudFront and S3 for the website.** Rejected: more to run and to pay for the same result.
