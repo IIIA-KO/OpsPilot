@@ -16,7 +16,8 @@ FROM ${WORKER_IMAGE} AS worker
 COPY --from=certificate /rds.pem /etc/ssl/rds.pem
 VOLUME ["/tmp"]
 
-FROM postgres:17.12 AS database
+# Alpine, because the Debian image contains Perl, and its critical findings stop the deployment.
+FROM postgres:17.12-alpine AS database
 COPY --from=certificate /rds.pem /etc/ssl/rds.pem
 COPY --chmod=755 deploy/docker/postgres/init-app-role.sh /init-app-role.sh
 VOLUME ["/tmp"]
