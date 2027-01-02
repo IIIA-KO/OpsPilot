@@ -101,6 +101,8 @@ for (const path of pages) {
 
 test("a visitor finds a page with the search and the keyboard only", async ({ page }) => {
   await page.goto("./docs/");
+  // The search adds its text box after the page has loaded, and only a box that is there gets the focus.
+  await expect(page.locator("site-search input")).toBeAttached();
   await page.getByRole("button", { name: /Search/ }).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.type("private address");
