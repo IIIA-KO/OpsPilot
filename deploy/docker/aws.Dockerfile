@@ -18,6 +18,8 @@ VOLUME ["/tmp"]
 
 # Alpine, because the Debian image contains Perl, and its critical findings stop the deployment.
 FROM postgres:17.12-alpine AS database
+# The official image gets security updates of Alpine late.
+RUN apk upgrade --no-cache
 COPY --from=certificate /rds.pem /etc/ssl/rds.pem
 COPY --chmod=755 deploy/docker/postgres/init-app-role.sh /init-app-role.sh
 VOLUME ["/tmp"]
